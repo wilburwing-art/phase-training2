@@ -8,7 +8,8 @@ Research input for Phase 6 of `docs/PLAN-gap-backlog-2026-11e.md` (inherit or ow
 |---|---|
 | v2 spec (schema, gate, inherit rule, work order, appendices) | `~/Downloads/program_research_prompt_v2.md` |
 | v1 spec and v1 output (all 81 sports) | `~/Downloads/program_research_prompt.md`, `~/Downloads/program_research_output.md` |
-| v2 output so far, one JSON object per sport | `docs/research/phase6-v2-tierA.jsonl` (20 lines) |
+| v2 output, tiers A and B, one JSON object per sport | `docs/research/phase6-v2-tierAB.jsonl` (31 lines) |
+| v2 output, tier C | `docs/research/phase6-v2-tierC.jsonl` (31 lines) |
 | Hermes skill driving the run | `~/.hermes/skills/training-program-research/SKILL.md` |
 | Hermes session holding the raw replies | `~/.hermes/state.db`, session `20261127_225551_f953d4`, assistant messages 9809 to 9866 |
 
@@ -16,9 +17,15 @@ The JSONL was pulled from the session database with a stream decoder, so each ob
 
 ## State
 
-- Tier A (v2 orders 1 to 20) is done: 20 of 20 objects returned.
-- Next: tier B, orders 21 to 23: `archery-shooting`, `soccer-recreational`, `alpine-downhill`. Then 24 to 31, then tier C (32 to 81).
-- To resume in Hermes: say "continue" in the same session, or start a new one pointed at the v2 spec and say "start at order 21". Ask it to append each batch to `docs/research/phase6-v2-tierB.jsonl` as it goes.
+Updated 2026-11-28 from `~/Downloads/HANDOFF-phase6-research-v2.md` (Hermes' own running file, 80 objects).
+
+- Tier A: 20 of 20. These are the session-database objects from the first pull. The Downloads copy differs in 5 of them (one routine note dropped, "(v1)" queries added to `searches_run`) and was not used.
+- Tier B: 11 of 11, taken from the Downloads copy.
+- Tier C: 31 of 50. The Downloads copy also held 17 `container` objects for family roots (`cycling`, `golf`, `climbing` and others, two with slugs that are not in `coach.db`: `wheeled`, `field-target`) and one for `badminton`, which is not a Phase 6 sport. Those 18 were dropped. Hermes filed them as "r66-r81" in place of the real rows 66 to 81.
+- Not researched (19): bikejoring, canicross, comp-boulder, comp-speed, deep-water-soloing, dog-agility, hang-gliding, iaido, irish-dance, land-sailing, misc-outdoor, mountain-boarding, nordic-combined, paragliding, rogaine, sandboarding, ski-jumping, sprinting-masters, swimrun.
+- Inherit targets with 0 routines in `coach.db` at cb6d895a: `team-rec-sports` (dodgeball-kickball), `misc-outdoor` (geocaching), `archery-shooting` (sporting-clays, trap-shooting), `keelboat-racing` (sailing-air-sports). `soccer-recreational` (team-rec-sports' target) has 1. `skating-wheeled` says inherit with a null target. Order Phase 6 items so each target lands before its inheritors.
+- "Own" records below 2 qualifying routines: water-polo, kendo, roller-skiing, ultimate-frisbee, slacklining (1 each), capoeira (0, its one routine has 2 exercises), keelboat-racing (see point 5 below).
+- None of the tier B or C records has been checked against the source pages. Points 1 to 3 below were measured on tier A only.
 
 ## Tier A results
 
@@ -103,4 +110,4 @@ Against those criteria:
 
 ## Next action
 
-Open PMC10137064, check Table 2 against `tennis-singles` in `docs/research/phase6-v2-tierA.jsonl`, and decide whether tier B runs as-is or with a rule that every routine's source page must be fetched with `web_extract` first.
+Open PMC10137064, check Table 2 against `tennis-singles` in `docs/research/phase6-v2-tierAB.jsonl`, and decide whether tier B runs as-is or with a rule that every routine's source page must be fetched with `web_extract` first.
