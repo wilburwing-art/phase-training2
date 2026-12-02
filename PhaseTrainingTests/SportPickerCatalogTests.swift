@@ -196,6 +196,17 @@ final class SportPickerCatalogTests: XCTestCase {
         }
     }
 
+    /// Backlog 2026-11e 6.2: Topgolf / Range inherits golf's swing routines
+    /// (`scripts/db/tag_family_children.py`). It had no routines before it.
+    func testTopgolfInheritsGolfRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("topgolf"))
+        XCTAssertTrue(SportCatalog.isPlannable("topgolf"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "topgolf", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [50, 54, 65])
+    }
+
     /// Backlog 2026-11e 4.2: combat sports from `scripts/db/distill_combat.py`.
     /// Six reach 2+ qualifying routines; capoeira and kendo have one each and
     /// show in the picker on it. Krav maga, aikido and iaido moved to bucket D.

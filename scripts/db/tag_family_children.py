@@ -23,6 +23,12 @@ INHERITS = [
      "Family root. Archery (Ahmad et al. 2024, 4.7) is the only child with routines. Its two blocks train pressing, "
      "upright rows, inverted rows and a squat for holding a fixed stance and a loaded arm still for many repetitions, "
      "which is what the shotgun children ask of the shoulders and trunk too."),
+    ("topgolf", (50, 51, 53, 54, 65), "6.2",
+     "Child of golf. A range session is the full golf swing repeated a bucket at a time with no walking between "
+     "shots, so it asks for golf's rotational power and hip and trunk strength (50, 54, 65), its pre-swing "
+     "mobility (51), and its elbow and lead-shoulder prehab (53) for the epicondylitis that high ball counts "
+     "bring on. The same golf-specific set golf-traditional and golf-amateur carry, plus the build block 65; "
+     "the general hybrid-athlete routines tagged to golf (80 to 84) are left off."),
 ]
 
 
