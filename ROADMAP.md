@@ -181,3 +181,106 @@ Added 2026-11-17. Nothing here is specced or scheduled.
 - Where the swipe surface lives (Today, Routines tab, or onboarding) and how it relates to the existing routine catalog (`PLAN-routines.md`).
 - Whether these are new authored routines in `db/source/*.json` or curated picks from the existing catalog.
 - Which routines count as "showing off" the programs: single sessions, or a short progression across weeks.
+
+---
+
+## Program quality: the eight characteristics (not specced)
+
+Added 2026-12-02 from an audit of the app against eight characteristics of a
+good program, ranked by importance: (1) clear objective, (2) progressive
+overload, (3) volume and intensity, (4) whole body, (5) cardio, (6) recovery,
+(7) adaptability, (8) tracking. When two conflict, the lower number wins.
+Written sport days stay as authored throughout (see the written-programs-first
+rule); every tier below acts on complement days, the plan's notes, or new
+surfaces.
+
+**Audit result.** Adaptability (7) is the most complete part of the app and
+cardio (5) the least. Order of work follows the ranking.
+
+### Tier 1. Objective
+
+- One stated objective per block on Today and Week: primary sport, phase, goal.
+- Measurable goals (`GoalTemplate`) raise their lift's priority on complement
+  days. Today they show on Progress and reach no planner code.
+- Add goal templates for size, endurance and longevity (7 templates today:
+  5 lifts, a 5k, a climb count).
+- **Owner decision, open.** `TrainingGoal` re-bands 8 strength demands in the
+  season engine only (`DemandScheme.swift:115`). A: goal shapes complement
+  days, written days stay as authored. B: goal also re-bands written strength
+  rows.
+
+### Tier 2. Progressive overload
+
+- One load rule. The plan note ("target: X lb", best-ever e1RM +2.5% plus
+  autoregulation, `WorkoutGenerator+Prescription.swift:15`) and the log pill
+  ("SUGGESTED · X", last session +5 lb, `LogScreenHelpers.swift:50`) use
+  different math and can show different numbers for the same lift.
+- One deload clock. `SeasonPhaseBadge` reads calendar math
+  (`MesocycleProgression.status`, week-of-phase mod 4) on Week and Progress,
+  while the planner deloads through `PlanArc`. The badge reads `PlanArc` and
+  the calendar cycle goes.
+- A per-lift "next 4 weeks" line on the exercise detail.
+
+### Tier 3. Volume and intensity
+
+- Weekly hard-set ledger per muscle (sets at RIR 3 or less, primary muscle
+  counts 1, secondary 0.5). `MuscleVolume` today is tonnage for the top 5
+  muscles, display only.
+- A band per goal (size about 10 to 20, strength lower). Shown on Week.
+  Complement days trim or add sets to stay in band.
+
+### Tier 4. Whole body
+
+- Weekly pattern ledger over five groups: knee, hinge, push, pull, core/carry.
+- A complement day fills any group the week is missing.
+- Measured 2026-12-02 in `coach.db`: 223 of 348 sport/phase routine groups
+  have no routine for at least one group (pull missing in 122, push 101,
+  hinge 96, core 76, knee 60). All 1,932 routine exercises carry a pattern tag.
+
+### Tier 5. Cardio (strategy decided 2026-12-02: follow the competitors)
+
+How the competition handles it:
+- Fitbod: a cardio block added to the start or end of a lift session, length
+  set by goal (most for weight loss, least for powerlifting).
+- Garmin: counts intensity minutes against 150 moderate or 75 vigorous a week,
+  vigorous minutes counted double.
+- WHOOP: separate weekly targets for time in zones 1 to 3 and zones 4 to 5;
+  higher zones on high-recovery days, zones 1 and 2 on low-recovery days.
+- Ladder: conditioning days written into the program itself.
+- Uphill Athlete: aerobic base is the sport plan; zones come from the
+  athlete's own training data.
+
+Plan, in build order:
+1. **Aerobic ledger.** Weekly minutes from sport logs, HealthKit workouts and
+   native sessions, split moderate and vigorous by activity type (HR zones
+   later, from watch HR and resting HR). Target 150 moderate or 75 vigorous,
+   vigorous counted double. Aerobic sport days (run, ride, tour, splitboard)
+   count, so endurance-sport users often meet it with no added work.
+2. **Goal scaling.** The target scales by goal and phase: endurance and
+   sport-performance in base phases highest, strength and size lowest.
+3. **Fill the shortfall.** A cardio finisher on a lift or complement day
+   first; a standalone conditioning day when the week has room. Never on a
+   written sport day.
+4. **Intensity by recovery.** Zone 2 by default; intervals only on a good
+   recovery day (reads Tier 6).
+5. **Tracking.** A weekly minutes bar on Progress; pace, distance and HR
+   trends per activity.
+
+### Tier 6. Recovery (decided 2026-12-02: wire in now)
+
+- Sleep, HRV and resting HR are captured nightly (`PhysiologyReader`, build
+  145) with no reader. Short sleep or resting HR well above baseline eases the
+  day through the same path as the low-energy check-in, and the row says why.
+- Same signal picks zone 2 over intervals in Tier 5.
+- Deload badge fix lands in Tier 2.
+
+### Tier 7. Adaptability
+
+- No new features. Tests that swaps, low-energy eases and reshuffles leave the
+  load rule and the Tier 3 to 5 ledgers correct.
+
+### Tier 8. Tracking
+
+- "Is it working" card: 4, 8 and 12 week trend of the metric tied to the
+  stated objective.
+- Endurance and resting-HR trend cards. Mobility and recovery trends after.
