@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Tag a sport with routines it inherits from its family, as `routine_sports` rows only.
+
+Backlog 2026-11e Phase 6: a sport with no program of its own inherits one when the research for its item finds the
+family's routines fit its main movements, energy systems and injury sites. A family root inherits its children's
+routines; a child inherits its parent's. Each row below names the routine ids by hand, with the reason, so a routine
+added to a child later is not passed up or down without a review.
+
+The script adds missing `routine_sports` rows and changes nothing else. Running it twice adds nothing the second time.
+Run `python3 scripts/db/build_db.py` afterwards.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SOURCE = REPO_ROOT / "db" / "source"
+
+# (sport slug, routine ids, backlog item, why the routines fit)
+INHERITS = [
+    ("archery-shooting", (570, 571), "6.1",
+     "Family root. Archery (Ahmad et al. 2024, 4.7) is the only child with routines. Its two blocks train pressing, "
+     "upright rows, inverted rows and a squat for holding a fixed stance and a loaded arm still for many repetitions, "
+     "which is what the shotgun children ask of the shoulders and trunk too."),
+]
+
+
+def load(name):
+    return json.load((SOURCE / f"{name}.json").open())
+
+
+def main():
+    sports = {s["slug"]: s["id"] for s in load("sport_categories")}
+    routine_ids = {r["id"] for r in load("routines")}
+    rows = load("routine_sports")
+    have = {(r["routine_id"], r["sport_id"]) for r in rows}
+
+    added = 0
+    for slug, rids, item, _why in INHERITS:
+        if slug not in sports:
+            sys.exit(f"{item}: unknown sport slug {slug}")
+        for rid in rids:
+            if rid not in routine_ids:
+                sys.exit(f"{item}: unknown routine id {rid}")
+            key = (rid, sports[slug])
+            if key not in have:
+                rows.append({"routine_id": rid, "sport_id": sports[slug]})
+                have.add(key)
+                added += 1
+
+    with (SOURCE / "routine_sports.json").open("w") as f:
+        json.dump(rows, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print(f"routine_sports rows added: {added}")
+
+
+if __name__ == "__main__":
+    main()
