@@ -218,6 +218,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [60, 64, 65, 216])
     }
 
+    /// Backlog 2026-11e 6.4: tennis-doubles inherits the tennis set from
+    /// `scripts/db/tag_family_children.py`.
+    func testTennisDoublesInheritsTennisRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("tennis-doubles"))
+        XCTAssertTrue(SportCatalog.isPlannable("tennis-doubles"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "tennis-doubles", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [60, 64, 65, 216])
+    }
+
     /// Backlog 2026-11e 4.2: combat sports from `scripts/db/distill_combat.py`.
     /// Six reach 2+ qualifying routines; capoeira and kendo have one each and
     /// show in the picker on it. Krav maga, aikido and iaido moved to bucket D.
