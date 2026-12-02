@@ -29,6 +29,14 @@ INHERITS = [
      "mobility (51), and its elbow and lead-shoulder prehab (53) for the epicondylitis that high ball counts "
      "bring on. The same golf-specific set golf-traditional and golf-amateur carry, plus the build block 65; "
      "the general hybrid-athlete routines tagged to golf (80 to 84) are left off."),
+    ("tennis-singles", (60, 61, 64, 65, 214, 216, 218), "6.3",
+     "Child of tennis. Singles plays the same strokes on the same court with one player covering it, so rallies run "
+     "longer and each point asks for more lateral starts and stops; the strokes, the energy systems and the injury "
+     "sites (shoulder, lateral elbow, wrist, knee, ankle, low back) are tennis's. The tennis set covers it: "
+     "unilateral leg and rotational strength (60, 64), rotational power (65, 216), shoulder, elbow and wrist prehab "
+     "(61), the pre-match warm-up (214) and the travel session (218). The extra court coverage is conditioning "
+     "done on court. The general routines tagged to tennis (80 to 84) and the over-50 pickleball routine 217 are "
+     "left off."),
 ]
 
 
