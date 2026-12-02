@@ -187,8 +187,7 @@ ROUTINES = [
         movements=[
             (900, "Barbell Bench Press", 4, "5", HEAVY, "Superset with the cable row; heavy weight, source gives no load"),
             (9, "Seated Cable Row", 4, "15", STEADY, "Superset with the bench press; lighter weight. Source: cable rows"),
-            (907, "Incline Dumbbell Bench Press", 4, "1 slow rep (7 s down, 7 s up)", HEAVY, "Superset with the 7 rep set below; heavy weight, source gives no load"),
-            (907, "Incline Dumbbell Bench Press", 4, "7", HEAVY, "Normal speed, same weight as the slow rep"),
+            (907, "Incline Dumbbell Bench Press", 4, "1 slow rep (7 s down, 7 s up), then 7", HEAVY, "Each set pairs one slow rep with 7 at normal speed, same weight; heavy weight, source gives no load"),
             (13, "Push-Up", 6, "6 to 8", HARD, "EMOM minute one, weighted; rest the rest of the minute. Source: weighted push-ups"),
             (16, "Dips (Parallel Bar)", 6, "8 to 10", HARD, "EMOM minute two; rest the rest of the minute"),
         ],

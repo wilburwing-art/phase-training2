@@ -133,12 +133,40 @@ def dashes_in_user_text():
     return found
 
 
+# A served session lists each movement once (FilterCompositionTests and
+# ThinSportWeekShapeTests fail on a repeat), so a routine that names one
+# exercise twice turns CI red the day the grid serves it. Recovery routines
+# are exempt: rehab protocols pair variants of one drill (routine 35 runs the
+# Alfredson heel drop straight knee, then bent knee). Decided 2026-12-02, 11e 4.13.
+DUPLICATE_EXEMPT_PHASES = {"recovery"}
+
+
+def repeated_exercises_in_routines(source_dir=None):
+    source_dir = Path(source_dir or SOURCE_DIR)
+    phase = {r["id"]: r.get("phase")
+             for r in json.loads((source_dir / "routines.json").read_text())}
+    seen, found = set(), []
+    for row in json.loads((source_dir / "routine_exercises.json").read_text()):
+        key = (row["routine_id"], row["exercise_id"])
+        if phase.get(row["routine_id"]) in DUPLICATE_EXEMPT_PHASES:
+            continue
+        if key in seen:
+            found.append(f"routine {key[0]} lists exercise {key[1]} twice (row id={row['id']})")
+        seen.add(key)
+    return found
+
+
 def build(allow_renames=False):
     dashes = dashes_in_user_text()
     if dashes:
         sys.exit(f"Refusing to build: {len(dashes)} em or en dash(es) in user-visible text.\n"
                  + "\n".join(f"  {d}" for d in dashes[:10])
                  + "\nUse a comma, colon, period or parentheses.")
+    repeats = repeated_exercises_in_routines()
+    if repeats:
+        sys.exit(f"Refusing to build: {len(repeats)} repeated exercise(s) in a routine.\n"
+                 + "\n".join(f"  {d}" for d in repeats[:10])
+                 + "\nMerge the rows into one (put both prescriptions in reps or notes).")
     if not SCHEMA_FILE.exists():
         sys.exit(f"schema not found: {SCHEMA_FILE}\nRun extract_to_source.py first.")
 
