@@ -50,6 +50,9 @@ that file stays the source of truth for the build steps.
 3. **Camera and watch as sensors.** On-device pose estimation for rep counting,
    bar speed and technique cues. Velocity loss as a fatigue signal alongside
    self-reported RPE. Overlaps Track 4 (4b to 4d); technique cues are new.
+   - Squat form from user video or photo, with feedback, tips and coaching
+     (added 2026-12-02). Open: photo or video, live or after the set, and
+     whether coaching waits on the coach shipping.
 4. **A coach that starts the conversation.** Remembers history, reviews the
    week on Sunday, messages after two skips. Depends on the coach shipping at
    all (`DECISION-coach-at-launch.md`: not in the first store release).
