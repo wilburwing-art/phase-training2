@@ -71,6 +71,14 @@ struct WorkoutWheelOption: Identifiable, Equatable {
         return option
     }
 
+    /// The wheel's stop order: planned, showcase, saved, samples, cut at `cap`.
+    /// Earlier groups win the slots, so samples only fill what the others leave.
+    static func ordered(planned: WorkoutWheelOption, showcase: [WorkoutWheelOption],
+                        saved: [WorkoutWheelOption], samples: [WorkoutWheelOption],
+                        cap: Int) -> [WorkoutWheelOption] {
+        Array(([planned] + showcase + saved + samples).prefix(cap))
+    }
+
     /// A saved workout's stop. Minutes count each row the way the authored
     /// estimate does (3 sets when a row names none), floored at 15.
     static func saved(_ routine: CustomRoutine) -> WorkoutWheelOption {

@@ -18,11 +18,11 @@ import SwiftUI
 extension TodayScreen {
 
     /// Cap. The wheel is a shortcut to the few workouts you would plausibly
-    /// swap to, not a library — Today was just stripped of things that ask you
-    /// to browse. "See all" opens OverrideTodaySheet for the rest.
-    static var wheelCap: Int { 5 }
+    /// swap to, not a library. "See all" opens OverrideTodaySheet for the rest.
+    static var wheelCap: Int { 10 }
 
-    /// Planned session first, then saved workouts, most recent first.
+    /// Planned session first, then the showcase routines, then saved workouts
+    /// (most recent first), then season samples, cut at `wheelCap`.
     var wheelOptions: [WorkoutWheelOption] {
         var planned = WorkoutWheelOption(
             id: WorkoutWheelOption.plannedId,
@@ -34,30 +34,36 @@ extension TodayScreen {
             planned.fillCard(from: workout)
             planned.goalLabel = workout.authoredRoutineId.map(WorkoutWheelOption.goalLabel(forRoutineId:))
         }
-        var out: [WorkoutWheelOption] = [planned]
+        // Showcase stops need no primary sport. An id the user's equipment
+        // and injuries leave empty is skipped.
+        let showcase = ShowcaseRoutines.ids.compactMap { id in
+            showcaseWorkout(routineId: id).map { WorkoutWheelOption.showcase(routineId: id, workout: $0) }
+        }
         let saved = customStore.routines
             .sorted { $0.createdAt > $1.createdAt }
-            .prefix(Self.wheelCap - 1)
-        for routine in saved {
-            out.append(WorkoutWheelOption.saved(routine))
-        }
-        // Samples fill whatever the saved workouts leave. A new user has no
-        // saved workouts, so their wheel is the plan plus one sample per
-        // season for their sport: off-season, pre-season, in-season, event
-        // prep, maintenance. Swiping through them is the fastest tour of what
-        // the app's training actually looks like. The current season is
-        // skipped because the planned stop already shows it.
-        if out.count < Self.wheelCap, let sport = memoryStore.memory.primarySport {
-            let current = memoryStore.memory.seasonsBySport[sport] ?? memoryStore.memory.defaultSeason
-            // Generate first, then keep only the seasons that are genuinely
-            // different sessions from each other and from today's planned
-            // stop. Deterministic and cheap; the alternative was showing a
-            // bodyweight hiker five copies of the one routine they can equip.
-            let candidates: [(SeasonPhase, GeneratedWorkout)] = SeasonPhase.allCases
-                .filter { $0 != current }
-                .compactMap { season in sampleWorkout(for: season).map { (season, $0) } }
-            let distinct = WorkoutWheelOption.distinctSamples(candidates, excluding: todayPlan?.generatedWorkout)
-            for (season, workout) in distinct where out.count < Self.wheelCap {
+            .prefix(max(0, Self.wheelCap - 1 - showcase.count))
+            .map(WorkoutWheelOption.saved)
+        let fixed = 1 + showcase.count + saved.count
+        return WorkoutWheelOption.ordered(planned: planned, showcase: showcase, saved: saved,
+                                          samples: fixed < Self.wheelCap ? sampleOptions() : [],
+                                          cap: Self.wheelCap)
+    }
+
+    /// One sample per season for the user's sport, skipping the current
+    /// season (the planned stop already shows it). Swiping through them is
+    /// the fastest tour of what each phase's training looks like.
+    private func sampleOptions() -> [WorkoutWheelOption] {
+        guard let sport = memoryStore.memory.primarySport else { return [] }
+        let current = memoryStore.memory.seasonsBySport[sport] ?? memoryStore.memory.defaultSeason
+        // Generate first, then keep only the seasons that are genuinely
+        // different sessions from each other and from today's planned stop.
+        // Deterministic and cheap; the alternative was showing a bodyweight
+        // hiker five copies of the one routine they can equip.
+        let candidates: [(SeasonPhase, GeneratedWorkout)] = SeasonPhase.allCases
+            .filter { $0 != current }
+            .compactMap { season in sampleWorkout(for: season).map { (season, $0) } }
+        return WorkoutWheelOption.distinctSamples(candidates, excluding: todayPlan?.generatedWorkout)
+            .map { season, workout in
                 var sample = WorkoutWheelOption(
                     id: WorkoutWheelOption.sampleId(season),
                     title: "\(season.label) sample",
@@ -66,10 +72,17 @@ extension TodayScreen {
                     sampleSeason: season
                 )
                 sample.fillCard(from: workout)
-                out.append(sample)
+                return sample
             }
-        }
-        return out
+    }
+
+    /// A showcase routine resolved for this user. Built with an empty
+    /// generator context so the card and the session it commits list the
+    /// same rows; the routines carry no week progression to adapt.
+    func showcaseWorkout(routineId: Int) -> GeneratedWorkout? {
+        let mem = memoryStore.memory
+        return ShowcaseRoutines.workout(routineId: routineId, memory: mem,
+                                        profile: DemographicProfile.from(mem))
     }
 
     /// A sample session: today's generator run against a copy of the user's
@@ -136,6 +149,12 @@ extension TodayScreen {
             guard let workout = sampleWorkout(for: season) else { return }
             planStore.switchWorkout(on: day.date, toSampleId: option.id, workout: workout,
                                     title: option.title)
+            return
+        }
+        if let routineId = option.showcaseRoutineId {
+            guard let workout = showcaseWorkout(routineId: routineId) else { return }
+            planStore.switchWorkout(on: day.date, toSampleId: option.id, workout: workout,
+                                    title: option.title, reason: PlanStore.showcaseReason)
             return
         }
         // NOT updateOverrides: that regenerates the whole week and kicks off

@@ -1153,6 +1153,74 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertNil(store.overrides.customRoutineId(for: today))
     }
 
+    /// Showcase 2.2. A showcase stop rides the sample seam: the planner's day
+    /// is stashed once, the day reads as the showcase routine with its own
+    /// reason, and the planned stop restores the displaced day exactly.
+    func test_showcaseSwitch_stashesPlannedDayAndRestores() throws {
+        let defaults = freshDefaults()
+        var memory = gymMemory()
+        memory.onboardedAt = Date()
+        let store = PlanStore(defaults: defaults)
+        let today = Date()
+        _ = store.generate(from: memory, today: today)
+        let day = try XCTUnwrap(store.plan?.today())
+        let plannedTitle = day.title
+        let plannedWorkout = day.generatedWorkout
+        let plannedReason = day.generatedReason
+
+        let showcase = try XCTUnwrap(ShowcaseRoutines.workout(
+            routineId: 573, memory: memory, profile: DemographicProfile.from(memory)))
+        let option = WorkoutWheelOption.showcase(routineId: 573, workout: showcase)
+        XCTAssertEqual(option.id, "showcase:573")
+
+        XCTAssertTrue(store.switchWorkout(on: today, toSampleId: option.id, workout: showcase,
+                                          title: option.title, reason: PlanStore.showcaseReason))
+        let switched = try XCTUnwrap(store.plan?.today())
+        XCTAssertEqual(switched.title, option.title)
+        XCTAssertEqual(switched.generatedWorkout, showcase)
+        XCTAssertEqual(switched.generatedReason, "A showcase session")
+        XCTAssertEqual(switched.kind, .lift)
+        XCTAssertEqual(store.overrides.customRoutineId(for: today), "showcase:573")
+
+        // A second switch must not overwrite the stash with the first showcase.
+        let lower = try XCTUnwrap(ShowcaseRoutines.workout(
+            routineId: 574, memory: memory, profile: DemographicProfile.from(memory)))
+        XCTAssertTrue(store.switchWorkout(on: today, toSampleId: "showcase:574", workout: lower,
+                                          title: lower.title, reason: PlanStore.showcaseReason))
+
+        XCTAssertTrue(store.switchWorkout(on: today, to: nil))
+        let restored = try XCTUnwrap(store.plan?.today())
+        XCTAssertEqual(restored.title, plannedTitle)
+        XCTAssertEqual(restored.generatedWorkout, plannedWorkout)
+        XCTAssertEqual(restored.generatedReason, plannedReason)
+        XCTAssertNil(store.overrides.customRoutineId(for: today))
+    }
+
+    /// Showcase 2.2. Planned, showcase, saved, samples, cut at the cap. With
+    /// the cap reached, samples are the group that loses its slots.
+    func test_wheelOrderPlannedShowcaseSavedSamples() {
+        func stop(_ id: String) -> WorkoutWheelOption {
+            WorkoutWheelOption(id: id, title: id, subtitle: nil, routineId: nil)
+        }
+        let showcase = ShowcaseRoutines.ids.map { stop(WorkoutWheelOption.showcaseId($0)) }
+        let samples = [SeasonPhase.offSeason, .preSeason, .inSeason].map { stop(WorkoutWheelOption.sampleId($0)) }
+
+        let fewSaved = WorkoutWheelOption.ordered(
+            planned: stop(WorkoutWheelOption.plannedId), showcase: showcase,
+            saved: [stop("a"), stop("b")], samples: samples, cap: TodayScreen.wheelCap)
+        XCTAssertEqual(fewSaved.map(\.id), [
+            "__planned__", "showcase:573", "showcase:574", "showcase:575", "showcase:576",
+            "a", "b", "sample:off_season", "sample:pre_season", "sample:in_season",
+        ])
+
+        let manySaved = WorkoutWheelOption.ordered(
+            planned: stop(WorkoutWheelOption.plannedId), showcase: showcase,
+            saved: (1...6).map { stop("s\($0)") }, samples: samples, cap: TodayScreen.wheelCap)
+        XCTAssertEqual(manySaved.count, 10)
+        XCTAssertEqual(manySaved.map(\.id).suffix(5), ["s1", "s2", "s3", "s4", "s5"])
+        XCTAssertFalse(manySaved.contains { $0.id.hasPrefix(WorkoutWheelOption.samplePrefix) })
+    }
+
     /// Item 6. The wheel's promise is that a new user can swipe through what
     /// each season's training looks like. Generated raw, that promise was false
     /// for every authored sport: a bodyweight thru-hiker got "Thru Hike

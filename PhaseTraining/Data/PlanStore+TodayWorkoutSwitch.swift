@@ -35,9 +35,16 @@ extension PlanStore {
     /// `applyCustomRoutineOverrides` skips ids it cannot find in the saved
     /// routines, so a regeneration simply drops the sample and the day reverts
     /// to the planner's session, which is the right outcome for a demo.
+    ///
+    /// Showcase stops (`showcase:<routineId>`) use this same path with their
+    /// own `reason`; a regeneration drops them the same way.
+    static let sampleReason = "A sample of this season's training"
+    static let showcaseReason = "A showcase session"
+
     @discardableResult
     func switchWorkout(on date: Date, toSampleId sampleId: String,
-                       workout: GeneratedWorkout, title: String) -> Bool {
+                       workout: GeneratedWorkout, title: String,
+                       reason: String = PlanStore.sampleReason) -> Bool {
         guard var plan else { return false }
         let cal = Calendar.current
         guard let idx = plan.days.firstIndex(where: { cal.isDate($0.date, inSameDayAs: date) })
@@ -56,7 +63,7 @@ extension PlanStore {
         plan.days[idx].generatedWorkout = workout
         plan.days[idx].title = title
         plan.days[idx].routineId = nil
-        plan.days[idx].generatedReason = "A sample of this season's training"
+        plan.days[idx].generatedReason = reason
         if plan.days[idx].kind != .lift { plan.days[idx].kind = .lift }
         self.plan = plan
         savePlan()

@@ -99,17 +99,14 @@ struct TodayScreen: View {
                     title: heroTitle,
                     subtitle: headerSubtitle,
                     caption: heroCaption,
-                    // The title doubles as the workout switcher. Only when
-                    // there is something to switch TO — a lone stop would be
-                    // a scroll gesture that does nothing.
-                    wheel: wheelOptions.count > 1
-                        ? TabHeader.WheelConfig(
-                            options: wheelOptions,
-                            selectedId: wheelSelection,
-                            onCommit: { commitWheel($0) },
-                            onSeeAll: { showTrainAnyway = true }
-                        )
-                        : nil
+                    // The title doubles as the workout switcher. Showcase
+                    // stops give almost every user something to switch to.
+                    wheel: TabHeader.WheelConfig(
+                        options: wheelOptions,
+                        selectedId: wheelSelection,
+                        onCommit: { commitWheel($0) },
+                        onSeeAll: { showTrainAnyway = true }
+                    )
                 )
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
