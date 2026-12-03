@@ -15,6 +15,7 @@ when it ticks the item.
 2. docs/PLAN-backlog-2026-11-voice.md
 3. docs/PLAN-gap-backlog-2026-11c.md
 4. docs/PLAN-gap-backlog-2026-11e.md
+5. docs/PLAN-backlog-2026-12-user-model.md
 
 ## Done
 
