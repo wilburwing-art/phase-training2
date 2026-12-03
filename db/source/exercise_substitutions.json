@@ -12563,5 +12563,12 @@
     "context": "time_efficient",
     "similarity_score": 0.9,
     "notes": "Use a sturdy table instead of the door when one is handy: same apparatus-free inverted row."
+  },
+  {
+    "exercise_id": 450,
+    "substitute_id": 931,
+    "context": "equipment_swap",
+    "similarity_score": 0.75,
+    "notes": "Leg press: same quads emphasis with no front rack or bar on the back."
   }
 ]
