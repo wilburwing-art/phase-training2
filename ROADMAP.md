@@ -164,23 +164,9 @@ Specced in `docs/PLAN-voice.md` (2026-11-18); build steps in `docs/PLAN-backlog-
 
 ---
 
-## Showcase routines (swipeable, not specced)
+## Showcase routines (specced)
 
-Added 2026-11-17. Nothing here is specced or scheduled.
-
-**Goal.** A set of swipeable routines whose quality shows what the programs can do. Each one is an authored, finished routine a new user can swipe through and start.
-
-**Starting set.**
-- Abs
-- Hang training (hangboard / dead-hang work)
-- Upper body
-- Legs
-- More to be chosen, same bar: each routine is one a coach would sign off on.
-
-**Open questions before a spec.**
-- Where the swipe surface lives (Today, Routines tab, or onboarding) and how it relates to the existing routine catalog (`PLAN-routines.md`).
-- Whether these are new authored routines in `db/source/*.json` or curated picks from the existing catalog.
-- Which routines count as "showing off" the programs: single sessions, or a short progression across weeks.
+Specced in `docs/PLAN-showcase.md` (2026-12-02); build steps in `docs/PLAN-backlog-2026-12-showcase.md`.
 
 ---
 
