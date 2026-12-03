@@ -6,9 +6,11 @@ name: test
 #            branch, every PR, manual runs. This is the only compiler agent
 #            sessions have, so it runs on every code push.
 #   ui-tests the XCUITest suite plus the tap-budget report, three shards
-#            in parallel (rebalanced 2026-11-24). PRs, pushes to main, nightly,
-#            and manual runs with ui=true. About 30 minutes per shard, which
-#            is why it does not gate every push.
+#            in parallel (rebalanced 2026-11-24). PRs, nightly, and manual
+#            runs with ui=true. About 30 minutes per shard. Pushes to main
+#            stopped running it on 2026-12-03: the taps shard (37.5 min in
+#            run 47184105794) set every main push's wall time. To check a UI
+#            class on main: gh workflow run test.yml --ref main -f ui=true
 # Docs-only pushes skip both (paths-ignore). A newer push to the same ref
 # cancels the older run.
 
@@ -33,8 +35,11 @@ on:
 
 # The nightly run gets its own group. In a shared group a late cron start
 # cancelled the push run on main mid-UI-suite (run 44583334374, 2026-11-19).
+# Manual runs get their own group too: a ui=true run on main is how a UI
+# class gets checked now that main pushes skip the UI suite, and a push
+# landing mid-run would otherwise cancel it.
 concurrency:
-  group: test-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || 'push' }}
+  group: test-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || github.event_name == 'workflow_dispatch' && 'manual' || 'push' }}
   cancel-in-progress: true
 
 jobs:
@@ -122,7 +127,6 @@ jobs:
     if: >-
       github.event_name == 'pull_request' ||
       github.event_name == 'schedule' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && inputs.ui)
     # Three shards (split 2026-11-19), each with its own build (about 10
     # minutes of setup on CI). One job outgrew 60 minutes: run 44586959390

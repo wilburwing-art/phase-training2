@@ -78,78 +78,82 @@ final class FilterCompositionTests: XCTestCase {
         let date = Self.sessionDay()
         var checkedBySoreness: [Soreness: Int] = [:]
 
-        for slug in plannable {
+        for (sportIndex, slug) in plannable.enumerated() {
             guard SportCatalog.isPlannable(slug) else {
                 XCTFail("[\(slug)] listed as plannable content but isPlannable() says no")
                 continue
             }
-            for injury in Self.injuries {
-                for equipment in Self.gear {
-                    var memory = TrainingMemory()
-                    memory.primarySport = Sport.resolve(slug: slug)
-                    memory.userInjuries = [UserInjury(slug: injury)]
-                    memory.equipment = equipment
-                    let profile = DemographicProfile.from(memory)
-                    let allowed = profile.allowedEquipmentSlugs
-                    let excluded = profile.excludedExerciseIds
+            for (injuryIndex, injury) in Self.injuries.enumerated() {
+                // Gear rotates with sport and injury, as soreness does with slot
+                // and phase: each sport sees every gear set five times across its
+                // fifteen injuries, and each injury sees every gear set across
+                // sports. The full gear product took 934 s and set the unit
+                // job's wall time (run 47184105794, 2026-12-03).
+                let equipment = Self.gear[(sportIndex + injuryIndex) % Self.gear.count]
+                var memory = TrainingMemory()
+                memory.primarySport = Sport.resolve(slug: slug)
+                memory.userInjuries = [UserInjury(slug: injury)]
+                memory.equipment = equipment
+                let profile = DemographicProfile.from(memory)
+                let allowed = profile.allowedEquipmentSlugs
+                let excluded = profile.excludedExerciseIds
 
-                    // Soreness rotates with slot and phase instead of
-                    // multiplying the grid: every (sport, injury, gear, phase)
-                    // cell still sees all three levels, and blocked lands on
-                    // every slot across phases. The full product took 467 s
-                    // and pushed CI past its 25-minute budget (2026-11-19).
-                    for (phaseIndex, phase) in SeasonPhase.allCases.enumerated() {
-                        memory.defaultSeason = phase
-                        if let s = memory.primarySport { memory.seasonsBySport = [s: phase] }
-                        for slot in 0..<3 {
-                            let soreness = Soreness.allCases[(slot + phaseIndex) % Soreness.allCases.count]
-                            memory.soreness = Self.checkIns(soreness, on: date)
-                            let w = WorkoutGenerator.generateLift(
-                                liftIndex: slot, totalLifts: 3, memory: memory, profile: profile,
-                                hashSeed: "compose-\(slug)-\(injury)-\(phase.rawValue)-\(slot)",
-                                date: date)
-                            let ctx = "[\(slug)/\(injury)/\(equipment.map(\.rawValue).joined(separator: "+"))"
-                                    + "/\(phase.rawValue)/\(soreness.rawValue)/slot \(slot)]"
-                            checked += 1
-                            checkedBySoreness[soreness, default: 0] += 1
+                // Soreness rotates with slot and phase instead of
+                // multiplying the grid: every (sport, injury, gear, phase)
+                // cell still sees all three levels, and blocked lands on
+                // every slot across phases. The full product took 467 s
+                // and pushed CI past its 25-minute budget (2026-11-19).
+                for (phaseIndex, phase) in SeasonPhase.allCases.enumerated() {
+                    memory.defaultSeason = phase
+                    if let s = memory.primarySport { memory.seasonsBySport = [s: phase] }
+                    for slot in 0..<3 {
+                        let soreness = Soreness.allCases[(slot + phaseIndex) % Soreness.allCases.count]
+                        memory.soreness = Self.checkIns(soreness, on: date)
+                        let w = WorkoutGenerator.generateLift(
+                            liftIndex: slot, totalLifts: 3, memory: memory, profile: profile,
+                            hashSeed: "compose-\(slug)-\(injury)-\(phase.rawValue)-\(slot)",
+                            date: date)
+                        let ctx = "[\(slug)/\(injury)/\(equipment.map(\.rawValue).joined(separator: "+"))"
+                                + "/\(phase.rawValue)/\(soreness.rawValue)/slot \(slot)]"
+                        checked += 1
+                        checkedBySoreness[soreness, default: 0] += 1
 
-                            if w.exercises.isEmpty {
-                                declaredEmpty += 1
-                                print("FILTER-COMPOSITION empty \(ctx) \(w.provenance)")
-                                XCTAssertTrue(
-                                    Self.declaredEmptyStates.contains(w.provenance),
-                                    "\(ctx) empty day with provenance '\(w.provenance)' — an empty day "
-                                    + "has to be one the app declares and explains")
-                                XCTAssertFalse(w.summary.isEmpty, "\(ctx) empty day with no explanation")
-                                continue
+                        if w.exercises.isEmpty {
+                            declaredEmpty += 1
+                            print("FILTER-COMPOSITION empty \(ctx) \(w.provenance)")
+                            XCTAssertTrue(
+                                Self.declaredEmptyStates.contains(w.provenance),
+                                "\(ctx) empty day with provenance '\(w.provenance)' — an empty day "
+                                + "has to be one the app declares and explains")
+                            XCTAssertFalse(w.summary.isEmpty, "\(ctx) empty day with no explanation")
+                            continue
+                        }
+
+                        // Bodyweight ski days with quads and glutes blocked
+                        // served two movements until 11c 3.7 topped them up.
+                        XCTAssertGreaterThanOrEqual(
+                            w.exercises.count, AuthoredRoutineSelector.minimumMovements,
+                            "\(ctx) served \(w.exercises.count) movements: '\(w.title)'")
+
+                        let reqs = CoachDatabase.shared.requiredEquipmentSlugs(
+                            forExerciseIds: Set(w.exercises.map(\.exerciseId)))
+                        for ex in w.exercises where ex.exerciseId > 0 {
+                            XCTAssertFalse(excluded.contains(ex.exerciseId),
+                                           "\(ctx) served contraindicated '\(ex.name)'")
+                            let need = reqs[ex.exerciseId] ?? []
+                            XCTAssertTrue(need.isEmpty || need.isSubset(of: allowed),
+                                          "\(ctx) served '\(ex.name)' needing \(need)")
+                        }
+                        XCTAssertEqual(Set(w.exercises.map(\.exerciseId)).count, w.exercises.count,
+                                       "\(ctx) duplicate movement in one session")
+                        if soreness == .blocked {
+                            let blocked = Set(Self.soreAreas)
+                            let hit = w.exercises.filter {
+                                !WorkoutGenerator.primaryMuscleBuckets(exerciseId: $0.exerciseId)
+                                    .isDisjoint(with: blocked)
                             }
-
-                            // Bodyweight ski days with quads and glutes blocked
-                            // served two movements until 11c 3.7 topped them up.
-                            XCTAssertGreaterThanOrEqual(
-                                w.exercises.count, AuthoredRoutineSelector.minimumMovements,
-                                "\(ctx) served \(w.exercises.count) movements: '\(w.title)'")
-
-                            let reqs = CoachDatabase.shared.requiredEquipmentSlugs(
-                                forExerciseIds: Set(w.exercises.map(\.exerciseId)))
-                            for ex in w.exercises where ex.exerciseId > 0 {
-                                XCTAssertFalse(excluded.contains(ex.exerciseId),
-                                               "\(ctx) served contraindicated '\(ex.name)'")
-                                let need = reqs[ex.exerciseId] ?? []
-                                XCTAssertTrue(need.isEmpty || need.isSubset(of: allowed),
-                                              "\(ctx) served '\(ex.name)' needing \(need)")
-                            }
-                            XCTAssertEqual(Set(w.exercises.map(\.exerciseId)).count, w.exercises.count,
-                                           "\(ctx) duplicate movement in one session")
-                            if soreness == .blocked {
-                                let blocked = Set(Self.soreAreas)
-                                let hit = w.exercises.filter {
-                                    !WorkoutGenerator.primaryMuscleBuckets(exerciseId: $0.exerciseId)
-                                        .isDisjoint(with: blocked)
-                                }
-                                XCTAssertTrue(hit.isEmpty,
-                                              "\(ctx) served blocked prime movers \(hit.map(\.name))")
-                            }
+                            XCTAssertTrue(hit.isEmpty,
+                                          "\(ctx) served blocked prime movers \(hit.map(\.name))")
                         }
                     }
                 }

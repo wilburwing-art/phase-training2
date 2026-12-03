@@ -36,10 +36,15 @@ A `pages-build-deployment` failure is red too: read
 - success, and an unticked item's text says "tick after <class> passes
   in main CI" for the code on this run's commit: confirm the class passed
   in `gh run view <id> --log` (a skipped unit job does not count), tick it, commit, and end with
-  `NEXT_STATUS: done`. That is this session's item.
+  `NEXT_STATUS: done`. That is this session's item. Push runs on main
+  skip the UI suite, so a `PhaseTrainingUITests` class needs a UI run:
+  start one with `gh workflow run test.yml --ref main -f ui=true`, find it
+  with `gh run list -b main -w test -e workflow_dispatch -L 1`, wait on it
+  as in_progress, and confirm the class in its log. A nightly run whose
+  headSha is the item's commit or later counts too.
 - failure: that failure is this session's item.
 - cancelled: read `gh run view <id> --json jobs`. If a job ran to its
-  limit (30 min unit, 45 min per UI shard), that timeout is this session's
+  limit (40 min unit, 45 min per UI shard), that timeout is this session's
   item. If no job hit its limit, a workflow_dispatch run on main or a
   hand cancel stopped it: run `gh run rerun <id>` and wait on it as
   in_progress.
