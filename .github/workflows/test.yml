@@ -57,6 +57,12 @@ jobs:
     # and +16 minutes). filter-grid (16 min) folded back into core (14 min),
     # about 22 minutes together, so the 2 unit plus 3 UI jobs all start at
     # once. Keep the total at 5 jobs.
+    # 2026-12-03: core hit 30 minutes in run 47177179201 (6998b61). Its
+    # suites had all passed (PhaseTrainingTests.xctest passed at +29:11)
+    # and xcodebuild was still closing out when the cancel landed. Build and
+    # install took 10 minutes and FilterCompositionTests 986 s of the 18.7
+    # minutes of tests, up from 555 s in run 46877884502. Limit raised to 40
+    # minutes; the growth is showcase 4.1.
     name: test (${{ matrix.shard }})
     strategy:
       fail-fast: false
@@ -75,7 +81,7 @@ jobs:
               -only-testing:PhaseTrainingTests/SeasonInvariantTests
               -only-testing:PhaseTrainingTests/SportProfileTests
               -only-testing:PhaseTrainingTests/GeneratorCompositionTests
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
