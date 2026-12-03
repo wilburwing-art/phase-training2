@@ -43,6 +43,14 @@ final class WorkoutCategoryTests: XCTestCase {
         XCTAssertEqual(
             claimed + catchAll.count, all.count,
             "goal tiles + catch-all must account for every bundled routine")
+
+        // The showcase hypertrophy routines (575, 576) sit under "Muscle
+        // growth" and no longer fall through to the catch-all.
+        let growthIds = Set(CoachDatabase.shared
+            .listRoutines(goals: WorkoutGoalTile.hypertrophy.memberGoals).map { $0.id })
+        XCTAssertTrue(growthIds.isSuperset(of: [575, 576]),
+                      "showcase hypertrophy routines missing from Muscle growth: \(growthIds)")
+        XCTAssertFalse(catchAll.contains { [575, 576].contains($0.id) })
     }
 
     /// Catch-all with a search term still works — the WHERE composition

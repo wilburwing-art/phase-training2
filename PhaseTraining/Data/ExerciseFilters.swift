@@ -314,13 +314,14 @@ struct ExerciseFilters: Hashable {
 /// clause — keep the two in sync via memberGoals, which is the single source
 /// of truth for "what does a tile claim".
 enum WorkoutGoalTile: String, CaseIterable, Identifiable, Hashable {
-    case strength, prehab, power, warmUp, endurance, other
+    case strength, hypertrophy, prehab, power, warmUp, endurance, other
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
         case .strength:  return String(localized: "Strength", comment: "Workout goal tile")
+        case .hypertrophy: return String(localized: "Muscle growth", comment: "Workout goal tile")
         case .prehab:    return String(localized: "Prehab", comment: "Workout goal tile")
         case .power:     return String(localized: "Power", comment: "Workout goal tile")
         case .warmUp:    return String(localized: "Warm-up", comment: "Workout goal tile")
@@ -334,6 +335,7 @@ enum WorkoutGoalTile: String, CaseIterable, Identifiable, Hashable {
     var memberGoals: [String] {
         switch self {
         case .strength:  return ["strength", "direct_strength"]
+        case .hypertrophy: return ["hypertrophy"]
         case .prehab:    return ["prehab", "pt_rehab"]
         case .power:     return ["power"]
         case .warmUp:    return ["warm_up"]
@@ -347,6 +349,7 @@ enum WorkoutGoalTile: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .strength:  return "dumbbell.fill"
+        case .hypertrophy: return "figure.strengthtraining.traditional"
         case .prehab:    return "cross.case.fill"
         case .power:     return "bolt.fill"
         case .warmUp:    return "flame.fill"
