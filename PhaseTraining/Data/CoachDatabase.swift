@@ -1801,6 +1801,19 @@ final class CoachDatabase {
         return (text(stmt, 0) ?? "Session", text(stmt, 1))
     } }
 
+    /// `routines.goal` for one routine. nil when the id isn't a real routine
+    /// or the row carries no goal.
+    func routineGoal(id: Int) -> String? { withLock {
+        guard let db else { return nil }
+        let sql = "SELECT goal FROM routines WHERE id = ? LIMIT 1"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_int64(stmt, 1, Int64(id))
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+        return text(stmt, 0)
+    } }
+
     /// Season-aware generator pool: every `sport_movements` row for a sport,
     /// joined with its catalog exercise for name + scheme. The pool is tiny
     /// (~44 rows), so phase/variant/demand filtering happens in Swift

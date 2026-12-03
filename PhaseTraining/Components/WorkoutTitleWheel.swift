@@ -37,11 +37,67 @@ struct WorkoutWheelOption: Identifiable, Equatable {
     /// workouts so a new install can feel what each phase's training is like
     /// without building anything. Not persisted as a routine.
     var sampleSeason: SeasonPhase? = nil
+    /// Non-nil for a SHOWCASE stop: one of `ShowcaseRoutines.ids`, built by id
+    /// rather than picked by the season selector. Not persisted as a routine.
+    var showcaseRoutineId: Int? = nil
+    /// Card fields. The goal tile's label ("Strength", "Muscle growth"), the
+    /// session's estimated length, and the first five movement names.
+    var goalLabel: String? = nil
+    var minutes: Int? = nil
+    var exerciseNames: [String] = []
 
     static let plannedId = "__planned__"
     static let samplePrefix = "sample:"
     static func sampleId(_ season: SeasonPhase) -> String { samplePrefix + season.rawValue }
     var isSample: Bool { sampleSeason != nil }
+
+    static let showcasePrefix = "showcase:"
+    static func showcaseId(_ routineId: Int) -> String { showcasePrefix + String(routineId) }
+    var isShowcase: Bool { showcaseRoutineId != nil }
+
+    /// Most movement names a card lists.
+    static let cardExerciseLimit = 5
+
+    static func showcase(routineId: Int, workout: GeneratedWorkout) -> WorkoutWheelOption {
+        var option = WorkoutWheelOption(
+            id: showcaseId(routineId),
+            title: workout.title,
+            subtitle: nil,
+            routineId: nil,
+            showcaseRoutineId: routineId,
+            goalLabel: goalLabel(forRoutineId: routineId)
+        )
+        option.fillCard(from: workout)
+        return option
+    }
+
+    /// A saved workout's stop. Minutes count each row the way the authored
+    /// estimate does (3 sets when a row names none), floored at 15.
+    static func saved(_ routine: CustomRoutine) -> WorkoutWheelOption {
+        let ordered = routine.exercises.sorted { $0.position < $1.position }
+        let seconds = ordered.reduce(0) {
+            $0 + AuthoredRoutine.estimatedSeconds(sets: $1.sets ?? 3, reps: $1.reps ?? "")
+        }
+        return WorkoutWheelOption(
+            id: routine.id,
+            title: routine.name.isEmpty ? "Saved workout" : routine.name,
+            subtitle: nil,
+            routineId: routine.id,
+            minutes: max(15, seconds / 60),
+            exerciseNames: Array(ordered.map(\.name).prefix(cardExerciseLimit))
+        )
+    }
+
+    /// The goal tile label for a coach.db routine.
+    static func goalLabel(forRoutineId id: Int) -> String {
+        WorkoutGoalTile.tile(forGoal: CoachDatabase.shared.routineGoal(id: id)).label
+    }
+
+    /// Minutes and the first movement names from a built session.
+    mutating func fillCard(from workout: GeneratedWorkout) {
+        minutes = workout.estimatedMinutes
+        exerciseNames = Array(workout.exercises.map(\.name).prefix(Self.cardExerciseLimit))
+    }
 
     /// A session's identity for the wheel: same title and same movement set is
     /// the same sample, whatever season produced it.

@@ -344,6 +344,13 @@ enum WorkoutGoalTile: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// The tile a `routines.goal` value belongs to; `.other` for nil or a goal
+    /// no tile claims.
+    static func tile(forGoal goal: String?) -> WorkoutGoalTile {
+        guard let goal else { return .other }
+        return allCases.first { $0.memberGoals.contains(goal) } ?? .other
+    }
+
     /// SF Symbol shown on the tile face. Same icon style across all tiles so
     /// the grid reads as a family.
     var symbol: String {

@@ -24,26 +24,22 @@ extension TodayScreen {
 
     /// Planned session first, then saved workouts, most recent first.
     var wheelOptions: [WorkoutWheelOption] {
-        var out: [WorkoutWheelOption] = [
-            WorkoutWheelOption(
-                id: WorkoutWheelOption.plannedId,
-                title: plannedTitle,
-                subtitle: nil,
-                routineId: nil
-            )
-        ]
+        var planned = WorkoutWheelOption(
+            id: WorkoutWheelOption.plannedId,
+            title: plannedTitle,
+            subtitle: nil,
+            routineId: nil
+        )
+        if let workout = plannedWorkout {
+            planned.fillCard(from: workout)
+            planned.goalLabel = workout.authoredRoutineId.map(WorkoutWheelOption.goalLabel(forRoutineId:))
+        }
+        var out: [WorkoutWheelOption] = [planned]
         let saved = customStore.routines
             .sorted { $0.createdAt > $1.createdAt }
             .prefix(Self.wheelCap - 1)
         for routine in saved {
-            out.append(
-                WorkoutWheelOption(
-                    id: routine.id,
-                    title: routine.name.isEmpty ? "Saved workout" : routine.name,
-                    subtitle: nil,
-                    routineId: routine.id
-                )
-            )
+            out.append(WorkoutWheelOption.saved(routine))
         }
         // Samples fill whatever the saved workouts leave. A new user has no
         // saved workouts, so their wheel is the plan plus one sample per
@@ -61,16 +57,16 @@ extension TodayScreen {
                 .filter { $0 != current }
                 .compactMap { season in sampleWorkout(for: season).map { (season, $0) } }
             let distinct = WorkoutWheelOption.distinctSamples(candidates, excluding: todayPlan?.generatedWorkout)
-            for (season, _) in distinct where out.count < Self.wheelCap {
-                out.append(
-                    WorkoutWheelOption(
-                        id: WorkoutWheelOption.sampleId(season),
-                        title: "\(season.label) sample",
-                        subtitle: sport.name,
-                        routineId: nil,
-                        sampleSeason: season
-                    )
+            for (season, workout) in distinct where out.count < Self.wheelCap {
+                var sample = WorkoutWheelOption(
+                    id: WorkoutWheelOption.sampleId(season),
+                    title: "\(season.label) sample",
+                    subtitle: sport.name,
+                    routineId: nil,
+                    sampleSeason: season
                 )
+                sample.fillCard(from: workout)
+                out.append(sample)
             }
         }
         return out
@@ -91,6 +87,18 @@ extension TodayScreen {
             memory: mem, profile: profile,
             hashSeed: "sample-\(sport.slug)-\(season.rawValue)")
         return workout.exercises.isEmpty ? nil : workout
+    }
+
+    /// The planner's own session for today, for the planned stop's card. While
+    /// an override is in force the day holds the chosen workout, so this reads
+    /// the displaced stash instead; nil when the stash holds no workout.
+    var plannedWorkout: GeneratedWorkout? {
+        guard let day = todayPlan else { return nil }
+        if planStore.overrides.customRoutineId(for: day.date) != nil {
+            let key = Calendar.current.startOfDay(for: day.date)
+            return planStore.overrides.displacedPlanByDate?[key]?.workout
+        }
+        return day.generatedWorkout
     }
 
     /// The generator's own title for today, independent of any override, so
