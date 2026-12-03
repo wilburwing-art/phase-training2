@@ -145,8 +145,9 @@ final class ShowcaseRoutinesTests: XCTestCase {
             createdAt: Date())
         let option = WorkoutWheelOption.saved(routine)
         XCTAssertEqual(option.exerciseNames, ["A", "B", "C", "D", "E"])
-        // 3+3+3+4 sets at 90 s = 1170 s, plus 20 min = 2370 s.
-        XCTAssertEqual(option.minutes, 2370 / 60)
+        // A has no sets and counts as 3, the default CustomRoutine.swift serves.
+        // 3+3+3+3+4 sets at 90 s = 1440 s, plus 20 min = 2640 s.
+        XCTAssertEqual(option.minutes, 2640 / 60)
         XCTAssertEqual(option.routineId, "r1")
         XCTAssertNil(option.goalLabel)
         XCTAssertFalse(option.isShowcase)
