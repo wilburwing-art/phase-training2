@@ -11,10 +11,10 @@ when it ticks the item.
 
 ## Backlogs
 
-1. docs/PLAN-backlog-2026-11-voice.md
-2. docs/PLAN-gap-backlog-2026-11c.md
-3. docs/PLAN-gap-backlog-2026-11e.md
-4. docs/PLAN-backlog-2026-12-showcase.md
+1. docs/PLAN-backlog-2026-12-showcase.md
+2. docs/PLAN-backlog-2026-11-voice.md
+3. docs/PLAN-gap-backlog-2026-11c.md
+4. docs/PLAN-gap-backlog-2026-11e.md
 
 ## Done
 
