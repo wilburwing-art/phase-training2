@@ -1,9 +1,10 @@
 // TodayListScrolling.swift — bring a Today exercise row above the bottom stack.
 //
 // Since the card pager (showcase 3.1) the header takes about 60% of the
-// screen and sits outside Today's ScrollView at default text sizes. An
-// `app.swipeUp()` starts on the card, so the list never moves, and the first
-// exercise row stays half under the Start button: `today-edit-1` read
+// screen. It scrolls with the list at every text size (showcase 3.3, 3.6), so
+// the first exercise row can start below the Start button. An
+// `app.swipeUp()` starts on the card and can page it, and the row stays half
+// under the Start button: `today-edit-1` read
 // {{19.8, 682.0}, {362.5, 123.2}} in UI run 47602521576 and its tap failed.
 // This drags the row itself, slowly and with a hold so the list does not
 // fling the row up under the header, until its bottom edge clears the top of
@@ -18,7 +19,7 @@ extension XCUIApplication {
     /// When no Start button is on screen there is nothing to clear and it
     /// returns 0.
     @discardableResult
-    func scrollTodayRowAboveBottomStack(_ row: XCUIElement, maxDrags: Int = 4) -> Int {
+    func scrollTodayRowAboveBottomStack(_ row: XCUIElement, maxDrags: Int = 8) -> Int {
         let start = buttons["today-start-workout"]
         guard start.exists else { return 0 }
         var drags = 0

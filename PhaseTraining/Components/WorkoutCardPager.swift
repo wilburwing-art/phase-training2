@@ -147,19 +147,11 @@ struct WorkoutCardPager: View {
         typeSize.isAccessibilitySize ? 0.45 : 0.6
     }
 
-    /// At accessibility sizes Today puts the header inside its vertical
-    /// ScrollView, so the nearest container is that scroll view's viewport,
-    /// which the bottom stack shrinks to a sliver at AX5. Size from the
-    /// screen there instead.
-    @ViewBuilder
+    /// Today puts the header inside its vertical ScrollView at every text
+    /// size, so the nearest container is that scroll view's viewport and not
+    /// the screen. Size from the screen instead.
     private func cardHeight(_ pager: some View) -> some View {
-        if typeSize.isAccessibilitySize {
-            pager.frame(height: UIScreen.main.bounds.height * cardHeightFraction)
-        } else {
-            // On the scroll view, outside the horizontal scroll, so the
-            // container is the screen and not the scroll view itself.
-            pager.containerRelativeFrame(.vertical) { h, _ in h * cardHeightFraction }
-        }
+        pager.frame(height: UIScreen.main.bounds.height * cardHeightFraction)
     }
 
     private static let haptics = UISelectionFeedbackGenerator()

@@ -112,15 +112,15 @@ struct TodayScreen: View {
             Color.bg.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // At accessibility text sizes the header (eyebrow, card
-                // pager, pips, subtitle) is taller than the space above the
-                // list, and pinned outside the ScrollView it pushed the date
-                // row under the status bar (AX5, iPhone 17 Pro). There it
-                // scrolls with the list instead.
-                if !typeSize.isAccessibilitySize { header }
+                // The header (eyebrow, card pager, pips, subtitle, season
+                // line, coach note) scrolls with the list at every text size.
+                // Pinned above the ScrollView it pushed the date row under
+                // the status bar at AX5 (showcase 3.3), and at default size
+                // with a season line it left the list about 24 pt above
+                // Start (showcase 3.6).
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if typeSize.isAccessibilitySize { header }
+                        header
                         // Detected-activity confirm card — "looks like you
                         // went skiing yesterday". One at a time; resolving
                         // promotes the next pending candidate. Transient by
