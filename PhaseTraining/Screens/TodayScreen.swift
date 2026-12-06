@@ -191,6 +191,7 @@ struct TodayScreen: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 14)
+                    if typeSize.isAccessibilitySize { scrolledSecondaryRows }
                 }
                 // The inset reserves exactly the bottom stack's height, so
                 // the last row clears it at every Dynamic Type size.
@@ -474,13 +475,15 @@ struct TodayScreen: View {
 
     /// One primary action, then at most one secondary below it. Every
     /// secondary (Train anyway, Freestyle) uses `secondaryButton`.
+    ///
+    /// At accessibility text sizes only the primary action stays pinned.
+    /// The Week route row and Freestyle wrap to two or three lines there,
+    /// and pinned they left the list a band about 170 pt tall (AX5, iPhone
+    /// 17 Pro), so they scroll at the end of the list instead.
     private var bottomStack: some View {
         VStack(spacing: 10) {
             primaryButton
-            // Rest and event days already offer "Train anyway", whose
-            // sheet carries Freestyle, so Freestyle shows on lift and
-            // sport days only.
-            if store.active == nil, effectiveKind != .rest, effectiveKind != .event {
+            if !typeSize.isAccessibilitySize, showsFreestyle {
                 freestyleButton
             }
         }
@@ -508,11 +511,7 @@ struct TodayScreen: View {
         case .lift:
             VStack(spacing: 8) {
                 workoutStartButton
-                if let reason = startDisabledReason {
-                    routeToWeekRow(reason, id: "today-start-disabled-reason")
-                } else if planStore.plan == nil {
-                    routeToWeekRow("No plan yet. Generate one on Week", id: "today-no-plan-route")
-                }
+                if !typeSize.isAccessibilitySize { weekRouteRow }
             }
         case .sport:
             // Only offer the log CTA when the day actually has a sport;
@@ -533,6 +532,38 @@ struct TodayScreen: View {
             // it must exist. OverrideTodaySheet in start-now mode (targetDate
             // nil) already does exactly this job for the lift-day path.
             trainAnywayButton(id: "today-train-anyway")
+        }
+    }
+
+    /// Rest and event days already offer "Train anyway", whose sheet
+    /// carries Freestyle, so Freestyle shows on lift and sport days only.
+    private var showsFreestyle: Bool {
+        store.active == nil && effectiveKind != .rest && effectiveKind != .event
+    }
+
+    /// Why Start is disabled, or the no-plan prompt. Lift days only.
+    @ViewBuilder
+    private var weekRouteRow: some View {
+        if let reason = startDisabledReason {
+            routeToWeekRow(reason, id: "today-start-disabled-reason")
+        } else if planStore.plan == nil {
+            routeToWeekRow("No plan yet. Generate one on Week", id: "today-no-plan-route")
+        }
+    }
+
+    /// The Week route row and Freestyle at the end of the list, used at
+    /// accessibility sizes where only the primary action stays pinned.
+    @ViewBuilder
+    private var scrolledSecondaryRows: some View {
+        let showsRoute = effectiveKind == .lift
+            && (startDisabledReason != nil || planStore.plan == nil)
+        if showsRoute || showsFreestyle {
+            VStack(spacing: 10) {
+                if showsRoute { weekRouteRow }
+                if showsFreestyle { freestyleButton }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 14)
         }
     }
 
