@@ -1,30 +1,23 @@
 //
-//  WorkoutTitleWheel.swift
+//  WorkoutCardPager.swift
 //  PhaseTraining
 //
-//  Today's title, made scrollable. Swiping it left/right switches which
-//  workout today runs, with a selection haptic on each change.
+//  Today's workout as a row of swipeable cards. Swiping left or right switches
+//  which workout today runs, with a selection haptic on each change.
 //
-//  Why the title and not a new control: Today is meant to answer one question
-//  and adding a picker tile would be a second thing to read. Turning the copy
-//  that is already the largest element on the screen into the control adds a
-//  capability without adding a surface.
+//  Bounded: the pager carries the planned session plus a few showcase, saved
+//  and sample workouts. "See all" opens the existing OverrideTodaySheet, which
+//  is also the accessible path (see below).
 //
-//  Deliberately BOUNDED. An unbounded library browser on Today would make the
-//  page a picker, which is what it was just stripped of. The wheel carries the
-//  planned session plus a few saved workouts; "See all" opens the existing
-//  OverrideTodaySheet, which is also the accessible path (see below).
-//
-//  Accessibility: a horizontally scrolling title is a poor VoiceOver target
-//  and does not survive large Dynamic Type well, so the wheel exposes an
-//  .adjustable action (swipe up/down to move between workouts) and the whole
-//  header keeps a tap that opens the full sheet.
+//  Accessibility: a horizontally scrolling row is a poor VoiceOver target, so
+//  the pager exposes an .adjustable action (swipe up/down to move between
+//  workouts) and a default action that opens the full sheet.
 //
 
 import SwiftUI
 import UIKit
 
-/// One stop on the wheel.
+/// One stop on the pager.
 struct WorkoutWheelOption: Identifiable, Equatable {
     /// `nil` routineId means the planned session — the generator's own choice.
     let id: String
@@ -132,52 +125,52 @@ struct WorkoutWheelOption: Identifiable, Equatable {
     }
 }
 
-struct WorkoutTitleWheel: View {
+struct WorkoutCardPager: View {
     let options: [WorkoutWheelOption]
-    /// Read-only. The wheel does not own which workout is selected — that is
-    /// derived from PlanStore's overrides — so it reports a change through
+    /// Read-only. The pager does not own which workout is selected. That is
+    /// derived from PlanStore's overrides, so it reports a change through
     /// `onCommit` and re-reads this on the next render.
     let selectedId: String
     /// Fired when the user settles on a different workout.
     let onCommit: (WorkoutWheelOption) -> Void
     /// Opens the full picker. Also the accessible path to everything the
-    /// wheel's cap leaves out.
+    /// pager's cap leaves out.
     let onSeeAll: () -> Void
 
     @State private var scrolledId: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Share of the screen the card takes. At accessibility text sizes the
+    /// eyebrow, pips and subtitle grow too, and a 60% card pushed the date row
+    /// above the status bar (AX5, iPhone 17 Pro, 2026-12-05).
+    private var cardHeightFraction: CGFloat {
+        typeSize.isAccessibilitySize ? 0.45 : 0.6
+    }
 
     private static let haptics = UISelectionFeedbackGenerator()
 
+    private var selectedOption: WorkoutWheelOption? {
+        options.first(where: { $0.id == selectedId })
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // The tallest title sets the height, so a three-line title is
-            // never clipped and the header still does not jump as shorter
-            // titles scroll past. Measured from the text itself, so it also
-            // grows with Dynamic Type.
-            ZStack(alignment: .topLeading) {
-                ForEach(options) { option in
-                    titleText(option)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .hidden()
-            .overlay {
-                GeometryReader { geo in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .top, spacing: 0) {
-                            ForEach(options) { option in
-                                titleText(option)
-                                    .frame(width: geo.size.width, alignment: .topLeading)
-                                    .id(option.id)
-                            }
-                        }
-                        .scrollTargetLayout()
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(options) { option in
+                        card(option)
+                            .containerRelativeFrame(.horizontal)
+                            .id(option.id)
                     }
-                    .scrollTargetBehavior(.viewAligned)
-                    .scrollPosition(id: $scrolledId)
-                    .scrollDisabled(options.count <= 1)
                 }
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $scrolledId)
+            .scrollDisabled(options.count <= 1)
+            // On the scroll view, outside the horizontal scroll, so the
+            // container is the screen and not the scroll view itself.
+            .containerRelativeFrame(.vertical) { h, _ in h * cardHeightFraction }
             if options.count > 1 { pips }
         }
         .onAppear { scrolledId = selectedId }
@@ -200,7 +193,7 @@ struct WorkoutTitleWheel: View {
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("today-workout-wheel")
         .accessibilityLabel("Today's workout")
-        .accessibilityValue(options.first(where: { $0.id == selectedId })?.title ?? "")
+        .accessibilityValue(accessibilityValueText)
         .accessibilityHint("Swipe up or down to switch workouts. Double tap to see all.")
         .accessibilityAdjustableAction { direction in
             guard let i = options.firstIndex(where: { $0.id == selectedId }) else { return }
@@ -218,16 +211,75 @@ struct WorkoutTitleWheel: View {
         .accessibilityAction { onSeeAll() }
     }
 
-    private func titleText(_ option: WorkoutWheelOption) -> some View {
-        Text(option.title)
-            .styled(.displayL)
-            .foregroundStyle(option.id == selectedId ? Color.ink : Color.ink3)
-            .lineSpacing(-2)
-            // Two lines at most, shrinking before it wraps a third, so a long
-            // saved-routine name cannot outgrow the header either.
-            .lineLimit(2)
-            .minimumScaleFactor(0.75)
-            .fixedSize(horizontal: false, vertical: true)
+    private var accessibilityValueText: String {
+        guard let option = selectedOption else { return "" }
+        var parts = [option.title]
+        if let goal = option.goalLabel { parts.append(goal) }
+        if let minutes = option.minutes { parts.append("\(minutes) minutes") }
+        return parts.joined(separator: ", ")
+    }
+
+    private func card(_ option: WorkoutWheelOption) -> some View {
+        let selected = option.id == selectedId
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(option.title)
+                .styled(.displayL)
+                .foregroundStyle(selected ? Color.ink : Color.ink3)
+                .lineSpacing(-2)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if option.goalLabel != nil || option.minutes != nil {
+                HStack(spacing: 10) {
+                    if let goal = option.goalLabel {
+                        Text(goal.uppercased())
+                            .styled(.micro)
+                            .foregroundStyle(selected ? Color.accent : Color.ink3)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .overlay(
+                                Capsule().strokeBorder(Color.line, lineWidth: 0.5)
+                            )
+                    }
+                    if let minutes = option.minutes {
+                        Text("\(minutes) MIN")
+                            .styled(.micro)
+                            .foregroundStyle(Color.ink3)
+                    }
+                }
+            }
+
+            // Names drop from the bottom when the card is too short for them.
+            // The card height is fixed, so large Dynamic Type trades names for
+            // room and never clips the title or the chip.
+            ViewThatFits(in: .vertical) {
+                ForEach((0...option.exerciseNames.count).reversed(), id: \.self) { count in
+                    names(option, count: count, selected: selected)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.surface)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.line, lineWidth: 0.5)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func names(_ option: WorkoutWheelOption, count: Int, selected: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(option.exerciseNames.prefix(count).enumerated()), id: \.offset) { _, name in
+                Text(name)
+                    .styled(.body)
+                    .foregroundStyle(selected ? Color.ink2 : Color.ink3)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     /// Position, not a control. Tapping a pip would be a second hit target

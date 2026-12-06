@@ -17,8 +17,8 @@ struct TabHeader: View {
     let subtitle: String?
     let caption: String?          // optional sparkle-prefixed insight line
 
-    /// Optional: render the title as a horizontally scrollable wheel instead
-    /// of static text (Today uses this to switch workouts). Every other tab
+    /// Optional: render a row of swipeable workout cards instead of static
+    /// text (Today uses this to switch workouts). Every other tab
     /// omits these and gets the spec layout unchanged, which is what keeps
     /// "one primitive across all five tabs" true.
     var wheel: WheelConfig?
@@ -99,7 +99,7 @@ struct TabHeader: View {
 
             // Step 5: title (displayL · ink · lineSpacing(-2))
             if let wheel {
-                WorkoutTitleWheel(
+                WorkoutCardPager(
                     options: wheel.options,
                     selectedId: wheel.selectedId,
                     onCommit: wheel.onCommit,

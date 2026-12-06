@@ -33,6 +33,11 @@ extension TodayScreen {
         if let workout = plannedWorkout {
             planned.fillCard(from: workout)
             planned.goalLabel = workout.authoredRoutineId.map(WorkoutWheelOption.goalLabel(forRoutineId:))
+        } else if planStore.plan == nil {
+            // No plan yet: Today runs the upper-1 fallback, so the card lists
+            // its movements instead of showing an empty box.
+            planned.exerciseNames = Array(WorkoutTemplate.upper1.exercises.map(\.name)
+                .prefix(WorkoutWheelOption.cardExerciseLimit))
         }
         // Showcase stops need no primary sport. An id the user's equipment
         // and injuries leave empty is skipped.
