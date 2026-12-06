@@ -210,6 +210,12 @@ final class TapBudgetTests: XCTestCase {
         let app = launchOnToday(extraArgs: ["--seed-plan-demo"])
         var counter = TapCounter(app: app, flow: "edit-then-start")
 
+        // The card pager leaves the first row under the Start button. A user
+        // scrolls the list to reach it, which is a drag, so it lands in the
+        // swipe column and the tap reference stays 3.
+        let row = app.buttons["today-edit-1"]
+        XCTAssertTrue(row.waitForExistence(timeout: 6), "first Today row should exist")
+        counter.noteSwipes(app.scrollTodayRowAboveBottomStack(row))
         counter.tap("today-edit-1")               // open action sheet, exercise 1
         counter.tap("exercise-action-move-down")  // reorder (sheet dismisses)
         counter.tap("today-start-workout")        // start the edited workout
@@ -760,6 +766,9 @@ struct TapCounter {
     /// Count a tap performed manually by the caller (e.g. a predicate-matched
     /// row that isn't addressable by a single id).
     mutating func bump() { noteTap() }
+
+    /// Count scroll gestures the caller made outside `scrollIntoView`.
+    mutating func noteSwipes(_ n: Int) { swipes += n }
 
     /// Swipe up until the element is hittable (or we give up). Used for the
     /// per-exercise "Log all sets" buttons that sit below the fold. Swipe

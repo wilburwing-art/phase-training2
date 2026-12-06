@@ -42,6 +42,8 @@ final class MotivationBatchUITests: XCTestCase {
         // Recommend more, then reopen: the row carries the running score.
         let row = app.descendants(matching: .any)["today-edit-1"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "first Today row should exist" + dump(app))
+        app.scrollTodayRowAboveBottomStack(row)
+        XCTAssertTrue(row.isHittable, "first Today row should clear the Start button" + dump(app))
         row.tap()
         let more = app.buttons["exercise-action-recommend-more"]
         XCTAssertTrue(more.waitForExistence(timeout: 5), "action sheet should open" + dump(app))
