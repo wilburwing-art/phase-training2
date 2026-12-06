@@ -2,7 +2,7 @@
 //  TodayScreen+Wheel.swift
 //  PhaseTraining
 //
-//  The option list behind Today's title wheel, and the commit that switches
+//  The option list behind Today's card pager, and the commit that switches
 //  today's workout.
 //
 //  The commit does NOT mutate the plan directly. `overrides.customRoutineByDate`

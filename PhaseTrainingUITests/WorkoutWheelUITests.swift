@@ -1,4 +1,4 @@
-// WorkoutWheelUITests.swift — Today's title is the workout switcher.
+// WorkoutWheelUITests.swift — Today's card pager is the workout switcher.
 //
 // Asserts on the EXERCISE LIST rather than on the title, because a title that
 // changes proves only that a label moved. The list changing proves the
@@ -30,6 +30,18 @@ final class WorkoutWheelUITests: XCTestCase {
         app.buttons["today-workout-wheel"]
     }
 
+    /// Swipes left until `name` shows in today's list. Returns the swipe
+    /// count, or nil when `maxSwipes` ran out first. Showcase stops that do not
+    /// resolve for a profile are skipped, so the saved stops' offset varies.
+    private func swipeLeft(_ w: XCUIElement, until name: String, in app: XCUIApplication,
+                           maxSwipes: Int = 6) -> Int? {
+        for n in 1...maxSwipes {
+            w.swipeLeft()
+            if app.staticTexts[name].waitForExistence(timeout: 3) { return n }
+        }
+        return nil
+    }
+
     func testSwipingTheTitleSwitchesTodaysWorkout() {
         let app = launch()
 
@@ -41,37 +53,60 @@ final class WorkoutWheelUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tricep Pushdown"].exists,
                       "planned workout has a 5th exercise")
 
-        // Swipe the title to the first saved workout ("Quick Push", 3 lifts).
+        // Swipe past the showcase stops to the first saved workout
+        // ("Quick Push", 3 lifts). Order: planned, showcase, saved, samples.
         let w = wheel(app)
-        XCTAssertTrue(w.waitForExistence(timeout: 5),
-                      "the title wheel should exist when saved workouts are present")
-        w.swipeLeft()
+        XCTAssertTrue(w.waitForExistence(timeout: 5), "the card pager should exist")
+        guard let swipes = swipeLeft(w, until: "Overhead Press", in: app) else {
+            return XCTFail("no stop within 6 swipes showed the saved routine's Overhead Press")
+        }
+        XCTAssertGreaterThan(swipes, 1, "showcase stops should sit between planned and saved")
 
-        // The override took effect: the 4th exercise is gone, and the three
-        // from the saved routine are showing.
-        XCTAssertTrue(app.staticTexts["Overhead Press"].waitForExistence(timeout: 5))
+        // The override took effect: the 4th exercise is gone.
         let laterals = app.staticTexts["Lateral Raise"]
         XCTAssertFalse(laterals.waitForExistence(timeout: 3),
                        "the planned workout's 4th exercise should be gone after switching")
 
         // Swipe back to the planned session: the override clears and the
         // original workout returns.
-        w.swipeRight()
+        for _ in 0..<swipes { w.swipeRight() }
         XCTAssertTrue(app.staticTexts["Lateral Raise"].waitForExistence(timeout: 5),
                       "swiping back to the planned stop should restore the plan exactly")
         XCTAssertTrue(app.staticTexts["Tricep Pushdown"].exists,
                       "the whole planned workout should be back, not a re-derived one")
     }
 
-    /// With nothing to switch to, the wheel is not rendered at all — a scroll
-    /// gesture that cannot go anywhere is worse than a plain title.
-    func testNoWheelWhenThereAreNoSavedWorkouts() {
+    /// Showcase stops exist for every user, so the wheel renders with no
+    /// saved workouts at all.
+    func testFreshUserSeesShowcaseStops() {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-plan-demo"]
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Bench Press"].waitForExistence(timeout: 10))
-        XCTAssertFalse(wheel(app).exists,
-                       "a single-stop wheel should not render")
+        XCTAssertTrue(wheel(app).waitForExistence(timeout: 5),
+                      "showcase stops give a user with no saved workouts a wheel")
+    }
+
+    /// One swipe from the planned stop lands on Upper Body Strength (573),
+    /// and swiping back restores the planned day.
+    func testSwipingToShowcaseSwapsTodaysList() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-plan-demo"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Bench Press"].waitForExistence(timeout: 10))
+        let w = wheel(app)
+        XCTAssertTrue(w.waitForExistence(timeout: 5))
+        w.swipeLeft()
+        XCTAssertTrue(app.staticTexts["Barbell Bench Press"].waitForExistence(timeout: 5),
+                      "the first showcase stop should put Upper Body Strength in today's list")
+        XCTAssertFalse(app.staticTexts["Tricep Pushdown"].waitForExistence(timeout: 3),
+                       "the planned day's exercises should be gone after switching")
+
+        w.swipeRight()
+        XCTAssertTrue(app.staticTexts["Tricep Pushdown"].waitForExistence(timeout: 5),
+                      "swiping back should restore the planned day")
+        XCTAssertTrue(app.staticTexts["Bench Press"].exists)
     }
 }

@@ -7,7 +7,7 @@
 //  Why not updateOverrides: it calls generate(from:), which rebuilds every day
 //  in the plan AND calls kickOffLLMRefinementIfConsented. That is the right
 //  cost for the Week editor's one deliberate edit; it is the wrong cost for
-//  Today's title wheel, where a user scrolling through stops would reroll the
+//  Today's card pager, where a user scrolling through stops would reroll the
 //  week and fire a refinement per landing.
 //
 //  So this writes the SAME persisted seam (overrides.customRoutineByDate, so

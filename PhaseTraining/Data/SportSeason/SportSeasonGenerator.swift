@@ -1274,7 +1274,7 @@ enum SportSeasonGenerator {
         let demandMix = picks.map { $0.demand.rawValue }
         // No sport name: Today's caption already says it, and
         // "Skiing / Snowboarding · Pre-season — Session 4" ran to three lines
-        // of displayL and clipped in the title wheel. The season stays so
+        // of displayL and clipped in the old title wheel. The season stays so
         // wheel stops sampled from other seasons read apart. Also keep focus
         // words ("push", "leg", ...) out: PlanValidator.resolveFocus infers
         // focus from title text.

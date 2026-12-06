@@ -358,7 +358,7 @@ struct PhaseTrainingApp: App {
     /// --seed-plan-demo: TODAY is a lift day carrying a 5-exercise
     /// generatedWorkout, so TodayScreen resolves the planned-user branch rather
     /// than the upper-1 fallback (which only fires when `planStore.plan == nil`).
-    /// --seed-saved-workouts: three saved routines for the Today title wheel.
+    /// --seed-saved-workouts: three saved routines for the Today card pager.
     /// Real exercise ids so the rows resolve photos and muscle buckets like
     /// any other workout.
     private static func seedSavedWorkouts() {
