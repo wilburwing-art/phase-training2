@@ -147,6 +147,21 @@ struct WorkoutCardPager: View {
         typeSize.isAccessibilitySize ? 0.45 : 0.6
     }
 
+    /// At accessibility sizes Today puts the header inside its vertical
+    /// ScrollView, so the nearest container is that scroll view's viewport,
+    /// which the bottom stack shrinks to a sliver at AX5. Size from the
+    /// screen there instead.
+    @ViewBuilder
+    private func cardHeight(_ pager: some View) -> some View {
+        if typeSize.isAccessibilitySize {
+            pager.frame(height: UIScreen.main.bounds.height * cardHeightFraction)
+        } else {
+            // On the scroll view, outside the horizontal scroll, so the
+            // container is the screen and not the scroll view itself.
+            pager.containerRelativeFrame(.vertical) { h, _ in h * cardHeightFraction }
+        }
+    }
+
     private static let haptics = UISelectionFeedbackGenerator()
 
     private var selectedOption: WorkoutWheelOption? {
@@ -155,7 +170,7 @@ struct WorkoutCardPager: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ScrollView(.horizontal, showsIndicators: false) {
+            cardHeight(ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(options) { option in
                         card(option)
@@ -167,10 +182,7 @@ struct WorkoutCardPager: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $scrolledId)
-            .scrollDisabled(options.count <= 1)
-            // On the scroll view, outside the horizontal scroll, so the
-            // container is the screen and not the scroll view itself.
-            .containerRelativeFrame(.vertical) { h, _ in h * cardHeightFraction }
+            .scrollDisabled(options.count <= 1))
             if options.count > 1 { pips }
         }
         .onAppear { scrolledId = selectedId }

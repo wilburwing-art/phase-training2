@@ -28,6 +28,7 @@ struct TodayScreen: View {
     @EnvironmentObject var customStore: CustomRoutineStore
     @EnvironmentObject var sportLogStore: SportLogStore
     @EnvironmentObject var activityDetection: ActivityDetectionStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     // Coach gate — same pair CoachBubble reads. The "personalized by coach"
     // badge must not render for users without consent/Pro, even when a stale
     // refinedByLLMAt stamp survives in the plan from before consent was
@@ -88,28 +89,38 @@ struct TodayScreen: View {
 
     // MARK: - Body
 
+    private var header: some View {
+        TabHeader(
+            eyebrow: dateLabel,
+            eyebrowTrailing: phaseEyebrow,
+            title: heroTitle,
+            subtitle: headerSubtitle,
+            caption: heroCaption,
+            // The title doubles as the workout switcher. Showcase
+            // stops give almost every user something to switch to.
+            wheel: TabHeader.WheelConfig(
+                options: wheelOptions,
+                selectedId: wheelSelection,
+                onCommit: { commitWheel($0) },
+                onSeeAll: { showTrainAnyway = true }
+            )
+        )
+    }
+
     var body: some View {
         ZStack {
             Color.bg.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                TabHeader(
-                    eyebrow: dateLabel,
-                    eyebrowTrailing: phaseEyebrow,
-                    title: heroTitle,
-                    subtitle: headerSubtitle,
-                    caption: heroCaption,
-                    // The title doubles as the workout switcher. Showcase
-                    // stops give almost every user something to switch to.
-                    wheel: TabHeader.WheelConfig(
-                        options: wheelOptions,
-                        selectedId: wheelSelection,
-                        onCommit: { commitWheel($0) },
-                        onSeeAll: { showTrainAnyway = true }
-                    )
-                )
+                // At accessibility text sizes the header (eyebrow, card
+                // pager, pips, subtitle) is taller than the space above the
+                // list, and pinned outside the ScrollView it pushed the date
+                // row under the status bar (AX5, iPhone 17 Pro). There it
+                // scrolls with the list instead.
+                if !typeSize.isAccessibilitySize { header }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
+                        if typeSize.isAccessibilitySize { header }
                         // Detected-activity confirm card — "looks like you
                         // went skiing yesterday". One at a time; resolving
                         // promotes the next pending candidate. Transient by
