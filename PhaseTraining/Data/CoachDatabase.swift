@@ -269,6 +269,13 @@ final class CoachDatabase {
     private var patternsCache: [Int: [String]] = [:]
     private var musclesCache: [Int: [(slug: String, role: String, label: String)]] = [:]
     private var sportMovementsCache: [String: [SportMovement]] = [:]
+    private var substitutesCache: [Int: [ExerciseSubstitute]] = [:]
+    private var routineExercisesCache: [Int: [RoutineExercise]] = [:]
+    private var exerciseCache: [Int: Exercise] = [:]
+    private var authoredRoutineIdsCache: [String: [Int]] = [:]
+    private var equipmentNameCache: [String: String]?
+    private var injuriesCache: [CommonInjury]?
+    private var requiredEquipmentCache: [Int: Set<String>]?
     /// Lazily built by `importTokenIndexLocked`: word-set key -> id, with
     /// keys that two different exercises share left out.
     private var importTokenIndex: [String: Int]?
@@ -312,7 +319,12 @@ final class CoachDatabase {
 
     private init() {
         guard let path = Bundle.main.path(forResource: "coach", ofType: "db") else { return }
-        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX | SQLITE_OPEN_URI
+        // immutable=1: the bundled file never changes, so SQLite skips the
+        // journal check and file lock it otherwise runs at every read. On a
+        // planner grid, stat and fcntl under those reads were 4,100 of the
+        // 16,000 samples inside Planner.generate (2026-12-07).
+        let uri = URL(fileURLWithPath: path).absoluteString + "?immutable=1"
         // Open + VERIFY in a retry loop. Earlier versions trusted
         // sqlite3_open_v2's SQLITE_OK return, but per the docs the handle
         // can still be in an "indeterminate" state — opens cleanly, queries
@@ -328,7 +340,7 @@ final class CoachDatabase {
             if let d = db { sqlite3_close(d); db = nil }
             if delay > 0 { Thread.sleep(forTimeInterval: delay / 1000) }
 
-            let openResult = sqlite3_open_v2(path, &db, flags, nil)
+            let openResult = sqlite3_open_v2(uri, &db, flags, nil)
             guard openResult == SQLITE_OK, let opened = db else { continue }
 
             // Sanity check: a healthy bundled coach.db has hundreds of
@@ -882,6 +894,13 @@ final class CoachDatabase {
     } }
 
     func exercise(id: Int) -> Exercise? { withLock {
+        if let hit = exerciseCache[id] { return hit }
+        let out = readExercise(id: id)
+        if let out { exerciseCache[id] = out }
+        return out
+    } }
+
+    private func readExercise(id: Int) -> Exercise? {
         guard let db else { return nil }
         let sql = """
         SELECT id, name, slug, description, instructions, cues, difficulty, modality,
@@ -904,7 +923,7 @@ final class CoachDatabase {
             return nil
         }
         return decodeExercise(stmt)
-    } }
+    }
 
     /// Catalog coaching text for one exercise (backlog 2026-11c 6.5). Blank
     /// strings read as nil; nil when the row is missing or holds none of it.
@@ -1003,6 +1022,13 @@ final class CoachDatabase {
     /// the MAX similarity across rows for the same substitute_id; contexts are
     /// merged + deduped.
     func substitutes(forExerciseId exerciseId: Int) -> [ExerciseSubstitute] { withLock {
+        if let hit = substitutesCache[exerciseId] { return hit }
+        let out = readSubstitutes(forExerciseId: exerciseId)
+        if !out.isEmpty { substitutesCache[exerciseId] = out }
+        return out
+    } }
+
+    private func readSubstitutes(forExerciseId exerciseId: Int) -> [ExerciseSubstitute] {
         guard let db else { return [] }
         let sql = """
         SELECT s.substitute_id, s.context, s.similarity_score, s.notes,
@@ -1075,7 +1101,7 @@ final class CoachDatabase {
             }
         }
         return out.sorted { $0.score > $1.score }
-    } }
+    }
 
     /// Exercises that hit a given movement pattern (movement_patterns.slug),
     /// post-filtered in Swift by difficulty / environment / name-keyword
@@ -1203,6 +1229,13 @@ final class CoachDatabase {
     /// 56 common injuries grouped by body region. Used by the Profile screen's
     /// injury picker and by DemographicProfile to look up contraindications.
     func listInjuries() -> [CommonInjury] { withLock {
+        if let hit = injuriesCache { return hit }
+        let out = readInjuries()
+        if !out.isEmpty { injuriesCache = out }
+        return out
+    } }
+
+    private func readInjuries() -> [CommonInjury] {
         guard let db else { return [] }
         let sql = """
         SELECT id, name, slug, body_region, description
@@ -1223,7 +1256,7 @@ final class CoachDatabase {
             ))
         }
         return out
-    } }
+    }
 
     /// Exercise ids explicitly tagged 'contraindicated' for any of the given
     /// injury slugs. Prehab / rehab roles are NOT included — those are often
@@ -1597,21 +1630,29 @@ final class CoachDatabase {
     /// who didn't pick a mat. Empty Set in the result means "no required
     /// equipment" (pure bodyweight or unmapped) — those pass any filter.
     func requiredEquipmentSlugs(forExerciseIds ids: Set<Int>) -> [Int: Set<String>] { withLock {
-        guard !ids.isEmpty, let db else { return [:] }
-        let placeholders = ids.map { _ in "?" }.joined(separator: ",")
+        guard !ids.isEmpty else { return [:] }
+        let all: [Int: Set<String>]
+        if let hit = requiredEquipmentCache { all = hit } else {
+            all = readAllRequiredEquipment()
+            if !all.isEmpty { requiredEquipmentCache = all }
+        }
+        var out: [Int: Set<String>] = [:]
+        for id in ids { if let slugs = all[id] { out[id] = slugs } }
+        return out
+    } }
+
+    /// Every exercise's required equipment slugs, in one query.
+    private func readAllRequiredEquipment() -> [Int: Set<String>] {
+        guard let db else { return [:] }
         let sql = """
         SELECT ee.exercise_id, eq.slug
         FROM exercise_equipment ee
         JOIN equipment eq ON eq.id = ee.equipment_id
-        WHERE ee.exercise_id IN (\(placeholders))
-          AND ee.is_required = 1
+        WHERE ee.is_required = 1
         """
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
         defer { sqlite3_finalize(stmt) }
-        for (i, id) in ids.enumerated() {
-            sqlite3_bind_int64(stmt, Int32(i + 1), Int64(id))
-        }
         var result: [Int: Set<String>] = [:]
         while sqlite3_step(stmt) == SQLITE_ROW {
             let exId = Int(sqlite3_column_int64(stmt, 0))
@@ -1619,7 +1660,7 @@ final class CoachDatabase {
             result[exId, default: []].insert(slug)
         }
         return result
-    } }
+    }
 
     /// slug → lowercased display name for every equipment row (~97). Lets the
     /// exclude filter match an equipment dislike ("machine", "cable") against
@@ -1627,6 +1668,13 @@ final class CoachDatabase {
     /// `leg-curl-machine` (caught by slug), while "Pec Deck Machine" hides
     /// "machine" only in its display name (caught by name). (T1.7)
     func equipmentNameBySlug() -> [String: String] { withLock {
+        if let hit = equipmentNameCache { return hit }
+        let out = readEquipmentNameBySlug()
+        if !out.isEmpty { equipmentNameCache = out }
+        return out
+    } }
+
+    private func readEquipmentNameBySlug() -> [String: String] {
         guard let db else { return [:] }
         var out: [String: String] = [:]
         let sql = "SELECT slug, name FROM equipment"
@@ -1638,7 +1686,7 @@ final class CoachDatabase {
             out[slug] = (text(stmt, 1) ?? "").lowercased()
         }
         return out
-    } }
+    }
 
     /// Equipment category per exercise id — composes the modality / rep
     /// metadata with the required-equipment slugs and runs the shared
@@ -1695,6 +1743,13 @@ final class CoachDatabase {
     } }
 
     func exercises(forRoutineId routineId: Int) -> [RoutineExercise] { withLock {
+        if let hit = routineExercisesCache[routineId] { return hit }
+        let out = readRoutineExercises(forRoutineId: routineId)
+        if !out.isEmpty { routineExercisesCache[routineId] = out }
+        return out
+    } }
+
+    private func readRoutineExercises(forRoutineId routineId: Int) -> [RoutineExercise] {
         guard let db else { return [] }
         let sql = """
         SELECT re.id, re.exercise_id, e.name, re.position, re.sets, re.reps, re.rest, re.notes, re.superset_group,
@@ -1731,7 +1786,7 @@ final class CoachDatabase {
             ))
         }
         return rows
-    } }
+    }
 
     /// Phase 2 — full-session authored routine ids for a sport + coach.db
     /// phase labels, ordered by id (deterministic). Excludes short add-ons
@@ -1739,6 +1794,13 @@ final class CoachDatabase {
     /// 25 min, so a lift day is never served a 10-minute prehab block as its
     /// whole session. Consumed by `AuthoredRoutineSelector`.
     func authoredRoutineIds(sportSlug: String, phaseLabels: [String]) -> [Int] { withLock {
+        if let hit = authoredRoutineIdsCache[sportSlug + "|" + phaseLabels.joined(separator: ",")] { return hit }
+        let out = readAuthoredRoutineIds(sportSlug: sportSlug, phaseLabels: phaseLabels)
+        if !out.isEmpty { authoredRoutineIdsCache[sportSlug + "|" + phaseLabels.joined(separator: ",")] = out }
+        return out
+    } }
+
+    private func readAuthoredRoutineIds(sportSlug: String, phaseLabels: [String]) -> [Int] {
         guard let db, !phaseLabels.isEmpty else { return [] }
         let phasePlaceholders = phaseLabels.map { _ in "?" }.joined(separator: ",")
         let sql = """
@@ -1773,7 +1835,7 @@ final class CoachDatabase {
             ids.append(Int(sqlite3_column_int64(stmt, 0)))
         }
         return ids
-    } }
+    }
 
     /// `exercises.difficulty` for each id ("beginner" | "intermediate" |
     /// "advanced" | "elite"). Ids with no row are absent.

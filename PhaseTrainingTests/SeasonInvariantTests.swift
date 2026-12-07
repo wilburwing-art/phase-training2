@@ -352,7 +352,8 @@ final class SeasonInvariantTests: XCTestCase {
                         }
                     }
                     let deload = SportSeasonGenerator.cycleStatus(athlete).state == .deload
-                    return ids.isEmpty ? nil : (ids, acc, deload)
+                    if ids.isEmpty { return nil }
+                    return (ids: ids, accessories: acc, deload: deload)
                 }
                 // A deload week keeps the week before's accessories on purpose
                 // (11e 1.7) and `GeneratorWeekInvariantTests` holds that, so
