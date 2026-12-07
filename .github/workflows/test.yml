@@ -12,8 +12,8 @@ name: test
 #            run 47184105794) set every main push's wall time. To check a UI
 #            class on main: gh workflow run test.yml --ref main -f ui_class=<Class>
 #            (one class, one runner, no unit jobs). ui=true runs all shards.
-#   slow-grids the three slowest generator grid cases, 12 minutes between
-#            them. Nightly, and manual runs with slow_grids=true. Push runs
+#   slow-grids the two slowest generator grid cases, about 9 minutes
+#            between them. Nightly, and manual runs with slow_grids=true. Push runs
 #            skip them (2026-12-07).
 # Docs-only pushes skip both (paths-ignore). A newer push to the same ref
 # cancels the older run.
@@ -81,10 +81,12 @@ jobs:
     # install took 10 minutes and FilterCompositionTests 986 s of the 18.7
     # minutes of tests, up from 555 s in run 46877884502. Limit raised to 40
     # minutes; the growth is showcase 4.1.
-    # 2026-12-07: push runs took about 20 minutes. The three slowest grid
-    # cases (run 47867234706: FilterComposition 352 s, SportProfile 197 s,
-    # GeneratorWeekInvariant 164 s) moved to the slow-grids job below, which
-    # runs nightly. Keep these skip lines in step with its list.
+    # 2026-12-07: push runs took about 20 minutes. The two slowest grid
+    # cases (run 47867234706: FilterComposition 352 s, SportProfile 197 s)
+    # moved to the slow-grids job below, which runs nightly. Keep these skip
+    # lines in step with its list. GeneratorWeekInvariant's 164 s case stays:
+    # that time is the class's shared grid cache, and skipping the case moved
+    # it to the next one (run 47880454253, class 230 s before, 233 s after).
     name: test (${{ matrix.shard }})
     strategy:
       fail-fast: false
@@ -105,7 +107,6 @@ jobs:
               -only-testing:PhaseTrainingTests/SportProfileTests
               -only-testing:PhaseTrainingTests/GeneratorCompositionTests
               -skip-testing:PhaseTrainingTests/SportProfileTests/test_noComplementDayServesDeloadDoseOutsideADeloadWeek
-              -skip-testing:PhaseTrainingTests/GeneratorWeekInvariantTests/test_authoredSessionPicksTheRoutineClosestToBudget
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -173,7 +174,6 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.setup.outputs.udid }}" \
             -only-testing:PhaseTrainingTests/FilterCompositionTests/test_everyPlannableSportSurvivesInjuryAndEquipmentTogether \
             -only-testing:PhaseTrainingTests/SportProfileTests/test_noComplementDayServesDeloadDoseOutsideADeloadWeek \
-            -only-testing:PhaseTrainingTests/GeneratorWeekInvariantTests/test_authoredSessionPicksTheRoutineClosestToBudget \
             -resultBundlePath build/UnitTestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee build/raw-unit-test.log \
