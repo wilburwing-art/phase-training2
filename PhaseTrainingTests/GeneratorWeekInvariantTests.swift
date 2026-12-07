@@ -122,7 +122,9 @@ final class GeneratorWeekInvariantTests: XCTestCase {
         if let c = Self.cache { return c }
         let routines = CoachDatabase.shared.listRoutines()
         print("[GWI] grid sports: \(Self.sports.count) of \(Self.plannableSports.count) plannable: \(Self.sports)")
+        let start = Date()
         let w = Self.weekGrid.map { plan($0, routines: routines) }
+        print("[GWI] week grid: \(w.count) cells in \(Int(Date().timeIntervalSince(start))) s")
         Self.cache = w
         return w
     }

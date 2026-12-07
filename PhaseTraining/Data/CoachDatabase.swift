@@ -260,6 +260,15 @@ final class CoachDatabase {
     private var db: OpaquePointer?
     /// Lazily built by `importNameIndexLocked`; the catalog is read-only.
     private var importNameIndex: [String: Int]?
+
+    /// Per-key memo for the reads the generator repeats for every slot of
+    /// every session. coach.db opens read-only, so a row set never changes
+    /// while the app runs. Empty results are not stored: an empty read can
+    /// also be the cold-open failure `init` retries against. Guarded by
+    /// `lock` like every other member.
+    private var patternsCache: [Int: [String]] = [:]
+    private var musclesCache: [Int: [(slug: String, role: String, label: String)]] = [:]
+    private var sportMovementsCache: [String: [SportMovement]] = [:]
     /// Lazily built by `importTokenIndexLocked`: word-set key -> id, with
     /// keys that two different exercises share left out.
     private var importTokenIndex: [String: Int]?
@@ -1407,6 +1416,13 @@ final class CoachDatabase {
     /// `muscle_groups.slug`, role is one of "primary" | "secondary" |
     /// "stabilizer" per the schema, label is the display name.
     func musclesForExercise(_ exerciseId: Int) -> [(slug: String, role: String, label: String)] { withLock {
+        if let hit = musclesCache[exerciseId] { return hit }
+        let out = readMuscles(exerciseId)
+        if !out.isEmpty { musclesCache[exerciseId] = out }
+        return out
+    } }
+
+    private func readMuscles(_ exerciseId: Int) -> [(slug: String, role: String, label: String)] {
         guard let db else { return [] }
         let sql = """
         SELECT mg.slug, em.role, mg.name
@@ -1427,7 +1443,7 @@ final class CoachDatabase {
             if !slug.isEmpty, !role.isEmpty { rows.append((slug, role, label)) }
         }
         return rows
-    } }
+    }
 
     /// Look up the movement-pattern slugs an exercise satisfies. Used by the
     /// coach context's PATTERN FREQUENCY section to flag which canonical
@@ -1435,6 +1451,13 @@ final class CoachDatabase {
     /// weeks. Same JOIN-in-SQL pattern as musclesForExercise so we don't
     /// have to do a second lookup per row.
     func patternsForExercise(_ exerciseId: Int) -> [String] { withLock {
+        if let hit = patternsCache[exerciseId] { return hit }
+        let out = readPatterns(exerciseId)
+        if !out.isEmpty { patternsCache[exerciseId] = out }
+        return out
+    } }
+
+    private func readPatterns(_ exerciseId: Int) -> [String] {
         guard let db else { return [] }
         let sql = """
         SELECT mp.slug
@@ -1452,7 +1475,7 @@ final class CoachDatabase {
             if let slug = text(stmt, 0), !slug.isEmpty { out.append(slug) }
         }
         return out
-    } }
+    }
 
     /// Adjacent peers along the difficulty axis within the same movement
     /// pattern(s). Returns one easier and one harder pick if available — the
@@ -1859,6 +1882,13 @@ final class CoachDatabase {
     } }
 
     func sportMovements(sport sportSlug: String) -> [SportMovement] { withLock {
+        if let hit = sportMovementsCache[sportSlug] { return hit }
+        let out = readSportMovements(sportSlug)
+        if !out.isEmpty { sportMovementsCache[sportSlug] = out }
+        return out
+    } }
+
+    private func readSportMovements(_ sportSlug: String) -> [SportMovement] {
         guard let db else { return [] }
         let sql = """
         SELECT sm.exercise_id, sm.name, sm.demands, sm.allowed_phases,
@@ -1907,7 +1937,7 @@ final class CoachDatabase {
                 catalogReps: text(stmt, 14)))
         }
         return out
-    } }
+    }
 
     private func text(_ stmt: OpaquePointer?, _ idx: Int32) -> String? {
         guard let c = sqlite3_column_text(stmt, idx) else { return nil }
