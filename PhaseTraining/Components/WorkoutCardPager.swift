@@ -234,22 +234,12 @@ struct WorkoutCardPager: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if option.goalLabel != nil || option.minutes != nil {
-                HStack(spacing: 10) {
-                    if let goal = option.goalLabel {
-                        Text(goal.uppercased())
-                            .styled(.micro)
-                            .foregroundStyle(selected ? Color.accent : Color.ink3)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .overlay(
-                                Capsule().strokeBorder(Color.line, lineWidth: 0.5)
-                            )
-                    }
-                    if let minutes = option.minutes {
-                        Text("\(minutes) MIN")
-                            .styled(.micro)
-                            .foregroundStyle(Color.ink3)
-                    }
+                // Chip and minutes share a row when they fit. At accessibility
+                // sizes the minutes drop under the chip, and the chip keeps one
+                // line ("STRENG / TH" at AX5, 2026-12-07).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { meta(option, selected: selected) }
+                    VStack(alignment: .leading, spacing: 8) { meta(option, selected: selected) }
                 }
             }
 
@@ -267,6 +257,29 @@ struct WorkoutCardPager: View {
                 .strokeBorder(Color.line, lineWidth: 0.5)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func meta(_ option: WorkoutWheelOption, selected: Bool) -> some View {
+        if let goal = option.goalLabel {
+            Text(goal.uppercased())
+                .styled(.micro)
+                .foregroundStyle(selected ? Color.accent : Color.ink3)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .overlay(
+                    Capsule().strokeBorder(Color.line, lineWidth: 0.5)
+                )
+        }
+        if let minutes = option.minutes {
+            Text("\(minutes) MIN")
+                .styled(.micro)
+                .foregroundStyle(Color.ink3)
+                .lineLimit(1)
+                .fixedSize()
+        }
     }
 
     private func names(_ option: WorkoutWheelOption, selected: Bool) -> some View {
