@@ -38,7 +38,8 @@ A `pages-build-deployment` failure is red too: read
   in `gh run view <id> --log` (a skipped unit job does not count), tick it, commit, and end with
   `NEXT_STATUS: done`. That is this session's item. Push runs on main
   skip the UI suite, so a `PhaseTrainingUITests` class needs a UI run:
-  start one with `gh workflow run test.yml --ref main -f ui=true`, find it
+  start one with `gh workflow run test.yml --ref main -f ui_class=<Class>`
+  (one class, one runner; `-f ui=true` runs every shard), find it
   with `gh run list -b main -w test -e workflow_dispatch -L 1`, wait on it
   as in_progress, and confirm the class in its log. A nightly run whose
   headSha is the item's commit or later counts too.

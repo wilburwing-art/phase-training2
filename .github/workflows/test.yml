@@ -10,7 +10,11 @@ name: test
 #            runs with ui=true. About 30 minutes per shard. Pushes to main
 #            stopped running it on 2026-12-03: the taps shard (37.5 min in
 #            run 47184105794) set every main push's wall time. To check a UI
-#            class on main: gh workflow run test.yml --ref main -f ui=true
+#            class on main: gh workflow run test.yml --ref main -f ui_class=<Class>
+#            (one class, one runner, no unit jobs). ui=true runs all shards.
+#   slow-grids the three slowest generator grid cases, 12 minutes between
+#            them. Nightly, and manual runs with slow_grids=true. Push runs
+#            skip them (2026-12-07).
 # Docs-only pushes skip both (paths-ignore). A newer push to the same ref
 # cancels the older run.
 
@@ -32,6 +36,14 @@ on:
         description: Also run the UI test suite
         type: boolean
         default: false
+      ui_class:
+        description: Run only this PhaseTrainingUITests class (e.g. WorkoutWheelUITests). Skips the unit jobs.
+        type: string
+        default: ''
+      slow_grids:
+        description: Also run the slow generator grid cases that push runs skip
+        type: boolean
+        default: false
 
 # The nightly run gets its own group. In a shared group a late cron start
 # cancelled the push run on main mid-UI-suite (run 44583334374, 2026-11-19).
@@ -49,8 +61,9 @@ jobs:
     # behavior in UI tests — rest-card preset Menu items rendered differently
     # between iOS 18 and iOS 26, making LogFlowTests unfixable on both.
     runs-on: macos-26
-    # The nightly schedule is for the UI suite only.
-    if: github.event_name != 'schedule'
+    # The nightly schedule runs the UI suite and slow-grids. A one-class UI
+    # run skips the unit jobs.
+    if: github.event_name != 'schedule' && !inputs.ui_class
     # Three shards, each with its own build (about 6.5 minutes on CI). The
     # generator grid suites outgrew one 25-minute job: in run 44563801469
     # (4a67c73) FilterCompositionTests took 497 s, GeneratorWeekInvariantTests
@@ -68,6 +81,10 @@ jobs:
     # install took 10 minutes and FilterCompositionTests 986 s of the 18.7
     # minutes of tests, up from 555 s in run 46877884502. Limit raised to 40
     # minutes; the growth is showcase 4.1.
+    # 2026-12-07: push runs took about 20 minutes. The three slowest grid
+    # cases (run 47867234706: FilterComposition 352 s, SportProfile 197 s,
+    # GeneratorWeekInvariant 164 s) moved to the slow-grids job below, which
+    # runs nightly. Keep these skip lines in step with its list.
     name: test (${{ matrix.shard }})
     strategy:
       fail-fast: false
@@ -80,12 +97,15 @@ jobs:
               -skip-testing:PhaseTrainingTests/SeasonInvariantTests
               -skip-testing:PhaseTrainingTests/SportProfileTests
               -skip-testing:PhaseTrainingTests/GeneratorCompositionTests
+              -skip-testing:PhaseTrainingTests/FilterCompositionTests/test_everyPlannableSportSurvivesInjuryAndEquipmentTogether
           - shard: season-grids
             tests: >-
               -only-testing:PhaseTrainingTests/GeneratorWeekInvariantTests
               -only-testing:PhaseTrainingTests/SeasonInvariantTests
               -only-testing:PhaseTrainingTests/SportProfileTests
               -only-testing:PhaseTrainingTests/GeneratorCompositionTests
+              -skip-testing:PhaseTrainingTests/SportProfileTests/test_noComplementDayServesDeloadDoseOutsideADeloadWeek
+              -skip-testing:PhaseTrainingTests/GeneratorWeekInvariantTests/test_authoredSessionPicksTheRoutineClosestToBudget
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -93,6 +113,11 @@ jobs:
       - name: Setup
         id: setup
         uses: ./.github/actions/ios-setup
+
+      - name: Start the simulator boot
+        # Same reason as in ui-tests: the boot's data migration overlaps
+        # the build instead of following it.
+        run: xcrun simctl boot "${{ steps.setup.outputs.udid }}" || true
 
       - name: Build and run unit tests
         # No retries here: the retry flags exist for the XCUITest cold-boot
@@ -122,12 +147,79 @@ jobs:
             build/UnitTestResults.xcresult
             build/raw-unit-test.log
 
-  ui-tests:
+  slow-grids:
     runs-on: macos-26
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.slow_grids)
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup
+        id: setup
+        uses: ./.github/actions/ios-setup
+
+      - name: Start the simulator boot
+        run: xcrun simctl boot "${{ steps.setup.outputs.udid }}" || true
+
+      - name: Build and run the slow grid cases
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test \
+            -project PhaseTraining.xcodeproj \
+            -scheme PhaseTraining \
+            -destination "platform=iOS Simulator,id=${{ steps.setup.outputs.udid }}" \
+            -only-testing:PhaseTrainingTests/FilterCompositionTests/test_everyPlannableSportSurvivesInjuryAndEquipmentTogether \
+            -only-testing:PhaseTrainingTests/SportProfileTests/test_noComplementDayServesDeloadDoseOutsideADeloadWeek \
+            -only-testing:PhaseTrainingTests/GeneratorWeekInvariantTests/test_authoredSessionPicksTheRoutineClosestToBudget \
+            -resultBundlePath build/UnitTestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/raw-unit-test.log \
+            | xcbeautify --renderer github-actions
+
+      - name: Upload xcresult on failure
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnitTestResults-slow-grids.xcresult
+          path: |
+            build/UnitTestResults.xcresult
+            build/raw-unit-test.log
+
+  ui-shards:
+    # Picks the UI matrix: every shard in .github/ui-shards.json, or one
+    # shard named "class" when a manual run sets ui_class.
+    runs-on: ubuntu-latest
     if: >-
       github.event_name == 'pull_request' ||
       github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && inputs.ui)
+      (github.event_name == 'workflow_dispatch' && (inputs.ui || inputs.ui_class))
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/ui-shards.json
+          sparse-checkout-cone-mode: false
+      - id: pick
+        env:
+          UI_CLASS: ${{ inputs.ui_class }}
+        run: |
+          if [ -n "$UI_CLASS" ]; then
+            case "$UI_CLASS" in
+              *[!A-Za-z0-9_/]*) echo "::error::ui_class must be a class name"; exit 1 ;;
+            esac
+            m=$(jq -cn --arg c "$UI_CLASS" '[{shard: "class", tests: ("-only-testing:PhaseTrainingUITests/" + $c)}]')
+          else
+            m=$(jq -c . .github/ui-shards.json)
+          fi
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"
+
+  ui-tests:
+    runs-on: macos-26
+    needs: ui-shards
     # Three shards (split 2026-11-19), each with its own build (about 10
     # minutes of setup on CI). One job outgrew 60 minutes: run 44586959390
     # spent 51 minutes in tests, started 41 of 47 suites and was cancelled
@@ -145,43 +237,11 @@ jobs:
     # retries). Setup and build add about 8 minutes per job. taps must keep
     # TapBudgetTests: the tap-budget steps run only on that shard.
     name: ui-tests (${{ matrix.shard }})
+    # Shard lists live in .github/ui-shards.json.
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: taps
-            tests: >-
-              -only-testing:PhaseTrainingUITests/TapBudgetTests
-              -only-testing:PhaseTrainingUITests/ProgressScreenUITests
-              -only-testing:PhaseTrainingUITests/FreestyleWorkoutUITests
-              -only-testing:PhaseTrainingUITests/ConsolidateFlowTests
-              -only-testing:PhaseTrainingUITests/MotivationBatchUITests
-              -only-testing:PhaseTrainingUITests/Phase2ReachUITests
-              -only-testing:PhaseTrainingUITests/StoreScreenshotUITests
-          - shard: screens
-            tests: >-
-              -only-testing:PhaseTrainingUITests/LogFlowTests
-              -only-testing:PhaseTrainingUITests/ArcDeloadNoticeUITests
-              -only-testing:PhaseTrainingUITests/CustomExerciseUITests
-              -only-testing:PhaseTrainingUITests/BuildAndStartWorkoutUITests
-              -only-testing:PhaseTrainingUITests/ExerciseStrengthCardUITests
-              -only-testing:PhaseTrainingUITests/HistoryMoodUITests
-          - shard: flows
-            tests: >-
-              -only-testing:PhaseTrainingUITests
-              -skip-testing:PhaseTrainingUITests/TapBudgetTests
-              -skip-testing:PhaseTrainingUITests/ProgressScreenUITests
-              -skip-testing:PhaseTrainingUITests/FreestyleWorkoutUITests
-              -skip-testing:PhaseTrainingUITests/ConsolidateFlowTests
-              -skip-testing:PhaseTrainingUITests/MotivationBatchUITests
-              -skip-testing:PhaseTrainingUITests/Phase2ReachUITests
-              -skip-testing:PhaseTrainingUITests/StoreScreenshotUITests
-              -skip-testing:PhaseTrainingUITests/LogFlowTests
-              -skip-testing:PhaseTrainingUITests/ArcDeloadNoticeUITests
-              -skip-testing:PhaseTrainingUITests/CustomExerciseUITests
-              -skip-testing:PhaseTrainingUITests/BuildAndStartWorkoutUITests
-              -skip-testing:PhaseTrainingUITests/ExerciseStrengthCardUITests
-              -skip-testing:PhaseTrainingUITests/HistoryMoodUITests
+        include: ${{ fromJSON(needs.ui-shards.outputs.matrix) }}
     # 45: each shard should finish in about 32 minutes (8 setup, 24 tests),
     # with room for the per-case retries below.
     timeout-minutes: 45

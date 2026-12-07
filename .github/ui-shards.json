@@ -1,0 +1,14 @@
+[
+  {
+    "shard": "taps",
+    "tests": "-only-testing:PhaseTrainingUITests/TapBudgetTests -only-testing:PhaseTrainingUITests/ProgressScreenUITests -only-testing:PhaseTrainingUITests/FreestyleWorkoutUITests -only-testing:PhaseTrainingUITests/ConsolidateFlowTests -only-testing:PhaseTrainingUITests/MotivationBatchUITests -only-testing:PhaseTrainingUITests/Phase2ReachUITests -only-testing:PhaseTrainingUITests/StoreScreenshotUITests"
+  },
+  {
+    "shard": "screens",
+    "tests": "-only-testing:PhaseTrainingUITests/LogFlowTests -only-testing:PhaseTrainingUITests/ArcDeloadNoticeUITests -only-testing:PhaseTrainingUITests/CustomExerciseUITests -only-testing:PhaseTrainingUITests/BuildAndStartWorkoutUITests -only-testing:PhaseTrainingUITests/ExerciseStrengthCardUITests -only-testing:PhaseTrainingUITests/HistoryMoodUITests"
+  },
+  {
+    "shard": "flows",
+    "tests": "-only-testing:PhaseTrainingUITests -skip-testing:PhaseTrainingUITests/TapBudgetTests -skip-testing:PhaseTrainingUITests/ProgressScreenUITests -skip-testing:PhaseTrainingUITests/FreestyleWorkoutUITests -skip-testing:PhaseTrainingUITests/ConsolidateFlowTests -skip-testing:PhaseTrainingUITests/MotivationBatchUITests -skip-testing:PhaseTrainingUITests/Phase2ReachUITests -skip-testing:PhaseTrainingUITests/StoreScreenshotUITests -skip-testing:PhaseTrainingUITests/LogFlowTests -skip-testing:PhaseTrainingUITests/ArcDeloadNoticeUITests -skip-testing:PhaseTrainingUITests/CustomExerciseUITests -skip-testing:PhaseTrainingUITests/BuildAndStartWorkoutUITests -skip-testing:PhaseTrainingUITests/ExerciseStrengthCardUITests -skip-testing:PhaseTrainingUITests/HistoryMoodUITests"
+  }
+]
