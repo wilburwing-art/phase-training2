@@ -138,20 +138,16 @@ struct WorkoutCardPager: View {
     let onSeeAll: () -> Void
 
     @State private var scrolledId: String?
-    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Natural height of each card's content, keyed by option id. The pager
+    /// takes the tallest, so every card matches and swiping never changes
+    /// the height. A fixed 60% of the screen left half the card empty, since
+    /// the content stops at a title, a chip and five names (2026-12-07).
+    @State private var contentHeights: [String: CGFloat] = [:]
 
-    /// Share of the screen the card takes. At accessibility text sizes the
-    /// eyebrow, pips and subtitle grow too, and a 60% card pushed the date row
-    /// above the status bar (AX5, iPhone 17 Pro, 2026-12-05).
-    private var cardHeightFraction: CGFloat {
-        typeSize.isAccessibilitySize ? 0.45 : 0.6
-    }
-
-    /// Today puts the header inside its vertical ScrollView at every text
-    /// size, so the nearest container is that scroll view's viewport and not
-    /// the screen. Size from the screen instead.
-    private func cardHeight(_ pager: some View) -> some View {
-        pager.frame(height: UIScreen.main.bounds.height * cardHeightFraction)
+    /// Tallest card among the current options. Ids that left the wheel keep
+    /// their entry but do not count.
+    private var pagerHeight: CGFloat {
+        options.compactMap { contentHeights[$0.id] }.max() ?? 0
     }
 
     private static let haptics = UISelectionFeedbackGenerator()
@@ -162,8 +158,10 @@ struct WorkoutCardPager: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            cardHeight(ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
+            // Eager HStack: the wheel holds at most `wheelCap` cards, and a
+            // lazy stack would leave off-screen cards unmeasured.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
                     ForEach(options) { option in
                         card(option)
                             .containerRelativeFrame(.horizontal)
@@ -174,7 +172,8 @@ struct WorkoutCardPager: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $scrolledId)
-            .scrollDisabled(options.count <= 1))
+            .scrollDisabled(options.count <= 1)
+            .frame(height: pagerHeight)
             if options.count > 1 { pips }
         }
         .onAppear { scrolledId = selectedId }
@@ -254,17 +253,13 @@ struct WorkoutCardPager: View {
                 }
             }
 
-            // Names drop from the bottom when the card is too short for them.
-            // The card height is fixed, so large Dynamic Type trades names for
-            // room and never clips the title or the chip.
-            ViewThatFits(in: .vertical) {
-                ForEach((0...option.exerciseNames.count).reversed(), id: \.self) { count in
-                    names(option, count: count, selected: selected)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            names(option, selected: selected)
         }
         .padding(16)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            contentHeights[option.id] = height
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.surface)
         .overlay(
@@ -274,9 +269,9 @@ struct WorkoutCardPager: View {
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    private func names(_ option: WorkoutWheelOption, count: Int, selected: Bool) -> some View {
+    private func names(_ option: WorkoutWheelOption, selected: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(option.exerciseNames.prefix(count).enumerated()), id: \.offset) { _, name in
+            ForEach(Array(option.exerciseNames.enumerated()), id: \.offset) { _, name in
                 Text(name)
                     .styled(.body)
                     .foregroundStyle(selected ? Color.ink2 : Color.ink3)
