@@ -833,20 +833,41 @@ enum Gender: String, Codable, CaseIterable, Identifiable {
 // MARK: - Structured injuries
 
 /// One per active injury the user has selected from coach.db's curated list.
-/// Slug is the FK to `common_injuries.slug`; the remaining fields are optional
-/// metadata that the coach reads but the planner doesn't bind to (today's
-/// filter still keys off slug only). Adding severity/side/onset later doesn't
-/// change which exercises get excluded — it just lets the model speak in terms
-/// of "your mild left ACL from 8 weeks ago" instead of `acl-injury`.
+/// Slug is the FK to `common_injuries.slug`. Severity, side, onset and notes
+/// reach only the coach prompt ("your mild left ACL from 8 weeks ago").
+/// `recovering` is the one field the filter reads: while it is on, an exercise
+/// that is `contraindicated` for this injury and also `prehab` or `rehab_late`
+/// for it is served again (owner decision #6, 2026-12-08).
 struct UserInjury: Codable, Hashable, Identifiable {
     var slug: String
     var severity: InjurySeverity? = nil
     var side: InjurySide? = nil
     var onsetDate: Date? = nil
     var notes: String? = nil
+    /// Off means acute. Saves written before the field existed decode as off.
+    var recovering: Bool = false
     /// Stable across edits: same slug + side = same identity, so editing
     /// severity in-place doesn't break List diffing.
     var id: String { slug + "|" + (side?.rawValue ?? "_") }
+}
+
+extension UserInjury {
+    private enum CodingKeys: String, CodingKey {
+        case slug, severity, side, onsetDate, notes, recovering
+    }
+
+    /// Synthesized decoding throws on a missing `recovering` key, and
+    /// TrainingMemory decodes the array with `try?`, so one old record would
+    /// drop every injury. Each optional field reads with `decodeIfPresent`.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        slug = try c.decode(String.self, forKey: .slug)
+        severity = try c.decodeIfPresent(InjurySeverity.self, forKey: .severity)
+        side = try c.decodeIfPresent(InjurySide.self, forKey: .side)
+        onsetDate = try c.decodeIfPresent(Date.self, forKey: .onsetDate)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        recovering = try c.decodeIfPresent(Bool.self, forKey: .recovering) ?? false
+    }
 }
 
 enum InjurySeverity: String, Codable, CaseIterable, Identifiable {

@@ -144,8 +144,12 @@ struct InjuriesEditorSheet: View {
     /// Per-injury honesty line: how many exercises this injury removes from
     /// generated workouts, or that it removes none yet. Computed once per
     /// sheet lifetime, not per render (`contraindicatedByInjury`).
-    private func injuryCoverageLine(slug: String) -> some View {
-        let n = contraindicatedByInjury[slug]?.count ?? 0
+    private func injuryCoverageLine(slug: String, recovering: Bool) -> some View {
+        let all = contraindicatedByInjury[slug] ?? []
+        let served = recovering
+            ? DemographicProfile.servedWhileRecovering([slug])[slug] ?? []
+            : []
+        let n = all.subtracting(served).count
         return HStack(spacing: 6) {
             Image(systemName: n > 0 ? "checkmark.shield" : "exclamationmark.shield")
                 .scaledSystemFont(11, weight: .semibold)
@@ -219,8 +223,9 @@ struct InjuriesEditorSheet: View {
             // exercises that aren't safe". The mapping table is the one whose
             // errors hurt people and is not auto-filled; what IS safe is
             // saying which case this is, per injury, where the user can see it.
-            injuryCoverageLine(slug: injury.slug)
+            injuryCoverageLine(slug: injury.slug, recovering: injury.recovering)
             supportiveList(slug: injury.slug)
+            recoveringToggle(injury)
             HStack(spacing: 14) {
                 metaPicker(title: "Severity",
                            options: InjurySeverity.allCases.map(\.label),
@@ -267,6 +272,28 @@ struct InjuriesEditorSheet: View {
         .background(Color.surface)
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 0.5))
         .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// Owner decision #6: off means acute and every contraindicated exercise
+    /// stays out. On lets back the ones also tagged prehab or late rehab for
+    /// this injury. Applies to every side recorded for the slug.
+    private func recoveringToggle(_ injury: UserInjury) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: Binding(
+                get: { injury.recovering },
+                set: { setRecovering(slug: injury.slug, on: $0) }
+            )) {
+                Text("Recovering")
+                    .styled(.body)
+                    .foregroundStyle(Color.ink)
+            }
+            .tint(Color.accent)
+            .accessibilityIdentifier("injury-\(injury.slug)-recovering")
+            Text("Past the acute stage. Prehab and late-rehab exercises for this injury come back into your workouts.")
+                .font(.monoXS)
+                .foregroundStyle(Color.ink3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// Compact horizontal segmented control. Renders the label, an "Any" chip
@@ -374,6 +401,14 @@ struct InjuriesEditorSheet: View {
         store.update { mem in
             guard let idx = mem.userInjuries.firstIndex(where: { $0.slug == slug }) else { return }
             mem.userInjuries[idx].side = side
+        }
+    }
+
+    private func setRecovering(slug: String, on: Bool) {
+        store.update { mem in
+            for idx in mem.userInjuries.indices where mem.userInjuries[idx].slug == slug {
+                mem.userInjuries[idx].recovering = on
+            }
         }
     }
 

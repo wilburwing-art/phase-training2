@@ -121,6 +121,16 @@ struct DemographicProfile: Equatable {
 
 extension DemographicProfile {
 
+    /// Per recovering injury slug, the exercises the filter serves again: ones
+    /// tagged `prehab` or `rehab_late` for that same injury. `rehab_early`
+    /// stays out, per the role contract at
+    /// `CoachDatabase.contradictoryInjuryRoles`.
+    static func servedWhileRecovering(_ slugs: Set<String>) -> [String: Set<Int>] {
+        CoachDatabase.shared.supportiveExercises(bySlug: slugs).mapValues { rows in
+            Set(rows.filter { $0.role == .prehab || $0.role == .rehabLate }.map(\.exerciseId))
+        }
+    }
+
     static func from(_ m: TrainingMemory) -> DemographicProfile {
 
         // --- Lift days ---
@@ -217,7 +227,16 @@ extension DemographicProfile {
 
         // Per-slug contraindication map + union. Generator + filter SQL still
         // consume the union for backwards compat; CoachContext reads the map.
+        // A slug counts as recovering only when every record for it (one per
+        // side) has the toggle on. Legacy straggler slugs never do.
+        let recoveringSlugs = Set(m.userInjuries.map(\.slug)).filter { slug in
+            m.userInjuries.filter { $0.slug == slug }.allSatisfy(\.recovering)
+        }
+        let servedWhileRecovering = DemographicProfile.servedWhileRecovering(recoveringSlugs)
         let perSlug = CoachDatabase.shared.contraindicatedExerciseIds(bySlug: injurySlugs)
+            .reduce(into: [String: Set<Int>]()) { out, entry in
+                out[entry.key] = entry.value.subtracting(servedWhileRecovering[entry.key] ?? [])
+            }
         let contraindicated = perSlug.values.reduce(into: Set<Int>()) { $0.formUnion($1) }
         let excludedByInjury: [InjuryContraindication] = perSlug
             .filter { !$0.value.isEmpty }

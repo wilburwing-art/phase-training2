@@ -234,6 +234,49 @@ final class DemographicProfileTests: XCTestCase {
                        "Straggler slug in constraints[] should still populate the per-slug map")
     }
 
+    // 11e 1.29 / owner decision #6. Copenhagen Adductor Lift (237) is
+    // contraindicated, prehab and rehab_late for adductor strain.
+    func test_adductorStrain_recoveringToggleServesItsPrehab() {
+        var m = TrainingMemory()
+        m.userInjuries = [UserInjury(slug: "adductor-strain")]
+        let acute = DemographicProfile.from(m)
+        XCTAssertTrue(acute.excludedExerciseIds.contains(237),
+                      "Acute adductor strain keeps Copenhagen lift out")
+
+        m.userInjuries[0].recovering = true
+        let recovering = DemographicProfile.from(m)
+        XCTAssertFalse(recovering.excludedExerciseIds.contains(237),
+                       "Recovering adductor strain serves its prehab again")
+        XCTAssertFalse(recovering.excludedExerciseIds.contains(550))
+        XCTAssertTrue(recovering.excludedExerciseIds.isStrictSubset(of: acute.excludedExerciseIds),
+                      "Recovering only removes ids from the exclusion set")
+        let rehabEarlyOnly = acute.excludedExerciseIds
+            .subtracting(DemographicProfile.servedWhileRecovering(["adductor-strain"])["adductor-strain"] ?? [])
+        XCTAssertEqual(recovering.excludedExerciseIds, rehabEarlyOnly)
+    }
+
+    func test_recovering_needsEverySideOfTheSlug() {
+        var m = TrainingMemory()
+        m.userInjuries = [UserInjury(slug: "adductor-strain", side: .left, recovering: true),
+                          UserInjury(slug: "adductor-strain", side: .right)]
+        XCTAssertTrue(DemographicProfile.from(m).excludedExerciseIds.contains(237),
+                      "One acute side keeps the slug acute")
+    }
+
+    func test_userInjury_saveWithoutRecoveringDecodesAsOff() throws {
+        let old = #"{"slug":"adductor-strain","severity":"mild","side":"left"}"#
+        let injury = try JSONDecoder().decode(UserInjury.self, from: Data(old.utf8))
+        XCTAssertEqual(injury.slug, "adductor-strain")
+        XCTAssertEqual(injury.severity, .mild)
+        XCTAssertEqual(injury.side, .left)
+        XCTAssertFalse(injury.recovering)
+
+        var on = injury
+        on.recovering = true
+        let round = try JSONDecoder().decode(UserInjury.self, from: JSONEncoder().encode(on))
+        XCTAssertTrue(round.recovering)
+    }
+
     func test_noInjuries_emitsEmptyBuckets() {
         let p = DemographicProfile.from(TrainingMemory())
         XCTAssertTrue(p.excludedByInjury.isEmpty)
