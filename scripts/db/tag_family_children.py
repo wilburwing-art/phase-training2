@@ -64,6 +64,15 @@ INHERITS = [
      "wrist prehab (61), the pre-match warm-up (214), the travel session (218) and the lower-leg tendon routine "
      "(577, 4.15). The set has no adductor work for the slide; backlog 11e 4.16 holds that. The general routines "
      "tagged to tennis (80 to 84) and the over-50 pickleball routine 217 are left off."),
+    ("e-bike-road-gravel", (20, 21, 24), "6.7",
+     "Child of cycling. A road or gravel e-bike is ridden in the road or gravel position with the same pedal "
+     "stroke; the motor lowers the power the rider holds, and the bike is heavier and ridden faster. The movement, "
+     "the aerobic energy system and the injury sites (knee, low back, hip flexors, neck) are road and gravel "
+     "cycling's. The set road-cycling and gravel-cycling carry covers it: the off-season strength block with "
+     "unilateral leg and hip work (20), the glute and hamstring prehab for the flexed riding posture (21) and the "
+     "in-season maintenance block (24). The MTB race-plan blocks (318, 319) and the general routines tagged to "
+     "cycling (80 to 84) are left off; the MTI in-season endurance blocks (325 to 327) stay with the root, as they "
+     "do for road and gravel."),
 ]
 
 

@@ -251,6 +251,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [60, 64, 65, 216, 577])
     }
 
+    /// Backlog 2026-11e 6.7: e-bike-road-gravel inherits the road and gravel
+    /// cyclist set from `scripts/db/tag_family_children.py`.
+    func testEBikeRoadGravelInheritsCyclistRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("e-bike-road-gravel"))
+        XCTAssertTrue(SportCatalog.isPlannable("e-bike-road-gravel"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "e-bike-road-gravel", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [20, 24])
+    }
+
     /// Backlog 2026-11e 4.15: tennis gets lower-leg tendon work (577 from
     /// `scripts/db/distill_tennis_lower_leg.py`) and the three lower-limb
     /// injury rows it lacked.
