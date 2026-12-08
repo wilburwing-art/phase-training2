@@ -7778,5 +7778,25 @@
     "tags": "[\"showcase\",\"gym\",\"lower body\",\"hypertrophy\"]",
     "created_at": "2026-12-03 00:00:00",
     "updated_at": "2026-12-03 00:00:00"
+  },
+  {
+    "id": 577,
+    "name": "Tennis: Lower-Leg Spring and Tendon",
+    "slug": "tennis-lower-leg-spring-and-tendon",
+    "description": null,
+    "goal": "power",
+    "difficulty": "intermediate",
+    "phase": "base",
+    "duration_minutes": 35,
+    "frequency": "2x/week",
+    "environment": "gym",
+    "time_commitment": "35 min",
+    "ideal_schedule": null,
+    "notes": "Source for the jumps: week 3 of a 6 week plyometric program in young tennis players, two 30 to 45 minute sessions a week done alongside normal tennis training; rest 30 to 60 s between sets and 90 to 120 s between exercises. The paper names no season. The tendon block is added from Jayanthi, who names heel-drop eccentric loading for the Achilles and decline squat loading for the patellar tendon and reports that patellar eccentric work done in season did not help, so the routine sits in base (off-season). Jayanthi prints no doses; the tendon doses here are our working rule. Source movements with no catalog row: ankle cone hops (pogo hops stand in), 1-leg lateral ankle hops and lateral hurdle hops (left out; the lateral bound covers side-to-side), decline squat (the Spanish squat hold stands in).",
+    "source_name": "Sinkovic F, Novak D (Faculty of Kinesiology, University of Zagreb), Foretic N (Faculty of Kinesiology, University of Split), Kim J (Korea University), Subramanian SV (Harvard T.H. Chan School of Public Health). The plyometric treatment effects on change of direction speed and reactive agility in young tennis players: a randomized controlled trial. Front Physiol 2023;14:1226831, Table 2 (distilled); with Jayanthi N (MD, USPTA; Loyola University Chicago Stritch School of Medicine). Tendinopathy in tennis. Aspetar Sports Med J 2014;3 (tendon loading)",
+    "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10443219/",
+    "tags": null,
+    "created_at": "2026-12-07 00:00:00",
+    "updated_at": "2026-12-07 00:00:00"
   }
 ]

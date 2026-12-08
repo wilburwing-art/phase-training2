@@ -1306,5 +1306,23 @@
     "sport_id": 55,
     "prevalence": "rare",
     "notes": null
+  },
+  {
+    "injury_id": 40,
+    "sport_id": 341,
+    "prevalence": "common",
+    "notes": "Sprain is the most frequent injury type in several tennis cohorts, ankle first among them. Pluim BM, Staal JB, Windler GE, Jayanthi N. Tennis injuries: occurrence, aetiology, and prevention. Br J Sports Med 2006;40:415-423, Table 2."
+  },
+  {
+    "injury_id": 41,
+    "sport_id": 341,
+    "prevalence": "occasional",
+    "notes": "Achilles complaints were 15% of complaints in a 17.5 year follow-up of recreational players. Pluim BM, Staal JB, Windler GE, Jayanthi N. Tennis injuries: occurrence, aetiology, and prevention. Br J Sports Med 2006;40:415-423, Table 2; Jayanthi N. Tendinopathy in tennis. Aspetar Sports Med J 2014;3."
+  },
+  {
+    "injury_id": 1,
+    "sport_id": 341,
+    "prevalence": "occasional",
+    "notes": "Named among the common tendinopathies in tennis; no tennis incidence figure is published. Jayanthi N. Tendinopathy in tennis. Aspetar Sports Med J 2014;3."
   }
 ]

@@ -215,7 +215,7 @@ final class SportPickerCatalogTests: XCTestCase {
         XCTAssertEqual(
             Set(CoachDatabase.shared.authoredRoutineIds(
                 sportSlug: "tennis-singles", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
-            [60, 64, 65, 216])
+            [60, 64, 65, 216, 577])
     }
 
     /// Backlog 2026-11e 6.4: tennis-doubles inherits the tennis set from
@@ -226,7 +226,7 @@ final class SportPickerCatalogTests: XCTestCase {
         XCTAssertEqual(
             Set(CoachDatabase.shared.authoredRoutineIds(
                 sportSlug: "tennis-doubles", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
-            [60, 64, 65, 216])
+            [60, 64, 65, 216, 577])
     }
 
     /// Backlog 2026-11e 6.5: tennis-hard inherits the tennis set from
@@ -237,7 +237,24 @@ final class SportPickerCatalogTests: XCTestCase {
         XCTAssertEqual(
             Set(CoachDatabase.shared.authoredRoutineIds(
                 sportSlug: "tennis-hard", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
-            [60, 64, 65, 216])
+            [60, 64, 65, 216, 577])
+    }
+
+    /// Backlog 2026-11e 4.15: tennis gets lower-leg tendon work (577 from
+    /// `scripts/db/distill_tennis_lower_leg.py`) and the three lower-limb
+    /// injury rows it lacked.
+    func testTennisCarriesLowerLegRoutineAndInjuries() {
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "tennis", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [60, 64, 65, 80, 216, 577])
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(sportSlug: "tennis", phaseLabels: ["base"])),
+            [577])
+        let prevalence = CoachDatabase.shared.injuryPrevalence(forSportSlugs: ["tennis"])
+        XCTAssertEqual(prevalence["ankle-sprain-lateral"]?.first?.level, .common)
+        XCTAssertEqual(prevalence["achilles-tendinopathy"]?.first?.level, .occasional)
+        XCTAssertEqual(prevalence["patellar-tendinopathy"]?.first?.level, .occasional)
     }
 
     /// Backlog 2026-11e 4.2: combat sports from `scripts/db/distill_combat.py`.
