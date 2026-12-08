@@ -240,6 +240,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [60, 64, 65, 216, 577])
     }
 
+    /// Backlog 2026-11e 6.6: tennis-clay inherits the tennis set, 577
+    /// included, from `scripts/db/tag_family_children.py`.
+    func testTennisClayInheritsTennisRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("tennis-clay"))
+        XCTAssertTrue(SportCatalog.isPlannable("tennis-clay"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "tennis-clay", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [60, 64, 65, 216, 577])
+    }
+
     /// Backlog 2026-11e 4.15: tennis gets lower-leg tendon work (577 from
     /// `scripts/db/distill_tennis_lower_leg.py`) and the three lower-limb
     /// injury rows it lacked.

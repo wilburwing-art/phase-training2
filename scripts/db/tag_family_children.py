@@ -55,6 +55,15 @@ INHERITS = [
      "pre-match warm-up (214) and the travel session (218). The set has no calf, Achilles or patellar tendon "
      "work, a gap for every tennis sport that backlog 11e 4.15 holds. The general routines tagged to tennis (80 to 84) "
      "and the over-50 pickleball routine 217 are left off."),
+    ("tennis-clay", (60, 61, 64, 65, 214, 216, 218, 577), "6.6",
+     "Child of tennis. Clay plays tennis's strokes on loose crushed brick or Har-Tru, so the ball bounces slower "
+     "and higher, rallies run longer, and players slide into wide stances to stop. The strokes, the alactic and "
+     "glycolytic energy systems and the injury sites (shoulder, lateral elbow, wrist, knee, ankle, low back) are "
+     "tennis's, with lower impact per stop than hard court and more time spent braking in a lunge. The tennis set "
+     "covers it: unilateral leg and rotational strength (60, 64), rotational power (65, 216), shoulder, elbow and "
+     "wrist prehab (61), the pre-match warm-up (214), the travel session (218) and the lower-leg tendon routine "
+     "(577, 4.15). The set has no adductor work for the slide; backlog 11e 4.16 holds that. The general routines "
+     "tagged to tennis (80 to 84) and the over-50 pickleball routine 217 are left off."),
 ]
 
 
