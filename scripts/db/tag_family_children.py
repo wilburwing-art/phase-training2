@@ -83,6 +83,16 @@ INHERITS = [
      "(214), the travel session (218) and the over-50 joint health routine (217), which fits the format's "
      "older players. That is every routine tagged to pickleball. Hand speed and dink control are practised on "
      "court."),
+    ("pickleball-singles", (60, 61, 64, 214, 216, 217, 218), "6.9",
+     "Child of pickleball. Singles plays the same strokes on the same court with one player covering its full "
+     "20 ft width, so more points are won from the baseline with drives and passing shots, the player sprints "
+     "forward to the kitchen line and back, and lateral starts and stops come more often than in doubles. The "
+     "strokes, the alactic and glycolytic energy systems and the injury sites (Achilles and calf, knee, ankle, "
+     "shoulder, lateral elbow, wrist, low back) are pickleball's, with more load on the lower leg. The set "
+     "pickleball carries covers it: unilateral leg and rotational strength (60, 64), rotational power (216), "
+     "shoulder, elbow and wrist prehab (61), the pre-match warm-up (214), the travel session (218) and the over-50 "
+     "joint health routine (217), kept because sanctioned singles runs 50+ age brackets. That is every routine "
+     "tagged to pickleball. The extra court coverage is conditioning done on court."),
 ]
 
 

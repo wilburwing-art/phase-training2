@@ -251,6 +251,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [60, 64, 65, 216, 577])
     }
 
+    /// Backlog 2026-11e 6.9: pickleball-singles inherits the pickleball set
+    /// from `scripts/db/tag_family_children.py`.
+    func testPickleballSinglesInheritsPickleballRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("pickleball-singles"))
+        XCTAssertTrue(SportCatalog.isPlannable("pickleball-singles"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "pickleball-singles", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [60, 64, 216])
+    }
+
     /// Backlog 2026-11e 6.8: pickleball-doubles inherits the pickleball set
     /// from `scripts/db/tag_family_children.py`.
     func testPickleballDoublesInheritsPickleballRoutines() {
