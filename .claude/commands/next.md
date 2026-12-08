@@ -116,6 +116,13 @@ does not name them:
 - Backup, restore or iCloud (`Backup*.swift`, `CloudBackup.swift`, any
   field added to a backed-up payload): BackupManagerTests,
   BackupCoordinatorTests, CloudBackupTests.
+- coach.db routine sets or injury tags (`routine_sports.json`,
+  `tag_family_children.py`, `exercise_injury_relevance.json`): after
+  build_db, run `python3 scripts/db/audit_inherited_injury_fit.py`. Each
+  common injury it lists as uncovered for the item's sport, and not
+  already in a backlog, becomes a new 4.x item under FINDINGS OUTSIDE
+  THE ITEM. Check the tags before calling it a content gap: an exercise
+  already in the set may only lack its prehab row (11e 4.16).
 Re-check these names with `grep -l "class <Name>" PhaseTrainingTests/`
 when a class is renamed, and update this list in the same commit.
 

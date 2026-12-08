@@ -21520,5 +21520,41 @@
     "injury_id": 20,
     "role": "contraindicated",
     "notes": "Sit-up and crunch family load the disc in repeated loaded flexion, the exact motion flexion-intolerant herniation patients are told to stop. No pattern tag covers this family (Sit-Up, Crunch, Russian Twist, Barbell Good Morning and others carry patterns: null in the catalog), so name_regex was required. Sourced (loaded flexion mechanism), unreviewed."
+  },
+  {
+    "exercise_id": 237,
+    "injury_id": 35,
+    "role": "prehab",
+    "notes": "Adductor strain prevention: the Copenhagen adduction programme cut groin problems in male football players (Haroy et al., BJSM 2019)."
+  },
+  {
+    "exercise_id": 237,
+    "injury_id": 35,
+    "role": "rehab_late",
+    "notes": "Adductor strain: progress to it once adduction squeeze and walking are pain free; skipped while symptomatic by the contraindicated row."
+  },
+  {
+    "exercise_id": 550,
+    "injury_id": 35,
+    "role": "prehab",
+    "notes": "Adductor strain prevention: isometric adductor strength."
+  },
+  {
+    "exercise_id": 550,
+    "injury_id": 35,
+    "role": "rehab_late",
+    "notes": "Adductor strain: a low-load isometric to return to once the acute phase settles; skipped while symptomatic by the contraindicated row."
+  },
+  {
+    "exercise_id": 704,
+    "injury_id": 41,
+    "role": "prehab",
+    "notes": "Achilles tendinopathy prevention: eccentric calf loading builds tendon capacity."
+  },
+  {
+    "exercise_id": 704,
+    "injury_id": 41,
+    "role": "rehab_late",
+    "notes": "Achilles tendinopathy: the eccentric heel drop protocol (Alfredson et al., AJSM 1998); skipped while symptomatic by the contraindicated row."
   }
 ]

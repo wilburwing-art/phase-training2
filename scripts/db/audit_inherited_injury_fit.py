@@ -28,7 +28,7 @@ def main():
     slug_of = {sid: slug for slug, (sid, _) in sport.items()}
     failures = 0
 
-    for slug, rids, item, _why in INHERITS:
+    for slug, _inherited, item, _why in INHERITS:
         sid, pid = sport[slug]
         if pid is not None:
             related, source = [sid, pid], f"own + parent {slug_of[pid]}"
@@ -41,6 +41,8 @@ def main():
             best[iid] = min(best.get(iid, rank), rank)
         injuries = [(i, ("common", "occasional", "rare")[r]) for i, r in best.items()]
 
+        # Every routine the sport carries, so routines tagged outside INHERITS (577 on the tennis sports) count.
+        rids = tuple(r for (r,) in q("select routine_id from routine_sports where sport_id=? order by 1", sid))
         marks = ",".join("?" * len(rids))
         rows = q(f"""select eir.injury_id, eir.role, e.name from routine_exercises re
                      join exercise_injury_relevance eir on eir.exercise_id = re.exercise_id
