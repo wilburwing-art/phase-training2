@@ -251,6 +251,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [60, 64, 65, 216, 577])
     }
 
+    /// Backlog 2026-11e 6.8: pickleball-doubles inherits the pickleball set
+    /// from `scripts/db/tag_family_children.py`.
+    func testPickleballDoublesInheritsPickleballRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("pickleball-doubles"))
+        XCTAssertTrue(SportCatalog.isPlannable("pickleball-doubles"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "pickleball-doubles", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [60, 64, 216])
+    }
+
     /// Backlog 2026-11e 6.7: e-bike-road-gravel inherits the road and gravel
     /// cyclist set from `scripts/db/tag_family_children.py`.
     func testEBikeRoadGravelInheritsCyclistRoutines() {

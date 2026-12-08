@@ -73,6 +73,16 @@ INHERITS = [
      "in-season maintenance block (24). The MTB race-plan blocks (318, 319) and the general routines tagged to "
      "cycling (80 to 84) are left off; the MTI in-season endurance blocks (325 to 327) stay with the root, as they "
      "do for road and gravel."),
+    ("pickleball-doubles", (60, 61, 64, 214, 216, 217, 218), "6.8",
+     "Child of pickleball. Doubles is the format most recreational and older players play: the same strokes on "
+     "the same court, with two players a side, so each covers half the width and most rallies are dinks and "
+     "volleys at the kitchen line, with short lateral shuffles, split steps and lunges from a low crouch. The "
+     "strokes, the alactic energy system and the injury sites (Achilles and calf, knee, shoulder, lateral elbow, "
+     "wrist, low back) are pickleball's. The set pickleball carries covers it: unilateral leg and rotational "
+     "strength (60, 64), rotational power (216), shoulder, elbow and wrist prehab (61), the pre-match warm-up "
+     "(214), the travel session (218) and the over-50 joint health routine (217), which fits the format's "
+     "older players. That is every routine tagged to pickleball. Hand speed and dink control are practised on "
+     "court."),
 ]
 
 
