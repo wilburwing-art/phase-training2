@@ -46,9 +46,17 @@ enum KettlePose: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Pick the loop that matches a user's sport slug (Sport.slug). Sports the
-    /// app doesn't have a loop for fall back to the flex idle.
+    /// Pick the loop that matches a user's sport slug (Sport.slug). A slug with
+    /// no loop takes its nearest ancestor's (`SportProfile.ancestors`), so
+    /// gravel-cycling rides the bike (backlog 2026-11e 1.28). Sports with no
+    /// loop anywhere in the chain fall back to the flex idle.
     static func forSport(_ slug: String?) -> KettlePose {
+        guard let slug else { return .flex }
+        return ([slug] + SportProfile.ancestors(of: slug)).lazy
+            .compactMap(mapped).first ?? .flex
+    }
+
+    private static func mapped(_ slug: String) -> KettlePose? {
         switch slug {
         case "climbing", "bouldering", "sport-climbing":
             return .climb
@@ -58,7 +66,7 @@ enum KettlePose: String, CaseIterable, Identifiable {
              "ski-mountaineering", "snow-sports":
             return .snowboard
         default:
-            return .flex
+            return nil
         }
     }
 }

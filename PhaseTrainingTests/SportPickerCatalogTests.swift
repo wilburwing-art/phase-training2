@@ -262,6 +262,32 @@ final class SportPickerCatalogTests: XCTestCase {
             [20, 24])
     }
 
+    /// Backlog 2026-11e 1.28: an unmapped child takes its family's tile symbol
+    /// and Kettle pose through `sport_categories.parent_id`.
+    func testInheritedChildrenTakeTheirFamilyArt() {
+        let children: [(child: String, parent: String)] = [
+            ("e-bike-road-gravel", "cycling"),
+            ("gravel-cycling", "cycling"),
+            ("tennis-singles", "tennis"),
+            ("tennis-doubles", "tennis"),
+            ("tennis-hard", "tennis"),
+            ("tennis-clay", "tennis"),
+            ("topgolf", "golf"),
+        ]
+        for (child, parent) in children {
+            let childTile = WorkoutSportTile(slug: child, name: child, routineCount: 0)
+            let parentTile = WorkoutSportTile(slug: parent, name: parent, routineCount: 0)
+            XCTAssertEqual(childTile.symbol, parentTile.symbol, child)
+            XCTAssertNotEqual(childTile.symbol, "figure.socialsports", child)
+            XCTAssertEqual(KettlePose.forSport(child), KettlePose.forSport(parent), child)
+        }
+        XCTAssertEqual(KettlePose.forSport("e-bike-road-gravel"), .bike)
+        XCTAssertEqual(KettlePose.forSport("gravel-cycling"), .bike)
+        XCTAssertEqual(KettlePose.forSport(nil), .flex)
+        XCTAssertEqual(WorkoutSportTile(slug: "no-such-sport", name: "", routineCount: 0).symbol,
+                       "figure.socialsports")
+    }
+
     /// Backlog 2026-11e 4.15: tennis gets lower-leg tendon work (577 from
     /// `scripts/db/distill_tennis_lower_leg.py`) and the three lower-limb
     /// injury rows it lacked.

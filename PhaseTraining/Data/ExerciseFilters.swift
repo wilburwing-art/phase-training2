@@ -378,9 +378,16 @@ struct WorkoutSportTile: Identifiable, Hashable {
 
     var id: String { slug }
 
-    /// SF Symbol per sport family. Falls back to a generic ball/figure when
-    /// no mapping matches so an unmapped sport still renders as a tile.
+    /// SF Symbol per sport family. A slug with no mapping takes its nearest
+    /// mapped ancestor's (`SportProfile.ancestors`), so tennis-singles gets
+    /// tennis's racquet (backlog 2026-11e 1.28). Falls back to a generic
+    /// ball/figure when nothing in the chain matches.
     var symbol: String {
+        ([slug] + SportProfile.ancestors(of: slug)).lazy
+            .compactMap(Self.mappedSymbol).first ?? "figure.socialsports"
+    }
+
+    private static func mappedSymbol(_ slug: String) -> String? {
         switch slug {
         case "snowboarding", "alpine-skiing", "skiing":
             return "figure.skiing.downhill"
@@ -431,7 +438,7 @@ struct WorkoutSportTile: Identifiable, Hashable {
         case "fencing", "archery", "hang-gliding", "paragliding", "sailing-air-sports":
             return "figure.archery"
         default:
-            return "figure.socialsports"
+            return nil
         }
     }
 }
