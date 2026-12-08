@@ -93,6 +93,16 @@ INHERITS = [
      "shoulder, elbow and wrist prehab (61), the pre-match warm-up (214), the travel session (218) and the over-50 "
      "joint health routine (217), kept because sanctioned singles runs 50+ age brackets. That is every routine "
      "tagged to pickleball. The extra court coverage is conditioning done on court."),
+    ("soccer-recreational", (99, 100, 101, 104, 235, 236, 245, 246, 250, 251), "6.10",
+     "Child of soccer. Adult league and pickup soccer plays the same game, often small-sided or on a short field, "
+     "once or twice a week with little training between games. The movements (sprints, cuts, decelerations, "
+     "kicking, jumping for headers), the intermittent alactic and aerobic energy systems and the injury sites "
+     "(ankle sprain, non-contact ACL, hamstring, adductor, calf) are soccer's; the weekend player's low training "
+     "volume makes the hamstring and calf strains more common, which the prehab routines target. Already tagged "
+     "to the off-season block (99); the rest of the soccer set covers it: ACL and adductor prehab (100, 235), the "
+     "Nordic hamstring progression (236), the two pre-game warm-ups (101, 246), in-season maintenance (104), the "
+     "off-season foundation (250), the travel session (251) and the over-40 rec soccer joint health routine (245), "
+     "which was written for this population. That is every routine tagged to soccer."),
 ]
 
 
