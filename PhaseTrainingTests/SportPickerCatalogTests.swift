@@ -268,6 +268,22 @@ final class SportPickerCatalogTests: XCTestCase {
         XCTAssertEqual(prevalence["patellar-tendinopathy"]?.first?.level, .occasional)
     }
 
+    /// Backlog 2026-11e 4.16: 577 carries adductor work for the clay slide
+    /// (`scripts/db/distill_tennis_adductor.py`), so all five tennis sports
+    /// get it, and tennis gains its adductor-strain row.
+    func testTennisCarriesAdductorWorkAndInjury() {
+        let ids = Set(CoachDatabase.shared.exercises(forRoutineId: 577).map(\.exerciseId))
+        XCTAssertTrue([550, 227, 237].allSatisfy(ids.contains), "577 holds \(ids.sorted())")
+        for slug in ["tennis", "tennis-singles", "tennis-doubles", "tennis-clay", "tennis-hard"] {
+            XCTAssertTrue(
+                CoachDatabase.shared.authoredRoutineIds(
+                    sportSlug: slug, phaseLabels: AuthoredRoutineSelector.allPhaseLabels).contains(577),
+                slug)
+        }
+        let prevalence = CoachDatabase.shared.injuryPrevalence(forSportSlugs: ["tennis"])
+        XCTAssertEqual(prevalence["adductor-strain"]?.first?.level, .common)
+    }
+
     /// Backlog 2026-11e 4.2: combat sports from `scripts/db/distill_combat.py`.
     /// Six reach 2+ qualifying routines; capoeira and kendo have one each and
     /// show in the picker on it. Krav maga, aikido and iaido moved to bucket D.

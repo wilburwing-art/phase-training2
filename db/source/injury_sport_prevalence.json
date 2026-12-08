@@ -1324,5 +1324,11 @@
     "sport_id": 341,
     "prevalence": "occasional",
     "notes": "Named among the common tendinopathies in tennis; no tennis incidence figure is published. Jayanthi N. Tendinopathy in tennis. Aspetar Sports Med J 2014;3."
+  },
+  {
+    "injury_id": 35,
+    "sport_id": 341,
+    "prevalence": "common",
+    "notes": "Groin and adductor injuries are named as common on clay from overstretching with sliding, sudden stopping and change of direction. Essenmacher J (DPT, PT, MS, ATC; Director, Sports Science and Medicine Education, WTA Tour), Rosa B (MS, LAT, ATC; WTA Tour). Injury trends in professional tennis across different surfaces. Aspetar Sports Med J 2024;13 (Targeted Topic: Sports Medicine in Tennis). Groin injuries reported at 2.84 per 1,000 match hours and 25% of acute injuries in elite junior players, as cited in Moreno-Pérez V (Universidad Miguel Hernández), López-Samanes A (Universidad Francisco de Vitoria) et al. The acute effect of match-play on hip range of motion and isometric strength in elite tennis players. PeerJ 2019;7:e7940."
   }
 ]

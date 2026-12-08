@@ -31423,5 +31423,53 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2895,
+    "routine_id": 577,
+    "exercise_id": 550,
+    "position": 7,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "5 x 5 s",
+    "rest": null,
+    "tempo": null,
+    "duration": null,
+    "notes": "Effort: slow and controlled, squeeze hard. Note: Entry level adductor loading. Dose is ours.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2896,
+    "routine_id": 577,
+    "exercise_id": 227,
+    "position": 8,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "8 per side",
+    "rest": null,
+    "tempo": null,
+    "duration": null,
+    "notes": "Effort: controlled, sit back into the wide stance. Note: Trains the wide braking stance of a clay slide. Dose is ours.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2897,
+    "routine_id": 577,
+    "exercise_id": 237,
+    "position": 9,
+    "superset_group": null,
+    "sets": 2,
+    "reps": "6 per side",
+    "rest": null,
+    "tempo": null,
+    "duration": null,
+    "notes": "Effort: slow and controlled, squeeze hard. Note: Progression from the ball squeeze. Short lever (knee on the bench) first. Dose is ours.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]
