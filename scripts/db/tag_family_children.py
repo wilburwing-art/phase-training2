@@ -103,6 +103,13 @@ INHERITS = [
      "Nordic hamstring progression (236), the two pre-game warm-ups (101, 246), in-season maintenance (104), the "
      "off-season foundation (250), the travel session (251) and the over-40 rec soccer joint health routine (245), "
      "which was written for this population. That is every routine tagged to soccer."),
+    ("sporting-clays", (570, 571), "6.11",
+     "Child of archery-shooting. A sporting clays round walks a course of stations and fires a shotgun at targets "
+     "thrown on varied paths, often starting with the gun below the shoulder, so each shot is a mount, a swing that "
+     "turns the hips and trunk to follow the target, and a recoil into the shoulder. Holding a stable stance and a "
+     "loaded arm and shoulder steady over many repetitions is the root's demand. The root's set covers it: the "
+     "archery strength and strength endurance blocks (570, 571) with pressing, upright rows, inverted rows and a "
+     "squat. The set has no trunk rotation work for the swing; backlog 11e 4.17 holds that."),
 ]
 
 
