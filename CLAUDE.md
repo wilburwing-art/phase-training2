@@ -15,6 +15,7 @@ iOS training app (SwiftUI) with a watchOS companion. Targets: `PhaseTraining`, `
   `grep -nE "failed \(|with [1-9][0-9]* (test )?failure|error:" <log>`
 - No `iPhone 16` simulator is installed. Pick a destination from `xcrun simctl list devices available`.
 - Two test runs on one simulator restart each other. Run one at a time.
+- Boot the simulator before testing: `xcrun simctl bootstatus <UDID> -b`. On a shut-down simulator xcodebuild cold-boots it per run, and those runs fail with `Application failed preflight checks` or `code 6922` (11e 1.27).
 - `SubscriptionStoreFlowTests` (StoreKit test mode) runs only on the `iPhone 17 Pro iOS 26.2` simulator. On iOS 26.3 to 26.5 it skips (FB22237318).
 
 ## Exercise catalog

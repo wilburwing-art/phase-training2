@@ -35,7 +35,8 @@ enum CoachDatabaseReadGuard {
         if check.code == sqliteIOErrVnode {
             text += " SQLITE_IOERR_VNODE: the bundled coach.db was replaced while the test host"
                 + " held it open. Another session likely reinstalled the app on this simulator."
-                + " Re-run with the simulator to yourself."
+                + " A cold boot does the same: run `xcrun simctl bootstatus <UDID> -b` before"
+                + " xcodebuild. Re-run with the simulator to yourself, booted."
         }
         return text
     }

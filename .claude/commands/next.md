@@ -150,7 +150,14 @@ Slot B: iPhone 17 Pro B
   -derivedDataPath /Users/wilburpyn/Library/Developer/Xcode/DerivedData-B
 
 Every xcodebuild call passes -destination 'platform=iOS Simulator,id=<UDID>'
-and the matching -derivedDataPath. At most two agents build or test at
+and the matching -derivedDataPath. Before the first xcodebuild on a slot,
+run `xcrun simctl bootstatus <UDID> -b`. xcodebuild cold-boots a shut-down
+simulator, launches the test host before SpringBoard is ready, and shuts the
+device down again when the run ends, so every run starts cold: three of five
+cold runs of AuthoredRoutineTests on slot A failed with `Application failed
+preflight checks`, and the 6.6 runs logged `code 6922`. With the slot booted
+first, xcodebuild leaves it up and three back-to-back runs passed 61/61
+(11e 1.27). At most two agents build or test at
 once, one per slot. A third waits for a final report to free a slot.
 Your own runs use a free slot. If you use XcodeBuildMCP, set its session
 defaults to that slot first. An XcodeBuildMCP install or launch counts as
