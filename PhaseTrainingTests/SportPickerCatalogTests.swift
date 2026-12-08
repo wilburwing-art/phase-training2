@@ -251,6 +251,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [60, 64, 65, 216, 577])
     }
 
+    /// Backlog 2026-11e 6.13: alpine-downhill inherits the alpine-skiing set
+    /// from `scripts/db/tag_family_children.py`.
+    func testAlpineDownhillInheritsAlpineSkiingRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("alpine-downhill"))
+        XCTAssertTrue(SportCatalog.isPlannable("alpine-downhill"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "alpine-downhill", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [70, 74])
+    }
+
     /// Backlog 2026-11e 6.12: alpine-recreational inherits the alpine-skiing set
     /// from `scripts/db/tag_family_children.py`.
     func testAlpineRecreationalInheritsAlpineSkiingRoutines() {

@@ -118,6 +118,15 @@ INHERITS = [
      "pre-season strength block (70), the eccentric strength day (74), the knee prehab (71) and the pre-ski-day "
      "warm-up (72). Routine 74 is written for steeps and moguls; its eccentric squat, single-leg box squat and wall "
      "sit train the same flexed-knee quadriceps work at any level, and the split squat jump is its only plyometric."),
+    ("alpine-downhill", (70, 71, 72, 74), "6.13",
+     "Child of alpine-skiing. Downhill skiing is the root's sport under its common US name, and as a race discipline "
+     "it is the fastest one: longer turns at higher speed, a held tuck between them, and runs of up to two minutes. "
+     "The demand is the root's with more of it: long isometric and eccentric quadriceps work in a flexed knee and "
+     "hip, hip and trunk control over the edges, and landings off rolls and jumps. The injury sites are the root's "
+     "(ACL and MCL sprains from twisting falls), with harder falls at speed. The root's full set covers it: the "
+     "pre-season strength block (70), the eccentric strength day (74) for the braking load, the knee prehab (71) "
+     "and the pre-ski-day warm-up (72); the wall sit in 70, 72 and 74 trains the held tuck, and the split squat "
+     "jump in 74 is the only landing work."),
 ]
 
 
