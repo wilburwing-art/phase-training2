@@ -31503,5 +31503,37 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2900,
+    "routine_id": 570,
+    "exercise_id": 427,
+    "position": 6,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "8-12",
+    "rest": "60 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Effort: controlled, 60 to 70% of max. Note: lower trapezius block from Kim et al., 2020: prone Y-raise, T-raise and 90/90 external rotation (the L); skip the W if short on time. The trial also used a modified prone cobra, which has no row here. Three times a week for eight weeks, light enough to hold the shoulder blade down and back on every rep. 3 x 8-12 is the trial's weeks 5-6 dose.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2901,
+    "routine_id": 571,
+    "exercise_id": 427,
+    "position": 6,
+    "superset_group": null,
+    "sets": 2,
+    "reps": "15-20",
+    "rest": "60 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Effort: light, 50 to 60% of max. Note: lower trapezius block from Kim et al., 2020: prone Y-raise, T-raise and 90/90 external rotation (the L); skip the W if short on time. The trial also used a modified prone cobra, which has no row here. Three times a week for eight weeks, light enough to hold the shoulder blade down and back on every rep. 2 x 15-20 is the trial's weeks 1-2 dose.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]

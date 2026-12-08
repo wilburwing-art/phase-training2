@@ -21556,5 +21556,17 @@
     "injury_id": 41,
     "role": "rehab_late",
     "notes": "Achilles tendinopathy: the eccentric heel drop protocol (Alfredson et al., AJSM 1998); skipped while symptomatic by the contraindicated row."
+  },
+  {
+    "exercise_id": 427,
+    "injury_id": 10,
+    "role": "prehab",
+    "notes": "Prone 90/90 external rotation and Y/T raises, the lower trapezius programme that cut shoulder pain in elite archers (Kim et al., Korean J Sports Med 2020). Source: https://doi.org/10.5763/kjsm.2020.38.3.171"
+  },
+  {
+    "exercise_id": 427,
+    "injury_id": 11,
+    "role": "prehab",
+    "notes": "Lowers the upper/lower trapezius activation ratio and scapular elevation in elite archers, with less shoulder pain after eight weeks (Kim et al., Korean J Sports Med 2020). Source: https://doi.org/10.5763/kjsm.2020.38.3.171"
   }
 ]
