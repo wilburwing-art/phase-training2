@@ -31471,5 +31471,37 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2898,
+    "routine_id": 235,
+    "exercise_id": 237,
+    "position": 7,
+    "superset_group": null,
+    "sets": 1,
+    "reps": "6 per side",
+    "rest": "60 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Effort: slow and controlled, squeeze hard. Note: the Adductor Strengthening Programme, one Copenhagen adduction exercise in three levels: side-lying adduction, short lever (knee on the bench), long lever (ankle on the bench). Three times a week in preseason, once a week in season. Sets and reps are ours; build reps over the preseason before moving up a level.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": "5-7"
+  },
+  {
+    "id": 2899,
+    "routine_id": 101,
+    "exercise_id": 329,
+    "position": 6,
+    "superset_group": null,
+    "sets": 2,
+    "reps": null,
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": "30 sec",
+    "notes": "Effort: land softly on one leg, knee over toes. Note: FIFA 11+ Part 2 jumping, level 2 (lateral jumps), 2 x 30 s. Hold each landing before the next jump.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]
