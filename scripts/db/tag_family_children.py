@@ -110,6 +110,14 @@ INHERITS = [
      "loaded arm and shoulder steady over many repetitions is the root's demand. The root's set covers it: the "
      "archery strength and strength endurance blocks (570, 571) with pressing, upright rows, inverted rows and a "
      "squat. The set has no trunk rotation work for the swing; backlog 11e 4.17 holds that."),
+    ("alpine-recreational", (70, 71, 72, 74), "6.12",
+     "Child of alpine-skiing. A recreational skier rides the same lifts and links the same carved and skidded turns "
+     "on groomed runs, so the demand is the root's: long isometric and eccentric quadriceps work in a flexed knee, "
+     "hip and trunk control over the edges, and repeated runs of a minute or two with rest on the lift. The injury "
+     "sites are the root's too (ACL and MCL sprains from twisting falls). The root's full set covers it: the "
+     "pre-season strength block (70), the eccentric strength day (74), the knee prehab (71) and the pre-ski-day "
+     "warm-up (72). Routine 74 is written for steeps and moguls; its eccentric squat, single-leg box squat and wall "
+     "sit train the same flexed-knee quadriceps work at any level, and the split squat jump is its only plyometric."),
 ]
 
 

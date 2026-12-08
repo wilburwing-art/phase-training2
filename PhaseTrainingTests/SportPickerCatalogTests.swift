@@ -251,6 +251,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [60, 64, 65, 216, 577])
     }
 
+    /// Backlog 2026-11e 6.12: alpine-recreational inherits the alpine-skiing set
+    /// from `scripts/db/tag_family_children.py`.
+    func testAlpineRecreationalInheritsAlpineSkiingRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("alpine-recreational"))
+        XCTAssertTrue(SportCatalog.isPlannable("alpine-recreational"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "alpine-recreational", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [70, 74])
+    }
+
     /// Backlog 2026-11e 6.11: sporting-clays inherits the archery-shooting set
     /// from `scripts/db/tag_family_children.py`.
     func testSportingClaysInheritsArcheryShootingRoutines() {
