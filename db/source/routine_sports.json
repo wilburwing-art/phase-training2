@@ -3774,5 +3774,21 @@
   {
     "routine_id": 540,
     "sport_id": 580
+  },
+  {
+    "routine_id": 404,
+    "sport_id": 721
+  },
+  {
+    "routine_id": 405,
+    "sport_id": 721
+  },
+  {
+    "routine_id": 406,
+    "sport_id": 721
+  },
+  {
+    "routine_id": 407,
+    "sport_id": 721
   }
 ]

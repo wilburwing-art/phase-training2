@@ -151,6 +151,15 @@ INHERITS = [
      "roller derby blocks already tagged here (262, 263) the root has a routine in every phase. The roller derby "
      "MTI blocks (400 to 403) train contact and the roller-skiing block (536) trains double poling, so neither "
      "is passed up."),
+    ("fly-fishing", (404, 405, 406, 407), "6.17",
+     "Child of fishing-hunting. A fly fisher stands and wades for hours in current on a rocky, uneven bed, walks "
+     "the banks with gear, and casts thousands of times a day with a shoulder-elbow-wrist sequence (Kuhn and Kuhn, "
+     "Orthop J Sports Med 2020). Anglers report low back pain most, then hand and wrist, shoulder, knee and elbow "
+     "pain (Berend, Duke 2001). The hunting base blocks fit the standing and wading: bodyweight squat, lunge and "
+     "jump circuits for leg endurance, push-ups and pull-ups for the shoulder girdle, and good mornings and back "
+     "extensions for the low back (404 to 407). The build and preseason blocks (408 to 423) train packing a heavy "
+     "load out of the backcountry, which fly fishing does not ask for, so they stay with hunting. The set has no "
+     "elbow or wrist work for the casting arm: backlog 11e 4.35."),
 ]
 
 

@@ -273,6 +273,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [70, 74])
     }
 
+    /// Backlog 2026-11e 6.17: fly-fishing inherits the hunting base blocks
+    /// from `scripts/db/tag_family_children.py`.
+    func testFlyFishingInheritsHuntingBaseRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("fly-fishing"))
+        XCTAssertTrue(SportCatalog.isPlannable("fly-fishing"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "fly-fishing", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [404, 405, 406, 407])
+    }
+
     /// Backlog 2026-11e 6.15: skeet-shooting inherits the archery-shooting set
     /// from `scripts/db/tag_family_children.py`.
     func testSkeetShootingInheritsArcheryShootingRoutines() {
