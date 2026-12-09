@@ -156,6 +156,20 @@ def repeated_exercises_in_routines(source_dir=None):
     return found
 
 
+# Deleting an exercise cascades to its routine rows and leaves a hole at that
+# row's position. The 2026-05 prunes did that to 105 routines, unnoticed for
+# six months (11e 4.25). Positions 1..n per routine make the next one show up
+# here; renumber the routine, then check whether it still matches its description.
+def routine_position_gaps(source_dir=None):
+    source_dir = Path(source_dir or SOURCE_DIR)
+    positions = {}
+    for row in json.loads((source_dir / "routine_exercises.json").read_text()):
+        positions.setdefault(row["routine_id"], []).append(row["position"])
+    return [f"routine {rid} positions {sorted(ps)}"
+            for rid, ps in sorted(positions.items())
+            if sorted(ps) != list(range(1, len(ps) + 1))]
+
+
 def build(allow_renames=False):
     dashes = dashes_in_user_text()
     if dashes:
@@ -167,6 +181,12 @@ def build(allow_renames=False):
         sys.exit(f"Refusing to build: {len(repeats)} repeated exercise(s) in a routine.\n"
                  + "\n".join(f"  {d}" for d in repeats[:10])
                  + "\nMerge the rows into one (put both prescriptions in reps or notes).")
+    gaps = routine_position_gaps()
+    if gaps:
+        sys.exit(f"Refusing to build: {len(gaps)} routine(s) with positions other than 1..n.\n"
+                 + "\n".join(f"  {d}" for d in gaps[:10])
+                 + "\nA deleted exercise took its routine rows with it. Renumber the routine and"
+                 + " check it still holds what its description names.")
     if not SCHEMA_FILE.exists():
         sys.exit(f"schema not found: {SCHEMA_FILE}\nRun extract_to_source.py first.")
 
