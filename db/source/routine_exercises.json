@@ -33983,5 +33983,21 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2972,
+    "routine_id": 502,
+    "exercise_id": 511,
+    "position": 6,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "30 s per leg",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Added for the ankle after the study arm. Rise onto the ball of one foot and hold, ankle straight over the big toe. Eyes open first, then closed. A hand near a wall. Sets and hold time are ours.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]
