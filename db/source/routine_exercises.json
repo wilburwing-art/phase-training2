@@ -33871,5 +33871,53 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2965,
+    "routine_id": 578,
+    "exercise_id": 1017,
+    "position": 1,
+    "superset_group": null,
+    "sets": 2,
+    "reps": "10-15 per arm",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Elbow tucked at your side, light band. The source puts shoulder work before the wrist curls.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2966,
+    "routine_id": 578,
+    "exercise_id": 17,
+    "position": 2,
+    "superset_group": 1,
+    "sets": 3,
+    "reps": "8-15",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Wrist extension, the movement the source recommends most. Forearm on your thigh or a bench, palm down. Superset with the wrist curl. Slow and controlled; keep elbow pain at a level you accept and check it the next day.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2967,
+    "routine_id": 578,
+    "exercise_id": 979,
+    "position": 3,
+    "superset_group": 1,
+    "sets": 2,
+    "reps": "8-15",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Wrist flexion. Forearm supported, palm up. Superset with the reverse wrist curl.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]

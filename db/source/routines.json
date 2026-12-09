@@ -7798,5 +7798,25 @@
     "tags": null,
     "created_at": "2026-12-07 00:00:00",
     "updated_at": "2026-12-07 00:00:00"
+  },
+  {
+    "id": 578,
+    "name": "Fly Fishing: Casting Arm Elbow and Wrist Prehab",
+    "slug": "fly-fishing-casting-arm-prehab",
+    "description": "Shoulder external rotation, then wrist extension and flexion curls, for lateral elbow pain from casting all day.",
+    "goal": "prehab",
+    "difficulty": "beginner",
+    "phase": "maintenance",
+    "duration_minutes": 15,
+    "frequency": "3x/week",
+    "environment": "home",
+    "time_commitment": "15 min",
+    "ideal_schedule": "after a lift day or on a rest day; skip the day before a long day on the water",
+    "notes": "From a tennis elbow rehab program (Surdyka, E3 Rehab 2023): shoulder work first, then wrist extension superset with flexion, every rep slow and controlled, 3 times a week. The source names no sport and prescribes 2 to 3 sets; serving it as prehab at 2 sets (3 for wrist extension, the movement it recommends) is ours. Supination, pronation and grip squeezes are in the source but have no catalog rows.",
+    "source_name": "Surdyka M (Doctor of Physical Therapy, E3 Rehab). Tennis Elbow Rehab. E3 Rehab, 2023-09-24. Source: https://e3rehab.com/tennis-elbow-rehab/",
+    "source_url": "https://e3rehab.com/tennis-elbow-rehab/",
+    "tags": "[\"prehab\", \"fly fishing\", \"elbow\", \"wrist\", \"tennis elbow\"]",
+    "created_at": "2026-12-09 12:00:00",
+    "updated_at": "2026-12-09 12:00:00"
   }
 ]

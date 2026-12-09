@@ -21658,5 +21658,17 @@
     "injury_id": 13,
     "role": "prehab",
     "notes": "AC joint prehab: As, Ts and Ys lying prone or on an incline, 2 to 3 x 10 to 15, 2 to 3 times a week. Comella T (Doctor of Physical Therapy, E3 Rehab). Acromioclavicular Joint Injury Rehab. E3 Rehab, 2024-02-11. Source: https://e3rehab.com/acromioclavicular-joint-injury/"
+  },
+  {
+    "exercise_id": 1017,
+    "injury_id": 50,
+    "role": "prehab",
+    "notes": "Tennis elbow prehab: banded external rotation, one of the optional shoulder strengthening options, done before the wrist and forearm work, 2 to 3 x 10 to 15, 3 times a week. Surdyka M (Doctor of Physical Therapy, E3 Rehab). Tennis Elbow Rehab. E3 Rehab, 2023-09-24. Source: https://e3rehab.com/tennis-elbow-rehab/"
+  },
+  {
+    "exercise_id": 979,
+    "injury_id": 50,
+    "role": "prehab",
+    "notes": "Tennis elbow prehab: resisted wrist flexion, optional, superset with wrist extension, 2 to 3 x 8 to 15, 3 times a week. Surdyka M (Doctor of Physical Therapy, E3 Rehab). Tennis Elbow Rehab. E3 Rehab, 2023-09-24. Source: https://e3rehab.com/tennis-elbow-rehab/"
   }
 ]
