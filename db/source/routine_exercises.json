@@ -31551,5 +31551,53 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2903,
+    "routine_id": 53,
+    "exercise_id": 1073,
+    "position": 5,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "15",
+    "rest": "60 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Golfer's elbow. Forearm on your thigh, palm up. Lift with the help of the other hand, then lower the weight on its own over about 5 seconds. Start light; go up a weight once the set is pain-free.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2904,
+    "routine_id": 53,
+    "exercise_id": 1201,
+    "position": 6,
+    "superset_group": null,
+    "sets": 2,
+    "reps": "8 per side, 5 sec hold",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Low back. Reach the opposite arm and leg long without letting the low back sag or twist.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2905,
+    "routine_id": 53,
+    "exercise_id": 132,
+    "position": 7,
+    "superset_group": null,
+    "sets": 2,
+    "reps": "20 sec per side",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Low back. Straight line from head to feet. Drop to the knees if the hips sag.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]
