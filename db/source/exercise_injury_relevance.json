@@ -21630,6 +21630,12 @@
     "notes": "Oblique strain rehab: isometric stage, 2 to 3 times a week: kneeling or elevated plank, then forearm plank, 3 x 60 s. Comella T (Doctor of Physical Therapy, E3 Rehab). Abdominal Muscle Strain. E3 Rehab, 2022-08-14. Source: https://e3rehab.com/abdominal-muscle-strain/"
   },
   {
+    "exercise_id": 1058,
+    "injury_id": 21,
+    "role": "rehab_late",
+    "notes": "Low back pain rehab: front plank stabilization in Phase II, early strengthening (weeks 4 to 8), after a phase of active rest, beside side plank and bird dog; a 40 s front plank test gates Phase IV. The protocol covers low back pain with mobility deficits; the lumbar strain mapping is ours. Massachusetts General Brigham Sports Medicine Physical Therapy. Rehabilitation Guidelines for Conservative Management of Low Back Pain with Mobility Deficits, 04/2025. Source: https://www.massgeneral.org/assets/MGH/pdf/orthopaedics/sports-medicine/physical-therapy/rehabilitation-protocol-for-conservative-management-of-low-back-pain-with-mobility-deficits.pdf"
+  },
+  {
     "exercise_id": 131,
     "injury_id": 71,
     "role": "rehab_early",
