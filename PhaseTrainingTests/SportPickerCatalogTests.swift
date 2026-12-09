@@ -273,6 +273,18 @@ final class SportPickerCatalogTests: XCTestCase {
             [70, 74])
     }
 
+    /// Backlog 2026-11e 6.21: badminton-doubles inherits the badminton set from
+    /// `scripts/db/tag_family_children.py`. The prehab routine (61) and the
+    /// 20-minute travel session (218) are tagged but are not full sessions.
+    func testBadmintonDoublesInheritsBadmintonRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("badminton-doubles"))
+        XCTAssertTrue(SportCatalog.isPlannable("badminton-doubles"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "badminton-doubles", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [216, 502, 503, 504])
+    }
+
     /// Backlog 2026-11e 6.20: indoor-cycling inherits the road and gravel
     /// cyclist set from `scripts/db/tag_family_children.py`. The prehab
     /// routine (21) is tagged but is not a full session.

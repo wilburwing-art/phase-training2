@@ -190,6 +190,15 @@ INHERITS = [
      "and is left off, as are the pre-season blocks (318, 319) and the general routines tagged to cycling "
      "(80 to 82); the MTI in-season endurance blocks (325 to 327) stay with the root, as they do for road and "
      "gravel."),
+    ("badminton-doubles", (61, 216, 218, 502, 503, 504), "6.21",
+     "Child of badminton. Doubles plays badminton's strokes on the full-width court with two players a side, so "
+     "each player covers a front or back half in rotation, the shuttle travels flatter and faster, and more rallies "
+     "end on a jump smash from the rear or a kill at the net after a split step and a lunge. The strokes, the "
+     "alactic energy system with short recoveries, and the injury sites (shoulder from repeated overheads, Achilles "
+     "and patellar tendon from jumps and lunges, ankle, knee, low back) are badminton's. The whole badminton set "
+     "covers it: the lower-body resistance block (502), the complex pair and French contrast power blocks for jump "
+     "and lunge power (503, 504), the racquet rotational power block (216), the shoulder and elbow prehab for the "
+     "overhead strokes (61) and the travel session (218). Rotation and net reaction are practised on court."),
 ]
 
 
