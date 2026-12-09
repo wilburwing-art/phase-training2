@@ -3742,5 +3742,13 @@
   {
     "routine_id": 74,
     "sport_id": 205
+  },
+  {
+    "routine_id": 570,
+    "sport_id": 716
+  },
+  {
+    "routine_id": 571,
+    "sport_id": 716
   }
 ]

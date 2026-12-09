@@ -127,6 +127,14 @@ INHERITS = [
      "pre-season strength block (70), the eccentric strength day (74) for the braking load, the knee prehab (71) "
      "and the pre-ski-day warm-up (72); the wall sit in 70, 72 and 74 trains the held tuck, and the split squat "
      "jump in 74 is the only landing work."),
+    ("trap-shooting", (570, 571), "6.14",
+     "Child of archery-shooting. A trap round fires a shotgun from five stations in a line at targets thrown away "
+     "from the shooter at angles the shooter does not know in advance, with the gun mounted before the call, so each "
+     "shot is a short swing of the hips and trunk onto a rising, going-away target and a recoil into the shoulder, "
+     "25 shots a round and often several rounds a day. Holding a stable stance and a mounted, loaded shoulder steady "
+     "over many repetitions is the root's demand, with less swing than sporting clays. The root's set covers it: the "
+     "archery strength and strength endurance blocks (570, 571). Backlog 11e 4.17 found no source at the 4.x "
+     "standard for trunk rotation work in clay shooting, so the set stays as it is."),
 ]
 
 

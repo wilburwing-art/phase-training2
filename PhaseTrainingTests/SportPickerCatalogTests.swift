@@ -273,6 +273,17 @@ final class SportPickerCatalogTests: XCTestCase {
             [70, 74])
     }
 
+    /// Backlog 2026-11e 6.14: trap-shooting inherits the archery-shooting set
+    /// from `scripts/db/tag_family_children.py`.
+    func testTrapShootingInheritsArcheryShootingRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("trap-shooting"))
+        XCTAssertTrue(SportCatalog.isPlannable("trap-shooting"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "trap-shooting", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [570, 571])
+    }
+
     /// Backlog 2026-11e 6.11: sporting-clays inherits the archery-shooting set
     /// from `scripts/db/tag_family_children.py`.
     func testSportingClaysInheritsArcheryShootingRoutines() {
