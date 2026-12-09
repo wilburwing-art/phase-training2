@@ -179,6 +179,17 @@ INHERITS = [
      "elbow prehab (6, 12) and the finger pulley prehab (579; its depth landings matter less with a rope, but the "
      "routine is the set's only finger pulley prehab). Sport climbing carries no campus power block, so 10 stays "
      "with bouldering. The general routines tagged to climbing (80 to 82, 298) are left off."),
+    ("indoor-cycling", (20, 21, 24), "6.20",
+     "Child of cycling. Indoor cycling is ridden on a fixed stationary bike, mostly in 45 to 60 minute group "
+     "classes of seated and standing climbs, cadence drills and intervals, with no steering, balance, braking or "
+     "descending. The pedal stroke, the flexed hip and trunk position, the aerobic energy system with anaerobic "
+     "intervals, and the injury sites (knee from saddle height and resistance, low back, hip flexors, neck) are "
+     "road cycling's. The set road-cycling and gravel-cycling carry covers it: the off-season strength block with "
+     "unilateral leg and hip work (20), the glute and hamstring prehab for the flexed riding posture (21) and the "
+     "in-season maintenance block (24). The MTB upper-body and grip block (25) is for handling a bike on trails "
+     "and is left off, as are the pre-season blocks (318, 319) and the general routines tagged to cycling "
+     "(80 to 82); the MTI in-season endurance blocks (325 to 327) stay with the root, as they do for road and "
+     "gravel."),
 ]
 
 

@@ -273,6 +273,18 @@ final class SportPickerCatalogTests: XCTestCase {
             [70, 74])
     }
 
+    /// Backlog 2026-11e 6.20: indoor-cycling inherits the road and gravel
+    /// cyclist set from `scripts/db/tag_family_children.py`. The prehab
+    /// routine (21) is tagged but is not a full session.
+    func testIndoorCyclingInheritsCyclistRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("indoor-cycling"))
+        XCTAssertTrue(SportCatalog.isPlannable("indoor-cycling"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "indoor-cycling", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [20, 24])
+    }
+
     /// Backlog 2026-11e 6.19: sport-top-rope inherits the sport-climbing set
     /// from `scripts/db/tag_family_children.py`. The 20-minute travel session
     /// (7) and the prehab routines (6, 12, 579) are tagged but are not full

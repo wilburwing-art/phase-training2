@@ -3894,5 +3894,17 @@
   {
     "routine_id": 579,
     "sport_id": 106
+  },
+  {
+    "routine_id": 20,
+    "sport_id": 28
+  },
+  {
+    "routine_id": 21,
+    "sport_id": 28
+  },
+  {
+    "routine_id": 24,
+    "sport_id": 28
   }
 ]
