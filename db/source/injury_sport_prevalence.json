@@ -1348,5 +1348,11 @@
     "sport_id": 717,
     "prevalence": "common",
     "notes": "Shotgun shooters have more shoulder injuries than other shooting disciplines, put down to the stock against the shoulder and the recoil; the review found no shotgun incidence figure and one case, a coracoid process fracture in an Olympic trap shooter. Harr MR, Mansfield CJ, Urbach B, Briggs M, Onate J, Boucher LC (The Ohio State University; degrees not printed). Prevalence and incidence of injury during Olympic-style shooting events: a systematic review. Int J Sports Phys Ther 2021;16(5):1235-1249, doi 10.26603/001c.28231. Its source for the shotgun pattern: Kabak B (Ministry of Youth and Sports, Department of Health Affairs, Ankara), Karanfilci M, Ersoz T, Kabak M. Analysis of sports injuries related with shooting. J Sports Med Phys Fitness 2016;56(6):737-743, 729 athletes at the Turkish Shooting Sports Championship, shoulder the most frequent site in training and competition, strains and muscle tears the most frequent type."
+  },
+  {
+    "injury_id": 41,
+    "sport_id": 346,
+    "prevalence": "common",
+    "notes": "Achilles tendon rupture was the most common diagnosis (39.4%) in 198 pickleball foot and ankle patients, mean age 58.3; the catalog has no rupture injury, so the row sits on Achilles tendinopathy. Kingston K, Parker EB, Higgins A, Smith JT. Emerging Patterns of Foot and Ankle Injuries in Pickleball Players: A Short Report. Foot Ankle Int 2024;45:1266-1269, doi 10.1177/10711007241271215."
   }
 ]
