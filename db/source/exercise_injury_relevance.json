@@ -21670,5 +21670,17 @@
     "injury_id": 50,
     "role": "prehab",
     "notes": "Tennis elbow prehab: resisted wrist flexion, optional, superset with wrist extension, 2 to 3 x 8 to 15, 3 times a week. Surdyka M (Doctor of Physical Therapy, E3 Rehab). Tennis Elbow Rehab. E3 Rehab, 2023-09-24. Source: https://e3rehab.com/tennis-elbow-rehab/"
+  },
+  {
+    "exercise_id": 4,
+    "injury_id": 51,
+    "role": "prehab",
+    "notes": "Golfer's elbow (medial, 'climber's elbow') prehab: two or three 15 to 20 s mid-range lock-offs on a neutral grip, kept up indefinitely as a preventive measure. Hörst E (climbing coach and author). Treating 'Climber's Elbow': Rehab and Prehab Protocol. trainingforclimbing.com, updated 2025-04-18 (first posted 2015-02). Source: https://trainingforclimbing.com/treating-climbers-elbow-medial-epicondylitis/"
+  },
+  {
+    "exercise_id": 1196,
+    "injury_id": 54,
+    "role": "rehab_late",
+    "notes": "Pulley strain rehab: isometric half-crimp loading on a 20 mm or larger edge, fingerboard or pick-up edge, about 50% of the load that first brought on symptoms, 20 to 30 s, 4 to 6 sets, daily, progressing by small weights or smaller edges; building tolerance in several grip positions reduces injury risk. Bennett J (physiotherapist, Sheffield Climbing Clinic). Pulley Problems: Understanding, Navigating and Rehabbing the Injuries. 2026-03-10. Source: https://www.sheffieldclimbingclinic.com/post/pulley-problems-understanding-navigating-and-rehabbing-the-injuries"
   }
 ]

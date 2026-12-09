@@ -7818,5 +7818,25 @@
     "tags": "[\"prehab\", \"fly fishing\", \"elbow\", \"wrist\", \"tennis elbow\"]",
     "created_at": "2026-12-09 12:00:00",
     "updated_at": "2026-12-09 12:00:00"
+  },
+  {
+    "id": 579,
+    "name": "Boulderer Finger and Landing Prehab",
+    "slug": "boulderer-finger-landing-prehab",
+    "description": "Sub-maximal half-crimp pulls on a big edge for the finger pulleys, then stuck depth landings for the ankle sprains that feet-first falls cause.",
+    "goal": "prehab",
+    "difficulty": "beginner",
+    "phase": "maintenance",
+    "duration_minutes": 15,
+    "frequency": "3x/week",
+    "environment": "home",
+    "time_commitment": "15 min",
+    "ideal_schedule": "before a session as part of the warm-up, or on a rest day",
+    "notes": "Finger pulls follow a physiotherapist's pulley rehab protocol (Bennett, Sheffield Climbing Clinic 2026): strict half crimp on a 20 mm or larger edge, 20 to 30 s holds, 4 to 6 sets; serving it to uninjured climbers at a moderate effort 3 times a week is ours. Landings answer Beurienne et al. 2025 (ankle sprains the most common bouldering injury, 74% of falls end feet first); the paper names no drill, so the landing drill and its dose are ours.",
+    "source_name": "Bennett J (physiotherapist, Sheffield Climbing Clinic). Pulley Problems: Understanding, Navigating and Rehabbing the Injuries. 2026-03-10. Source: https://www.sheffieldclimbingclinic.com/post/pulley-problems-understanding-navigating-and-rehabbing-the-injuries; Beurienne E, Bailly N, Luiggi M, Martha C, Bruna-Rosso C, Wylomanski M, Behr M, Dorsemaine M. The art of falling: identifying the falls scenarios associated with bouldering injuries. Front Sports Act Living 2025;7:1609133. doi:10.3389/fspor.2025.1609133",
+    "source_url": "https://www.sheffieldclimbingclinic.com/post/pulley-problems-understanding-navigating-and-rehabbing-the-injuries",
+    "tags": "[\"prehab\", \"climbing\", \"bouldering\", \"fingers\", \"pulley\", \"ankle\", \"landing\"]",
+    "created_at": "2026-12-09 12:00:00",
+    "updated_at": "2026-12-09 12:00:00"
   }
 ]
