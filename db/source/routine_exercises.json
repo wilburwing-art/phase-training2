@@ -31599,5 +31599,53 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2906,
+    "routine_id": 21,
+    "exercise_id": 1200,
+    "position": 5,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "10 per side",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "PFPS hip abduction. Lift the top leg slightly behind the body, toes forward. Pick a band or ankle weight that makes the last 3 reps hard with good form.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2907,
+    "routine_id": 21,
+    "exercise_id": 1199,
+    "position": 6,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "10 per side",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "PFPS hip external rotation. Band above the knees, feet together, open the top knee without rolling the pelvis back. The last 3 reps should be hard.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
+  },
+  {
+    "id": 2908,
+    "routine_id": 21,
+    "exercise_id": 361,
+    "position": 7,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "10 per side",
+    "rest": "45 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "PFPS knee control. Start on a 4 inch step and lower the free heel to the floor, knee over the second toe. After two weeks pain-free, move to 3 x 15 off a 6 to 10 inch step.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]
