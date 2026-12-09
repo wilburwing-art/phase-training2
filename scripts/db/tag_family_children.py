@@ -220,6 +220,16 @@ INHERITS = [
      "upper-body and grip block for pulling the bars (25) and the MTB power and hinge block with broad jumps (300). "
      "The MTB leg-endurance circuit for long climbs (299), Easy Strength (298), the MTI race-plan and in-season "
      "endurance blocks (318, 319, 325 to 327) and the general routines (80 to 82) are left off."),
+    ("snowshoeing", (70, 71, 74, 100), "6.24",
+     "Child of snow-sports. Snowshoeing is walking and climbing on snow with a long, wide shoe on each foot, often "
+     "with poles: each step lifts the shoe clear of the snow with more hip and knee flexion than overground walking "
+     "(Kurtz, Colorado State thesis, lower extremity kinematics with snowshoes), at about twice the metabolic cost, "
+     "and steep descents load the quadriceps eccentrically. The demand is leg strength and endurance with knee "
+     "control on uneven, sliding footing, and the knee is the family's injury site. The root's set covers it: the "
+     "pre-season block with squats, single-leg squats, Nordic curls and a wall sit (70), the eccentric strength "
+     "block for descents (74), the knee prehab with tibialis raises for lifting the shoe tip and eccentric heel drops "
+     "for climbing (71) and the ACL prehab for a twisting fall with the foot bound to the shoe (100). The general "
+     "routines on the root (80 to 82) are left off."),
 ]
 
 

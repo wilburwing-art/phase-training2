@@ -309,6 +309,18 @@ final class SportPickerCatalogTests: XCTestCase {
             [20, 24])
     }
 
+    /// Backlog 2026-11e 6.24: snowshoeing inherits the snow-sports set from
+    /// `scripts/db/tag_family_children.py`. The knee prehab (71) and ACL prehab
+    /// (100) are tagged but are not full sessions.
+    func testSnowshoeingInheritsSnowSportsRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("snowshoeing"))
+        XCTAssertTrue(SportCatalog.isPlannable("snowshoeing"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "snowshoeing", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [70, 74])
+    }
+
     /// Backlog 2026-11e 6.23: bmx inherits the cyclist set plus the MTB upper-body
     /// and power blocks from `scripts/db/tag_family_children.py`. The glute and
     /// hamstring prehab (21) is tagged but is not a full session.
