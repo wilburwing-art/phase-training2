@@ -230,6 +230,15 @@ INHERITS = [
      "block for descents (74), the knee prehab with tibialis raises for lifting the shoe tip and eccentric heel drops "
      "for climbing (71) and the ACL prehab for a twisting fall with the foot bound to the shoe (100). The general "
      "routines on the root (80 to 82) are left off."),
+    ("sailing-air-sports", (462, 463, 541), "6.25",
+     "Family root. Sailing is the largest child (4.1M, Outdoor Foundation 2023). A dinghy sailor hikes out over the "
+     "side with the feet under a strap, holding the trunk and quadriceps in a long isometric, and trims sheets "
+     "with the arms and back; keelboat and catamaran crews add repeated pushing and cranking on winches. The "
+     "dinghy blocks carry that demand: the hiking strength template with front squats, leg curls, pull-ups and "
+     "trunk flexion and side bends (462, base) and the bodyweight and bungee circuit of rows, push-ups and squats "
+     "(463, maintenance). The F50 grinder strength block of presses, rows and dips (541, build) covers the pre-season "
+     "phase the dinghy set lacks. The grinder anywhere circuit (542) and AMRAP blocks (543), with 100 to 150 "
+     "repetition sets, stay with catamaran sailing. The paragliding landing prep (285) is already on the root."),
 ]
 
 

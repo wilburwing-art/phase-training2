@@ -309,6 +309,19 @@ final class SportPickerCatalogTests: XCTestCase {
             [20, 24])
     }
 
+    /// Backlog 2026-11e 6.25: the sailing-air-sports root inherits the dinghy
+    /// blocks (462 base, 463 maintenance) and the F50 grinder strength block
+    /// (541 build) from `scripts/db/tag_family_children.py`, one per season.
+    /// The paragliding landing prep (285) is tagged but is not a full session.
+    func testSailingAirSportsRootInheritsSailingRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("sailing-air-sports"))
+        XCTAssertTrue(SportCatalog.isPlannable("sailing-air-sports"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "sailing-air-sports", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [462, 463, 541])
+    }
+
     /// Backlog 2026-11e 6.24: snowshoeing inherits the snow-sports set from
     /// `scripts/db/tag_family_children.py`. The knee prehab (71) and ACL prehab
     /// (100) are tagged but are not full sessions.
