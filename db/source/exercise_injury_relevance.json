@@ -21634,5 +21634,29 @@
     "injury_id": 71,
     "role": "rehab_early",
     "notes": "Oblique strain rehab: isometric stage, 2 to 3 times a week: hollow hold once the tucked levels are easy, 3 to 4 x 30 to 60 s. Comella T (Doctor of Physical Therapy, E3 Rehab). Abdominal Muscle Strain. E3 Rehab, 2022-08-14. Source: https://e3rehab.com/abdominal-muscle-strain/"
+  },
+  {
+    "exercise_id": 979,
+    "injury_id": 52,
+    "role": "prehab",
+    "notes": "Wrist sprain prehab: resisted wrist flexion, forearm supported, superset with resisted extension, 2 to 3 x 10 to 20, about twice a week. Surdyka M (Doctor of Physical Therapy, E3 Rehab). Wrist Pain Rehab. E3 Rehab, 2023-10-17. Source: https://e3rehab.com/wrist-pain-rehab/"
+  },
+  {
+    "exercise_id": 17,
+    "injury_id": 52,
+    "role": "prehab",
+    "notes": "Wrist sprain prehab: resisted wrist extension, forearm supported, superset with resisted flexion, 2 to 3 x 10 to 20, about twice a week. Surdyka M (Doctor of Physical Therapy, E3 Rehab). Wrist Pain Rehab. E3 Rehab, 2023-10-17. Source: https://e3rehab.com/wrist-pain-rehab/"
+  },
+  {
+    "exercise_id": 1017,
+    "injury_id": 13,
+    "role": "prehab",
+    "notes": "AC joint prehab: band external rotation with the arm tucked, 2 to 3 x 10 to 15, 2 to 3 times a week. Comella T (Doctor of Physical Therapy, E3 Rehab). Acromioclavicular Joint Injury Rehab. E3 Rehab, 2024-02-11. Source: https://e3rehab.com/acromioclavicular-joint-injury/"
+  },
+  {
+    "exercise_id": 427,
+    "injury_id": 13,
+    "role": "prehab",
+    "notes": "AC joint prehab: As, Ts and Ys lying prone or on an incline, 2 to 3 x 10 to 15, 2 to 3 times a week. Comella T (Doctor of Physical Therapy, E3 Rehab). Acromioclavicular Joint Injury Rehab. E3 Rehab, 2024-02-11. Source: https://e3rehab.com/acromioclavicular-joint-injury/"
   }
 ]
