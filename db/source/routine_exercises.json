@@ -33999,5 +33999,21 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2973,
+    "routine_id": 462,
+    "exercise_id": 362,
+    "position": 8,
+    "superset_group": null,
+    "sets": 3,
+    "reps": "30 sec per side",
+    "rest": "30 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Added for the knee after the template. Lower to about 90 degrees on the front knee and hold, torso upright. Hard but not painful. Sets and hold time are ours.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]
