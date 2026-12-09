@@ -273,6 +273,18 @@ final class SportPickerCatalogTests: XCTestCase {
             [70, 74])
     }
 
+    /// Backlog 2026-11e 6.22: badminton-singles inherits the badminton set from
+    /// `scripts/db/tag_family_children.py`. The prehab routine (61) and the
+    /// 20-minute travel session (218) are tagged but are not full sessions.
+    func testBadmintonSinglesInheritsBadmintonRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("badminton-singles"))
+        XCTAssertTrue(SportCatalog.isPlannable("badminton-singles"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "badminton-singles", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [216, 502, 503, 504])
+    }
+
     /// Backlog 2026-11e 6.21: badminton-doubles inherits the badminton set from
     /// `scripts/db/tag_family_children.py`. The prehab routine (61) and the
     /// 20-minute travel session (218) are tagged but are not full sessions.

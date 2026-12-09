@@ -107,8 +107,10 @@ final class AuthoredRoutineTests: XCTestCase {
     func testPlannableExcludesUnknownAndUncoveredSports() {
         XCTAssertFalse(SportCatalog.isPlannable("nonexistent-sport-xyz"))
         XCTAssertFalse(SportCatalog.isPlannable("misc-outdoor"), "no family row reaches it")
-        // Has a family row (racquet) but no routines of its own until 11e 6.22.
-        XCTAssertFalse(SportCatalog.isPlannable("badminton-singles"))
+        // Has a family row (skating-wheeled) but no routines of its own; rank 78
+        // of the 11e Phase 6 list. badminton-singles held this slot until 6.22.
+        XCTAssertTrue(SportCatalog.outdoorAuthoredSlugs.contains("sandboarding"))
+        XCTAssertFalse(SportCatalog.isPlannable("sandboarding"))
     }
 
     /// Backlog 11e 1.1: a sport with routines and a family row is plannable.

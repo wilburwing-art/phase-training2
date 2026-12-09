@@ -199,6 +199,16 @@ INHERITS = [
      "covers it: the lower-body resistance block (502), the complex pair and French contrast power blocks for jump "
      "and lunge power (503, 504), the racquet rotational power block (216), the shoulder and elbow prehab for the "
      "overhead strokes (61) and the travel session (218). Rotation and net reaction are practised on court."),
+    ("badminton-singles", (61, 216, 218, 502, 503, 504), "6.22",
+     "Child of badminton. Singles plays badminton's strokes on the long narrow court with one player covering all "
+     "four corners, so rallies run longer and more of them are built from clears, drops and lunges to the net before "
+     "a smash. The work stays intermittent: short maximal efforts of lunges, split steps and jumps with short "
+     "recoveries, on the injury sites badminton has (shoulder from repeated overheads, Achilles and patellar tendon "
+     "from jumps and lunges, ankle, knee, low back). The whole badminton set covers it: the lower-body resistance "
+     "block with its tendon and ankle work (502), the complex pair and French contrast power blocks for lunge and "
+     "jump power (503, 504), the racquet rotational power block (216), the shoulder and elbow prehab for the "
+     "overhead strokes (61) and the travel session (218). The longer-rally repeat-effort capacity is trained on "
+     "court with multi-shuttle and shadow footwork drills."),
 ]
 
 
