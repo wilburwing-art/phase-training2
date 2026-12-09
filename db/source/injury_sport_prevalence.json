@@ -1462,5 +1462,71 @@
     "sport_id": 352,
     "prevalence": "occasional",
     "notes": "25% of upper-limb overuse injuries were lateral epicondylitis in Jørgensen and Winge 1987 (375 players), put down to the short repetitive hitting action; the review elsewhere names medial epicondylitis as the main elbow injury, so the row stays occasional. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 660,
+    "prevalence": "common",
+    "notes": "In elite Olympic-class sailing the lumbar and thoracic spine and the knee are the most commonly injured sites (Neville and Folland review); low back pain makes up 29-45% of overuse injuries, especially in Olympic-class sailors (Feletti 2021, citing Nathanson, R I Med J 2019), and lumbar spine was 15.4% of musculoskeletal injuries in 77 hydrofoil dinghy sailors. Hiking, pumping and steering are named overuse causes. The catalog has no low-back-pain injury, so the row sits on lumbar strain. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 6,
+    "sport_id": 660,
+    "prevalence": "common",
+    "notes": "Knee pain is 13-22% of overuse injuries in sailing, especially Olympic-class (Feletti 2021, citing Nathanson, R I Med J 2019), and the knee is among the most injured sites in elite Olympic-class sailing, with poor hiking technique and inadequate leg strength the suspected cause (Neville and Folland). Neither source names a diagnosis; the row sits on patellofemoral pain as the closest catalog entry for hiking knee pain, which is our mapping. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 660,
+    "prevalence": "occasional",
+    "notes": "Shoulder tendinopathy appears in the hydrofoil dinghy cohort (Feletti 2021, 77 sailors, one overuse case, strong wind), and upper limbs were 34.6% of its musculoskeletal injuries. The catalog has no shoulder tendinopathy entry, so the row sits on rotator cuff injury. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 661,
+    "prevalence": "common",
+    "notes": "In elite Olympic-class sailing the lumbar and thoracic spine and the knee are the most commonly injured sites (Neville and Folland review); low back pain makes up 29-45% of overuse injuries, especially in Olympic-class sailors (Feletti 2021, citing Nathanson, R I Med J 2019), and lumbar spine was 15.4% of musculoskeletal injuries in 77 hydrofoil dinghy sailors. Hiking, pumping and steering are named overuse causes. The catalog has no low-back-pain injury, so the row sits on lumbar strain. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 6,
+    "sport_id": 661,
+    "prevalence": "common",
+    "notes": "Knee pain is 13-22% of overuse injuries in sailing, especially Olympic-class (Feletti 2021, citing Nathanson, R I Med J 2019), and the knee is among the most injured sites in elite Olympic-class sailing, with poor hiking technique and inadequate leg strength the suspected cause (Neville and Folland). Neither source names a diagnosis; the row sits on patellofemoral pain as the closest catalog entry for hiking knee pain, which is our mapping. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 661,
+    "prevalence": "occasional",
+    "notes": "Shoulder tendinopathy appears in the hydrofoil dinghy cohort (Feletti 2021, 77 sailors, one overuse case, strong wind), and upper limbs were 34.6% of its musculoskeletal injuries. The catalog has no shoulder tendinopathy entry, so the row sits on rotator cuff injury. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 663,
+    "prevalence": "common",
+    "notes": "In elite Olympic-class sailing the lumbar and thoracic spine and the knee are the most commonly injured sites (Neville and Folland review); low back pain makes up 29-45% of overuse injuries, especially in Olympic-class sailors (Feletti 2021, citing Nathanson, R I Med J 2019), and lumbar spine was 15.4% of musculoskeletal injuries in 77 hydrofoil dinghy sailors. Hiking, pumping and steering are named overuse causes. The catalog has no low-back-pain injury, so the row sits on lumbar strain. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 6,
+    "sport_id": 663,
+    "prevalence": "common",
+    "notes": "Knee pain is 13-22% of overuse injuries in sailing, especially Olympic-class (Feletti 2021, citing Nathanson, R I Med J 2019), and the knee is among the most injured sites in elite Olympic-class sailing, with poor hiking technique and inadequate leg strength the suspected cause (Neville and Folland). Neither source names a diagnosis; the row sits on patellofemoral pain as the closest catalog entry for hiking knee pain, which is our mapping. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 663,
+    "prevalence": "occasional",
+    "notes": "Shoulder tendinopathy appears in the hydrofoil dinghy cohort (Feletti 2021, 77 sailors, one overuse case, strong wind), and upper limbs were 34.6% of its musculoskeletal injuries. The catalog has no shoulder tendinopathy entry, so the row sits on rotator cuff injury. Feletti F, Brymer E, Bonato M, Aliverti A. Injuries and illnesses related to dinghy-sailing on hydrofoiling boats. BMC Sports Sci Med Rehabil 2021;13(1):118, doi 10.1186/s13102-021-00343-8."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 662,
+    "prevalence": "common",
+    "notes": "In America's Cup big-boat racing the main cause of injury is non-specific overuse, with joint and ligament sprains and tendinopathies most common; grinders and bowmen are at greatest risk, and repetitive grinding contributes. Hiking, pumping, grinding and steering are named overuse causes across classes. The review gives no site split for big boats; the row sits on lumbar strain because the spine leads in the class data it does split. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 662,
+    "prevalence": "occasional",
+    "notes": "Grinders and bowmen are at greatest risk of injury in America's Cup big-boat racing, with repetitive grinding a contributing factor and tendinopathies among the most common injuries; helmsmen in offshore racing get mostly upper-limb overuse injuries from steering. The review names no shoulder diagnosis; the row sits on rotator cuff injury as our mapping of grinding overuse. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003."
   }
 ]
