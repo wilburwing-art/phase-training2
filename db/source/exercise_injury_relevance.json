@@ -21604,5 +21604,35 @@
     "injury_id": 3,
     "role": "rehab_late",
     "notes": "MCL sprain rehab: Single-leg squat, 3-4 sets to fatigue, in the strength phase; a controlled single-leg squat to 90 degrees is the protocol's test for running (Logan, O'Brien and LaPrade, Int J Sports Phys Ther 2016). Source: https://pmc.ncbi.nlm.nih.gov/articles/PMC5159640/"
+  },
+  {
+    "exercise_id": 132,
+    "injury_id": 71,
+    "role": "rehab_early",
+    "notes": "Oblique strain rehab: isometric stage, 2 to 3 times a week: short side plank from the knees, then side plank, 3 x 60 to 90 s per side. Comella T (Doctor of Physical Therapy, E3 Rehab). Abdominal Muscle Strain. E3 Rehab, 2022-08-14. Source: https://e3rehab.com/abdominal-muscle-strain/"
+  },
+  {
+    "exercise_id": 63,
+    "injury_id": 71,
+    "role": "rehab_early",
+    "notes": "Oblique strain rehab: isometric stage, 2 to 3 times a week: half-kneeling Pallof press, 3 x 30 to 45 s per side. Comella T (Doctor of Physical Therapy, E3 Rehab). Abdominal Muscle Strain. E3 Rehab, 2022-08-14. Source: https://e3rehab.com/abdominal-muscle-strain/"
+  },
+  {
+    "exercise_id": 1201,
+    "injury_id": 71,
+    "role": "rehab_early",
+    "notes": "Oblique strain rehab: isometric stage, 2 to 3 times a week: bird dog held, 3 x 30 s per side. Comella T (Doctor of Physical Therapy, E3 Rehab). Abdominal Muscle Strain. E3 Rehab, 2022-08-14. Source: https://e3rehab.com/abdominal-muscle-strain/"
+  },
+  {
+    "exercise_id": 1058,
+    "injury_id": 71,
+    "role": "rehab_early",
+    "notes": "Oblique strain rehab: isometric stage, 2 to 3 times a week: kneeling or elevated plank, then forearm plank, 3 x 60 s. Comella T (Doctor of Physical Therapy, E3 Rehab). Abdominal Muscle Strain. E3 Rehab, 2022-08-14. Source: https://e3rehab.com/abdominal-muscle-strain/"
+  },
+  {
+    "exercise_id": 131,
+    "injury_id": 71,
+    "role": "rehab_early",
+    "notes": "Oblique strain rehab: isometric stage, 2 to 3 times a week: hollow hold once the tucked levels are easy, 3 to 4 x 30 to 60 s. Comella T (Doctor of Physical Therapy, E3 Rehab). Abdominal Muscle Strain. E3 Rehab, 2022-08-14. Source: https://e3rehab.com/abdominal-muscle-strain/"
   }
 ]
