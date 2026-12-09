@@ -339,7 +339,7 @@ final class AuthoredRoutineTests: XCTestCase {
     /// this set when it covers all of them.
     static let knownPhaseGapSports: Set<String> = [
         "archery-shooting", "equestrian", "fishing-hunting", "golf", "martial-arts", "multi-sport-endurance",
-        "racquet-sports", "skating-wheeled", "strength-fitness-sports", "surf-wave-sports",
+        "racquet-sports", "strength-fitness-sports", "surf-wave-sports",
         "yoga-movement",
     ]
 

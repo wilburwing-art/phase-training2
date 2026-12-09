@@ -143,6 +143,14 @@ INHERITS = [
      "root's demand. The root's set covers it: the archery strength and strength endurance blocks (570, 571). "
      "Backlog 11e 4.17 found no source at the 4.x standard for trunk rotation work in clay shooting, so the set "
      "stays as it is."),
+    ("skating-wheeled", (537, 538, 539, 540), "6.16",
+     "Family root. Every child rides a rolling base: a skateboard deck or a line of wheels under each foot. The "
+     "shared demand is a one-leg push off a sideways-turned foot, balance over a moving base, and jumps and falls "
+     "landed on the ankle and wrist. Skateboarding, the largest child, gives its gym circuit and jump and hip "
+     "session (537, 538); inline skating gives its stride strength and jump blocks (539, 540). With the inline and "
+     "roller derby blocks already tagged here (262, 263) the root has a routine in every phase. The roller derby "
+     "MTI blocks (400 to 403) train contact and the roller-skiing block (536) trains double poling, so neither "
+     "is passed up."),
 ]
 
 
