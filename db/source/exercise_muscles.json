@@ -8628,5 +8628,20 @@
     "exercise_id": 1209,
     "muscle_group_id": 78,
     "role": "secondary"
+  },
+  {
+    "exercise_id": 1210,
+    "muscle_group_id": 54,
+    "role": "primary"
+  },
+  {
+    "exercise_id": 1210,
+    "muscle_group_id": 74,
+    "role": "primary"
+  },
+  {
+    "exercise_id": 1210,
+    "muscle_group_id": 32,
+    "role": "secondary"
   }
 ]
