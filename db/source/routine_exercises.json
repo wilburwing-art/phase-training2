@@ -33967,5 +33967,21 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2971,
+    "routine_id": 502,
+    "exercise_id": 1202,
+    "position": 5,
+    "superset_group": null,
+    "sets": 4,
+    "reps": "45 s",
+    "rest": "60 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Added for the patellar tendon after the study arm. Strap behind the knees, sit back to about 60 degrees of knee bend and hold. Hard but not painful. Sets and hold time are ours.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]
