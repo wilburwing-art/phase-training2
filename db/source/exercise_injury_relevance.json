@@ -21568,5 +21568,41 @@
     "injury_id": 11,
     "role": "prehab",
     "notes": "Lowers the upper/lower trapezius activation ratio and scapular elevation in elite archers, with less shoulder pain after eight weeks (Kim et al., Korean J Sports Med 2020). Source: https://doi.org/10.5763/kjsm.2020.38.3.171"
+  },
+  {
+    "exercise_id": 1200,
+    "injury_id": 3,
+    "role": "rehab_early",
+    "notes": "MCL sprain rehab: Hip abduction from the first days after MCL injury: hip abductor weakness puts a valgus stress across the knee (Logan, O'Brien and LaPrade, Int J Sports Phys Ther 2016). Source: https://pmc.ncbi.nlm.nih.gov/articles/PMC5159640/"
+  },
+  {
+    "exercise_id": 931,
+    "injury_id": 3,
+    "role": "rehab_late",
+    "notes": "MCL sprain rehab: Double-leg leg press, 3 x 15, in the endurance phase once swelling is gone and weight bearing is full (Logan, O'Brien and LaPrade, Int J Sports Phys Ther 2016). Source: https://pmc.ncbi.nlm.nih.gov/articles/PMC5159640/"
+  },
+  {
+    "exercise_id": 1020,
+    "injury_id": 3,
+    "role": "rehab_late",
+    "notes": "MCL sprain rehab: Double-leg bridge, 3 x 15, in the endurance phase (Logan, O'Brien and LaPrade, Int J Sports Phys Ther 2016). Source: https://pmc.ncbi.nlm.nih.gov/articles/PMC5159640/"
+  },
+  {
+    "exercise_id": 108,
+    "injury_id": 3,
+    "role": "rehab_late",
+    "notes": "MCL sprain rehab: Single-leg deadlift, 3 x 15 in the endurance phase, then 3-4 x 12 loaded (Logan, O'Brien and LaPrade, Int J Sports Phys Ther 2016). Source: https://pmc.ncbi.nlm.nih.gov/articles/PMC5159640/"
+  },
+  {
+    "exercise_id": 1165,
+    "injury_id": 3,
+    "role": "rehab_late",
+    "notes": "MCL sprain rehab: Reverse lunge with dumbbells, 3-4 x 12, in the strength phase; keep the knee from falling inward (Logan, O'Brien and LaPrade, Int J Sports Phys Ther 2016). Source: https://pmc.ncbi.nlm.nih.gov/articles/PMC5159640/"
+  },
+  {
+    "exercise_id": 128,
+    "injury_id": 3,
+    "role": "rehab_late",
+    "notes": "MCL sprain rehab: Single-leg squat, 3-4 sets to fatigue, in the strength phase; a controlled single-leg squat to 90 degrees is the protocol's test for running (Logan, O'Brien and LaPrade, Int J Sports Phys Ther 2016). Source: https://pmc.ncbi.nlm.nih.gov/articles/PMC5159640/"
   }
 ]
