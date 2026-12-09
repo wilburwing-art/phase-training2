@@ -3954,5 +3954,25 @@
   {
     "routine_id": 504,
     "sport_id": 351
+  },
+  {
+    "routine_id": 20,
+    "sport_id": 25
+  },
+  {
+    "routine_id": 21,
+    "sport_id": 25
+  },
+  {
+    "routine_id": 24,
+    "sport_id": 25
+  },
+  {
+    "routine_id": 25,
+    "sport_id": 25
+  },
+  {
+    "routine_id": 300,
+    "sport_id": 25
   }
 ]

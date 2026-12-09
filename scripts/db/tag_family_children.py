@@ -209,6 +209,17 @@ INHERITS = [
      "jump power (503, 504), the racquet rotational power block (216), the shoulder and elbow prehab for the "
      "overhead strokes (61) and the travel session (218). The longer-rally repeat-effort capacity is trained on "
      "court with multi-shuttle and shadow footwork drills."),
+    ("bmx", (20, 21, 24, 25, 300), "6.23",
+     "Child of cycling. A BMX race is a 30 to 45 second maximal effort ridden out of the saddle: a gate start, "
+     "pedal sprints, pumping rollers and jumps, with the arms pulling the bars against each pedal stroke. It asks "
+     "for maximal leg strength and power, upper-body pulling strength and grip, and a trunk that holds the bike "
+     "through landings. Its injuries are mostly crash trauma (hand and clavicle fractures, shoulder dislocations, "
+     "contusions; Olympic cycling and BMX scoping reviews), which no routine prevents, plus the cycling root's knee "
+     "pain. The cycling set covers it: the off-season strength block with squat, hinge and unilateral leg work (20), "
+     "the glute and hamstring prehab for patellofemoral pain (21), the in-season maintenance block (24), the MTB "
+     "upper-body and grip block for pulling the bars (25) and the MTB power and hinge block with broad jumps (300). "
+     "The MTB leg-endurance circuit for long climbs (299), Easy Strength (298), the MTI race-plan and in-season "
+     "endurance blocks (318, 319, 325 to 327) and the general routines (80 to 82) are left off."),
 ]
 
 

@@ -309,6 +309,18 @@ final class SportPickerCatalogTests: XCTestCase {
             [20, 24])
     }
 
+    /// Backlog 2026-11e 6.23: bmx inherits the cyclist set plus the MTB upper-body
+    /// and power blocks from `scripts/db/tag_family_children.py`. The glute and
+    /// hamstring prehab (21) is tagged but is not a full session.
+    func testBMXInheritsCyclistRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("bmx"))
+        XCTAssertTrue(SportCatalog.isPlannable("bmx"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "bmx", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [20, 24, 25, 300])
+    }
+
     /// Backlog 2026-11e 6.19: sport-top-rope inherits the sport-climbing set
     /// from `scripts/db/tag_family_children.py`. The 20-minute travel session
     /// (7) and the prehab routines (6, 12, 579) are tagged but are not full
