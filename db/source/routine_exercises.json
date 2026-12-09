@@ -33951,5 +33951,21 @@
     "reps_by_week": null,
     "sets_by_week": null,
     "rpe": null
+  },
+  {
+    "id": 2970,
+    "routine_id": 502,
+    "exercise_id": 704,
+    "position": 4,
+    "superset_group": null,
+    "sets": 2,
+    "reps": "12 per leg",
+    "rest": "45 sec",
+    "tempo": null,
+    "duration": null,
+    "notes": "Added for the Achilles after the study arm. Stand on the edge of a step, rise on both feet, lower slowly on one. A hand on a rail. Sets and reps are ours.",
+    "reps_by_week": null,
+    "sets_by_week": null,
+    "rpe": null
   }
 ]
