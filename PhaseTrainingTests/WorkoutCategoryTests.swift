@@ -64,6 +64,41 @@ final class WorkoutCategoryTests: XCTestCase {
         }
     }
 
+    /// The Library's browse rule (11e 4.31): a routine retired from every
+    /// sport leaves the goal tiles and search, the showcase routines stay,
+    /// and an unfiltered lookup still returns every row.
+    func testListedOnlyHidesRoutinesWithNoSportLink() throws {
+        let db = CoachDatabase.shared
+        // The routines with no routine_sports row other than the showcase
+        // set, as of 4.30. A new unlinked routine fails here on purpose.
+        let retired: Set = [107, 279, 4, 42, 51, 55, 72, 84, 93, 108, 214, 226, 270, 293, 294]
+
+        let allIds = Set(db.listRoutines().map(\.id))
+        try XCTAssertGreaterThan(allIds.count, 100, "bundled catalog missing")
+        let listedIds = Set(db.listRoutines(listedOnly: true).map(\.id))
+        XCTAssertEqual(listedIds, allIds.subtracting(retired),
+                       "extra: \(listedIds.subtracting(allIds.subtracting(retired)).sorted()), "
+                       + "missing: \(allIds.subtracting(retired).subtracting(listedIds).sorted())")
+        XCTAssertTrue(listedIds.isSuperset(of: ShowcaseRoutines.ids))
+
+        for tile in WorkoutGoalTile.allCases {
+            let rows = db.listRoutines(goals: tile == .other ? [] : tile.memberGoals,
+                                       listedOnly: true)
+            XCTAssertTrue(Set(rows.map(\.id)).isDisjoint(with: retired),
+                          "\(tile.label) tile still lists a retired routine")
+        }
+        for id in retired {
+            guard let name = db.listRoutines().first(where: { $0.id == id })?.name else {
+                XCTFail("routine \(id) missing from the unfiltered lookup"); continue
+            }
+            let hits = db.listRoutines(search: name, listedOnly: true)
+            XCTAssertFalse(hits.contains { $0.id == id }, "search still finds '\(name)'")
+        }
+        XCTAssertEqual(Set(db.listRoutines(goals: WorkoutGoalTile.hypertrophy.memberGoals,
+                                           listedOnly: true).map(\.id))
+                       .intersection(ShowcaseRoutines.ids), [575, 576])
+    }
+
     /// Sport tiles come from the curated routine_sports join: each listed
     /// sport has real linked routines, and snowboarding (the motivating
     /// example) is present.

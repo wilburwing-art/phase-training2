@@ -407,8 +407,12 @@ final class CoachDatabase {
     ///   - sportSlug: restricts to routines linked to that sport via
     ///     routine_sports/sport_categories (the curated link set, not the
     ///     free-text tags column).
+    ///   - listedOnly: the Library's browse rule. Keeps a routine only when it
+    ///     links to at least one sport or is one of `ShowcaseRoutines.ids`, so
+    ///     a routine retired from every sport (11e 4.29, 4.30) leaves the goal
+    ///     tiles and search. Lookups by id pass false and see every row.
     func listRoutines(search: String? = nil, goal: String? = nil, goals: [String]? = nil,
-                      sportSlug: String? = nil) -> [BundledRoutineRow] { withLock {
+                      sportSlug: String? = nil, listedOnly: Bool = false) -> [BundledRoutineRow] { withLock {
         guard let db else { return [] }
         var sql = """
         SELECT r.id, r.name, r.slug, r.description, r.goal, r.difficulty, r.phase,
@@ -441,6 +445,11 @@ final class CoachDatabase {
             r.id IN (SELECT rs.routine_id FROM routine_sports rs
                      JOIN sport_categories s ON s.id = rs.sport_id WHERE s.slug = ?)
             """)
+        }
+        if listedOnly {
+            let showcase = ShowcaseRoutines.ids.map(String.init).joined(separator: ",")
+            clauses.append(
+                "(r.id IN (SELECT routine_id FROM routine_sports) OR r.id IN (\(showcase)))")
         }
         if !clauses.isEmpty { sql += " WHERE " + clauses.joined(separator: " AND ") }
         sql += " GROUP BY r.id ORDER BY r.id ASC"

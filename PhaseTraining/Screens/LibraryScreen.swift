@@ -128,7 +128,7 @@ struct LibraryScreen: View {
                 // The DB query takes a recursive lock; running it on every
                 // render of the Workouts segment is unnecessary churn.
                 if stockRoutines.isEmpty {
-                    stockRoutines = CoachDatabase.shared.listRoutines()
+                    stockRoutines = CoachDatabase.shared.listRoutines(listedOnly: true)
                 }
                 // COUNT(*), not a full 21-column SELECT decoded into 582
                 // Exercise structs just to read `.count` off it.
@@ -442,8 +442,8 @@ struct LibraryScreen: View {
                         workoutTileGrid(
                             WorkoutGoalTile.allCases.map { tile in
                                 let count = tile == .other
-                                    ? CoachDatabase.shared.listRoutines(goals: []).count
-                                    : CoachDatabase.shared.listRoutines(goals: tile.memberGoals).count
+                                    ? CoachDatabase.shared.listRoutines(goals: [], listedOnly: true).count
+                                    : CoachDatabase.shared.listRoutines(goals: tile.memberGoals, listedOnly: true).count
                                 return (id: "library-tile-goal-\(tile.rawValue)",
                                         label: tile.label, symbol: tile.symbol, count: count)
                             },

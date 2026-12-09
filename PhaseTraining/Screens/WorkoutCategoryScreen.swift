@@ -183,7 +183,7 @@ struct WorkoutCategoryScreen: View {
             rows = CoachDatabase.shared.listRoutines(search: search, sportSlug: tile.slug)
         case .goal(let tile):
             // `.other` claims null + unclaimed goals; pass [] for that.
-            rows = CoachDatabase.shared.listRoutines(search: search, goals: tile.memberGoals)
+            rows = CoachDatabase.shared.listRoutines(search: search, goals: tile.memberGoals, listedOnly: true)
         }
         recorder.query(query, results: rows.count)
     }
