@@ -1354,5 +1354,113 @@
     "sport_id": 346,
     "prevalence": "common",
     "notes": "Achilles tendon rupture was the most common diagnosis (39.4%) in 198 pickleball foot and ankle patients, mean age 58.3; the catalog has no rupture injury, so the row sits on Achilles tendinopathy. Kingston K, Parker EB, Higgins A, Smith JT. Emerging Patterns of Foot and Ankle Injuries in Pickleball Players: A Short Report. Foot Ankle Int 2024;45:1266-1269, doi 10.1177/10711007241271215."
+  },
+  {
+    "injury_id": 1,
+    "sport_id": 350,
+    "prevalence": "common",
+    "notes": "Patellar tendinopathy is the most common injury in Malaysian players (Shariff 2009, 469 elite players), and the patella and Achilles tendons are the most common lower-limb overuse sites, loaded by the lunge. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 41,
+    "sport_id": 350,
+    "prevalence": "common",
+    "notes": "Achilles tendon pain and tears are the most common ankle injury, ahead of ankle sprains; Achilles rupture is cited as common in three cohorts (Fahlström, Høy, Jørgensen and Winge). The catalog has no rupture injury, so the row sits on Achilles tendinopathy. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1. Stepper B, Hecksteden A, Stagge H, Faude O, Donath L (University of Innsbruck, German Sport University Cologne, University of Basel; degrees not printed). Systematic review on badminton injuries: incidence, characteristics and risk factors. BMJ Open Sport Exerc Med 2025;11(1):e002127, doi 10.1136/bmjsem-2024-002127."
+  },
+  {
+    "injury_id": 40,
+    "sport_id": 350,
+    "prevalence": "common",
+    "notes": "The ankle is the second most affected lower-limb site after the knee; in Krøner 1990, 128 injuries (62%) were at the ankle joint, and ankle sprains follow Achilles injuries among ankle injuries. Mapping ankle sprain to lateral ankle sprain is ours. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 350,
+    "prevalence": "common",
+    "notes": "The shoulder is the most common site of pain in international players, with rotator cuff tendinopathy the most common diagnosis; 98.5% of upper-limb injuries are overuse, and the smash carries the highest upper-body injury risk. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 350,
+    "prevalence": "common",
+    "notes": "The back is 0.8% to 27% of injuries across eight cohorts (16.6% Shariff, 27% Goh, 14% Yung), second most injured region in five studies, and back injury is put down to muscle strain; 79% of back injuries are overuse. Lumbar facet sprain ranked second of all injury types in Yung 2007 (44 elite players); the catalog has no facet injury. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1. Stepper B, Hecksteden A, Stagge H, Faude O, Donath L (University of Innsbruck, German Sport University Cologne, University of Basel; degrees not printed). Systematic review on badminton injuries: incidence, characteristics and risk factors. BMJ Open Sport Exerc Med 2025;11(1):e002127, doi 10.1136/bmjsem-2024-002127."
+  },
+  {
+    "injury_id": 50,
+    "sport_id": 350,
+    "prevalence": "occasional",
+    "notes": "25% of upper-limb overuse injuries were lateral epicondylitis in Jørgensen and Winge 1987 (375 players), put down to the short repetitive hitting action; the review elsewhere names medial epicondylitis as the main elbow injury, so the row stays occasional. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 1,
+    "sport_id": 351,
+    "prevalence": "common",
+    "notes": "Patellar tendinopathy is the most common injury in Malaysian players (Shariff 2009, 469 elite players), and the patella and Achilles tendons are the most common lower-limb overuse sites, loaded by the lunge. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 41,
+    "sport_id": 351,
+    "prevalence": "common",
+    "notes": "Achilles tendon pain and tears are the most common ankle injury, ahead of ankle sprains; Achilles rupture is cited as common in three cohorts (Fahlström, Høy, Jørgensen and Winge). The catalog has no rupture injury, so the row sits on Achilles tendinopathy. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1. Stepper B, Hecksteden A, Stagge H, Faude O, Donath L (University of Innsbruck, German Sport University Cologne, University of Basel; degrees not printed). Systematic review on badminton injuries: incidence, characteristics and risk factors. BMJ Open Sport Exerc Med 2025;11(1):e002127, doi 10.1136/bmjsem-2024-002127."
+  },
+  {
+    "injury_id": 40,
+    "sport_id": 351,
+    "prevalence": "common",
+    "notes": "The ankle is the second most affected lower-limb site after the knee; in Krøner 1990, 128 injuries (62%) were at the ankle joint, and ankle sprains follow Achilles injuries among ankle injuries. Mapping ankle sprain to lateral ankle sprain is ours. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 351,
+    "prevalence": "common",
+    "notes": "The shoulder is the most common site of pain in international players, with rotator cuff tendinopathy the most common diagnosis; 98.5% of upper-limb injuries are overuse, and the smash carries the highest upper-body injury risk. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 351,
+    "prevalence": "common",
+    "notes": "The back is 0.8% to 27% of injuries across eight cohorts (16.6% Shariff, 27% Goh, 14% Yung), second most injured region in five studies, and back injury is put down to muscle strain; 79% of back injuries are overuse. Lumbar facet sprain ranked second of all injury types in Yung 2007 (44 elite players); the catalog has no facet injury. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1. Stepper B, Hecksteden A, Stagge H, Faude O, Donath L (University of Innsbruck, German Sport University Cologne, University of Basel; degrees not printed). Systematic review on badminton injuries: incidence, characteristics and risk factors. BMJ Open Sport Exerc Med 2025;11(1):e002127, doi 10.1136/bmjsem-2024-002127."
+  },
+  {
+    "injury_id": 50,
+    "sport_id": 351,
+    "prevalence": "occasional",
+    "notes": "25% of upper-limb overuse injuries were lateral epicondylitis in Jørgensen and Winge 1987 (375 players), put down to the short repetitive hitting action; the review elsewhere names medial epicondylitis as the main elbow injury, so the row stays occasional. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 1,
+    "sport_id": 352,
+    "prevalence": "common",
+    "notes": "Patellar tendinopathy is the most common injury in Malaysian players (Shariff 2009, 469 elite players), and the patella and Achilles tendons are the most common lower-limb overuse sites, loaded by the lunge. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 41,
+    "sport_id": 352,
+    "prevalence": "common",
+    "notes": "Achilles tendon pain and tears are the most common ankle injury, ahead of ankle sprains; Achilles rupture is cited as common in three cohorts (Fahlström, Høy, Jørgensen and Winge). The catalog has no rupture injury, so the row sits on Achilles tendinopathy. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1. Stepper B, Hecksteden A, Stagge H, Faude O, Donath L (University of Innsbruck, German Sport University Cologne, University of Basel; degrees not printed). Systematic review on badminton injuries: incidence, characteristics and risk factors. BMJ Open Sport Exerc Med 2025;11(1):e002127, doi 10.1136/bmjsem-2024-002127."
+  },
+  {
+    "injury_id": 40,
+    "sport_id": 352,
+    "prevalence": "common",
+    "notes": "The ankle is the second most affected lower-limb site after the knee; in Krøner 1990, 128 injuries (62%) were at the ankle joint, and ankle sprains follow Achilles injuries among ankle injuries. Mapping ankle sprain to lateral ankle sprain is ours. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 352,
+    "prevalence": "common",
+    "notes": "The shoulder is the most common site of pain in international players, with rotator cuff tendinopathy the most common diagnosis; 98.5% of upper-limb injuries are overuse, and the smash carries the highest upper-body injury risk. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 352,
+    "prevalence": "common",
+    "notes": "The back is 0.8% to 27% of injuries across eight cohorts (16.6% Shariff, 27% Goh, 14% Yung), second most injured region in five studies, and back injury is put down to muscle strain; 79% of back injuries are overuse. Lumbar facet sprain ranked second of all injury types in Yung 2007 (44 elite players); the catalog has no facet injury. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1. Stepper B, Hecksteden A, Stagge H, Faude O, Donath L (University of Innsbruck, German Sport University Cologne, University of Basel; degrees not printed). Systematic review on badminton injuries: incidence, characteristics and risk factors. BMJ Open Sport Exerc Med 2025;11(1):e002127, doi 10.1136/bmjsem-2024-002127."
+  },
+  {
+    "injury_id": 50,
+    "sport_id": 352,
+    "prevalence": "occasional",
+    "notes": "25% of upper-limb overuse injuries were lateral epicondylitis in Jørgensen and Winge 1987 (375 players), put down to the short repetitive hitting action; the review elsewhere names medial epicondylitis as the main elbow injury, so the row stays occasional. Pardiwala DN, Subbiah K, Rao N, Modi R (Centre for Sports Medicine, Kokilaben Dhirubhai Ambani Hospital, Mumbai; degrees not printed). Badminton Injuries in Elite Athletes: A Review of Epidemiology and Biomechanics. Indian J Orthop 2020;54(3):237-245, doi 10.1007/s43465-020-00054-1."
   }
 ]
