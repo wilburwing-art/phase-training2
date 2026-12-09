@@ -169,6 +169,16 @@ INHERITS = [
      "hangboard and campus finger strength and power (2, 10, 309), pulling, grip and antagonist strength (1, 3, "
      "306 to 308), the bodyweight travel session (7), and shoulder and elbow prehab (6, 12). Landing from falls "
      "is practised on the mat. The general routines tagged to climbing (80 to 82, 298) are left off."),
+    ("sport-top-rope", (1, 2, 3, 6, 7, 12, 306, 307, 308, 309, 579), "6.19",
+     "Child of sport-climbing. Top roping climbs the same routes, mostly on gym walls, with the rope anchored "
+     "above the climber, so a fall is a short drop onto the rope and a hard move can be tried again from where "
+     "the climber hangs. The demand is sport climbing's: sustained finger, forearm and pulling endurance over a "
+     "route of a few minutes, with rest between climbs while belaying. The injury sites are the parent's: "
+     "finger pulley, elbow and shoulder. The sport-climbing set covers it: hangboard finger strength (2, 309), "
+     "pulling, grip and antagonist strength (1, 3, 306 to 308), the bodyweight travel session (7), shoulder and "
+     "elbow prehab (6, 12) and the finger pulley prehab (579; its depth landings matter less with a rope, but the "
+     "routine is the set's only finger pulley prehab). Sport climbing carries no campus power block, so 10 stays "
+     "with bouldering. The general routines tagged to climbing (80 to 82, 298) are left off."),
 ]
 
 
