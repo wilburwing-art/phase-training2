@@ -273,6 +273,18 @@ final class SportPickerCatalogTests: XCTestCase {
             [70, 74])
     }
 
+    /// Backlog 2026-11e 6.18: bouldering-indoor inherits the bouldering set
+    /// from `scripts/db/tag_family_children.py`. The 20-minute travel session
+    /// (7) and the prehab routines (6, 12) are tagged but are not full sessions.
+    func testBoulderingIndoorInheritsBoulderingRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("bouldering-indoor"))
+        XCTAssertTrue(SportCatalog.isPlannable("bouldering-indoor"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "bouldering-indoor", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [1, 2, 3, 10, 306, 307, 308, 309])
+    }
+
     /// Backlog 2026-11e 6.17: fly-fishing inherits the hunting base blocks
     /// from `scripts/db/tag_family_children.py`.
     func testFlyFishingInheritsHuntingBaseRoutines() {

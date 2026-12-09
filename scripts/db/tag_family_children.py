@@ -160,6 +160,15 @@ INHERITS = [
      "extensions for the low back (404 to 407). The build and preseason blocks (408 to 423) train packing a heavy "
      "load out of the backcountry, which fly fishing does not ask for, so they stay with hunting. The set has no "
      "elbow or wrist work for the casting arm: backlog 11e 4.35."),
+    ("bouldering-indoor", (1, 2, 3, 6, 7, 10, 12, 306, 307, 308, 309), "6.18",
+     "Child of bouldering. Indoor bouldering is bouldering on a padded gym wall: short, hard problems of a few "
+     "moves climbed without a rope, with crimps, dynos and heel hooks, and every attempt ends in a fall or a "
+     "jump onto the mat. In a 12-month prospective cohort of indoor boulderers, 63% of injuries were to the upper "
+     "extremity (fingers, shoulder, elbow), and the lower-extremity injuries from falls and landings were the more "
+     "severe (Auer, Schoffl et al., Wilderness Environ Med 2021). The bouldering set covers the climbing demand: "
+     "hangboard and campus finger strength and power (2, 10, 309), pulling, grip and antagonist strength (1, 3, "
+     "306 to 308), the bodyweight travel session (7), and shoulder and elbow prehab (6, 12). Landing from falls "
+     "is practised on the mat. The general routines tagged to climbing (80 to 82, 298) are left off."),
 ]
 
 

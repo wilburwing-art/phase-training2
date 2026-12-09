@@ -3794,5 +3794,45 @@
   {
     "routine_id": 578,
     "sport_id": 721
+  },
+  {
+    "routine_id": 1,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 3,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 6,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 7,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 10,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 12,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 306,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 307,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 308,
+    "sport_id": 102
+  },
+  {
+    "routine_id": 309,
+    "sport_id": 102
   }
 ]
