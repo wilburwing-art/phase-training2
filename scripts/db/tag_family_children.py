@@ -23,45 +23,44 @@ INHERITS = [
      "Family root. Archery (Ahmad et al. 2024, 4.7) is the only child with routines. Its two blocks train pressing, "
      "upright rows, inverted rows and a squat for holding a fixed stance and a loaded arm still for many repetitions, "
      "which is what the shotgun children ask of the shoulders and trunk too."),
-    ("topgolf", (50, 51, 53, 54, 65), "6.2",
+    ("topgolf", (50, 53, 54, 65), "6.2",
      "Child of golf. A range session is the full golf swing repeated a bucket at a time with no walking between "
-     "shots, so it asks for golf's rotational power and hip and trunk strength (50, 54, 65), its pre-swing "
-     "mobility (51), and its elbow and lead-shoulder prehab (53) for the epicondylitis that high ball counts "
+     "shots, so it asks for golf's rotational power and hip and trunk strength (50, 54, 65) and its elbow and lead-shoulder prehab (53) for the epicondylitis that high ball counts "
      "bring on. The same golf-specific set golf-traditional and golf-amateur carry, plus the build block 65; "
      "the general hybrid-athlete routines tagged to golf (80 to 84) are left off."),
-    ("tennis-singles", (60, 61, 64, 65, 214, 216, 218), "6.3",
+    ("tennis-singles", (60, 61, 64, 65, 216, 218), "6.3",
      "Child of tennis. Singles plays the same strokes on the same court with one player covering it, so rallies run "
      "longer and each point asks for more lateral starts and stops; the strokes, the energy systems and the injury "
      "sites (shoulder, lateral elbow, wrist, knee, ankle, low back) are tennis's. The tennis set covers it: "
      "unilateral leg and rotational strength (60, 64), rotational power (65, 216), shoulder, elbow and wrist prehab "
-     "(61), the pre-match warm-up (214) and the travel session (218). The extra court coverage is conditioning "
+     "(61) and the travel session (218). The extra court coverage is conditioning "
      "done on court. The general routines tagged to tennis (80 to 84) and the over-50 pickleball routine 217 are "
      "left off."),
-    ("tennis-doubles", (60, 61, 64, 65, 214, 216, 218), "6.4",
+    ("tennis-doubles", (60, 61, 64, 65, 216, 218), "6.4",
      "Child of tennis. Doubles plays the same strokes on the same court with two players a side, so each player "
      "covers about half the width, points are shorter, and more of them end at the net on volleys and overheads "
      "after short forward and lateral bursts. The strokes, the alactic energy system and the injury sites "
      "(shoulder, lateral elbow, wrist, knee, ankle, low back) are tennis's; the extra overheads load the shoulder "
      "that the prehab routine (61) covers. The tennis set covers it: unilateral leg and rotational strength (60, "
-     "64), rotational power (65, 216), shoulder, elbow and wrist prehab (61), the pre-match warm-up (214) and the "
+     "64), rotational power (65, 216), shoulder, elbow and wrist prehab (61) and the "
      "travel session (218). Net reaction and first-step speed are practised on court. The general routines tagged "
      "to tennis (80 to 84) and the over-50 pickleball routine 217 are left off."),
-    ("tennis-hard", (60, 61, 64, 65, 214, 216, 218), "6.5",
+    ("tennis-hard", (60, 61, 64, 65, 216, 218), "6.5",
      "Child of tennis. Hard court plays tennis's strokes on an acrylic surface with no slide, so the ball comes "
      "through faster, points are shorter, and each stop is a hard plant that the knee and ankle absorb. The "
      "strokes, the alactic energy system and the injury sites (shoulder, lateral elbow, wrist, knee, ankle, low "
      "back) are tennis's, with more impact on the lower limb. The tennis set covers it: unilateral leg and "
-     "rotational strength (60, 64), rotational power (65, 216), shoulder, elbow and wrist prehab (61), the "
-     "pre-match warm-up (214) and the travel session (218). The set has no calf, Achilles or patellar tendon "
+     "rotational strength (60, 64), rotational power (65, 216), shoulder, elbow and wrist prehab (61) and "
+     "the travel session (218). The set has no calf, Achilles or patellar tendon "
      "work, a gap for every tennis sport that backlog 11e 4.15 holds. The general routines tagged to tennis (80 to 84) "
      "and the over-50 pickleball routine 217 are left off."),
-    ("tennis-clay", (60, 61, 64, 65, 214, 216, 218, 577), "6.6",
+    ("tennis-clay", (60, 61, 64, 65, 216, 218, 577), "6.6",
      "Child of tennis. Clay plays tennis's strokes on loose crushed brick or Har-Tru, so the ball bounces slower "
      "and higher, rallies run longer, and players slide into wide stances to stop. The strokes, the alactic and "
      "glycolytic energy systems and the injury sites (shoulder, lateral elbow, wrist, knee, ankle, low back) are "
      "tennis's, with lower impact per stop than hard court and more time spent braking in a lunge. The tennis set "
      "covers it: unilateral leg and rotational strength (60, 64), rotational power (65, 216), shoulder, elbow and "
-     "wrist prehab (61), the pre-match warm-up (214), the travel session (218) and the lower-leg tendon routine "
+     "wrist prehab (61), the travel session (218) and the lower-leg tendon routine "
      "(577, 4.15). The set has no adductor work for the slide; backlog 11e 4.16 holds that. The general routines "
      "tagged to tennis (80 to 84) and the over-50 pickleball routine 217 are left off."),
     ("e-bike-road-gravel", (20, 21, 24), "6.7",
@@ -73,24 +72,24 @@ INHERITS = [
      "in-season maintenance block (24). The MTB race-plan blocks (318, 319) and the general routines tagged to "
      "cycling (80 to 84) are left off; the MTI in-season endurance blocks (325 to 327) stay with the root, as they "
      "do for road and gravel."),
-    ("pickleball-doubles", (60, 61, 64, 214, 216, 217, 218), "6.8",
+    ("pickleball-doubles", (60, 61, 64, 216, 217, 218), "6.8",
      "Child of pickleball. Doubles is the format most recreational and older players play: the same strokes on "
      "the same court, with two players a side, so each covers half the width and most rallies are dinks and "
      "volleys at the kitchen line, with short lateral shuffles, split steps and lunges from a low crouch. The "
      "strokes, the alactic energy system and the injury sites (Achilles and calf, knee, shoulder, lateral elbow, "
      "wrist, low back) are pickleball's. The set pickleball carries covers it: unilateral leg and rotational "
-     "strength (60, 64), rotational power (216), shoulder, elbow and wrist prehab (61), the pre-match warm-up "
-     "(214), the travel session (218) and the over-50 joint health routine (217), which fits the format's "
+     "strength (60, 64), rotational power (216), shoulder, elbow and wrist prehab (61), the travel session "
+     "(218) and the over-50 joint health routine (217), which fits the format's "
      "older players. That is every routine tagged to pickleball. Hand speed and dink control are practised on "
      "court."),
-    ("pickleball-singles", (60, 61, 64, 214, 216, 217, 218), "6.9",
+    ("pickleball-singles", (60, 61, 64, 216, 217, 218), "6.9",
      "Child of pickleball. Singles plays the same strokes on the same court with one player covering its full "
      "20 ft width, so more points are won from the baseline with drives and passing shots, the player sprints "
      "forward to the kitchen line and back, and lateral starts and stops come more often than in doubles. The "
      "strokes, the alactic and glycolytic energy systems and the injury sites (Achilles and calf, knee, ankle, "
      "shoulder, lateral elbow, wrist, low back) are pickleball's, with more load on the lower leg. The set "
      "pickleball carries covers it: unilateral leg and rotational strength (60, 64), rotational power (216), "
-     "shoulder, elbow and wrist prehab (61), the pre-match warm-up (214), the travel session (218) and the over-50 "
+     "shoulder, elbow and wrist prehab (61), the travel session (218) and the over-50 "
      "joint health routine (217), kept because sanctioned singles runs 50+ age brackets. That is every routine "
      "tagged to pickleball. The extra court coverage is conditioning done on court."),
     ("soccer-recreational", (99, 100, 101, 104, 235, 236, 245, 246, 250, 251), "6.10",
@@ -110,22 +109,22 @@ INHERITS = [
      "loaded arm and shoulder steady over many repetitions is the root's demand. The root's set covers it: the "
      "archery strength and strength endurance blocks (570, 571) with pressing, upright rows, inverted rows and a "
      "squat. The set has no trunk rotation work for the swing; backlog 11e 4.17 holds that."),
-    ("alpine-recreational", (70, 71, 72, 74), "6.12",
+    ("alpine-recreational", (70, 71, 74), "6.12",
      "Child of alpine-skiing. A recreational skier rides the same lifts and links the same carved and skidded turns "
      "on groomed runs, so the demand is the root's: long isometric and eccentric quadriceps work in a flexed knee, "
      "hip and trunk control over the edges, and repeated runs of a minute or two with rest on the lift. The injury "
      "sites are the root's too (ACL and MCL sprains from twisting falls). The root's full set covers it: the "
-     "pre-season strength block (70), the eccentric strength day (74), the knee prehab (71) and the pre-ski-day "
-     "warm-up (72). Routine 74 is written for steeps and moguls; its eccentric squat, single-leg box squat and wall "
+     "pre-season strength block (70), the eccentric strength day (74) and the knee prehab (71). "
+     "Routine 74 is written for steeps and moguls; its eccentric squat, single-leg box squat and wall "
      "sit train the same flexed-knee quadriceps work at any level, and the split squat jump is its only plyometric."),
-    ("alpine-downhill", (70, 71, 72, 74), "6.13",
+    ("alpine-downhill", (70, 71, 74), "6.13",
      "Child of alpine-skiing. Downhill skiing is the root's sport under its common US name, and as a race discipline "
      "it is the fastest one: longer turns at higher speed, a held tuck between them, and runs of up to two minutes. "
      "The demand is the root's with more of it: long isometric and eccentric quadriceps work in a flexed knee and "
      "hip, hip and trunk control over the edges, and landings off rolls and jumps. The injury sites are the root's "
      "(ACL and MCL sprains from twisting falls), with harder falls at speed. The root's full set covers it: the "
-     "pre-season strength block (70), the eccentric strength day (74) for the braking load, the knee prehab (71) "
-     "and the pre-ski-day warm-up (72); the wall sit in 70, 72 and 74 trains the held tuck, and the split squat "
+     "pre-season strength block (70), the eccentric strength day (74) for the braking load and the knee prehab (71); "
+     "the wall sit in 70 and 74 trains the held tuck, and the split squat "
      "jump in 74 is the only landing work."),
     ("trap-shooting", (570, 571), "6.14",
      "Child of archery-shooting. A trap round fires a shotgun from five stations in a line at targets thrown away "
@@ -147,6 +146,11 @@ def main():
     routine_ids = {r["id"] for r in load("routines")}
     rows = load("routine_sports")
     have = {(r["routine_id"], r["sport_id"]) for r in rows}
+    # A routine inherited from its source sport keeps a row there. One with no row outside the sports this script
+    # tags was retired from every sport (11e 4.30 kept the routine row and removed its links), so re-adding it here
+    # would undo the retirement.
+    inheritors = {sports[slug] for slug, *_ in INHERITS if slug in sports}
+    sourced = {r["routine_id"] for r in rows if r["sport_id"] not in inheritors}
 
     added = 0
     for slug, rids, item, _why in INHERITS:
@@ -155,6 +159,8 @@ def main():
         for rid in rids:
             if rid not in routine_ids:
                 sys.exit(f"{item}: unknown routine id {rid}")
+            if rid not in sourced:
+                sys.exit(f"{item}: routine {rid} has no sport outside this script, so it was retired; drop it")
             key = (rid, sports[slug])
             if key not in have:
                 rows.append({"routine_id": rid, "sport_id": sports[slug]})
