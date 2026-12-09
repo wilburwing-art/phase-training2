@@ -134,6 +134,15 @@ INHERITS = [
      "over many repetitions is the root's demand, with less swing than sporting clays. The root's set covers it: the "
      "archery strength and strength endurance blocks (570, 571). Backlog 11e 4.17 found no source at the 4.x "
      "standard for trunk rotation work in clay shooting, so the set stays as it is."),
+    ("skeet-shooting", (570, 571), "6.15",
+     "Child of archery-shooting. A skeet round fires a shotgun from eight stations on a half circle between a high "
+     "and a low trap house, at targets that cross in front of the shooter on fixed paths, as singles and doubles, "
+     "25 shots a round and often several rounds a day. Each shot is a mount (from a low gun in international skeet), "
+     "a swing of the hips and trunk across the target's path, and a recoil into the shoulder, so the swing is wider "
+     "than in trap. Holding a stable stance and a mounted, loaded shoulder steady over many repetitions is the "
+     "root's demand. The root's set covers it: the archery strength and strength endurance blocks (570, 571). "
+     "Backlog 11e 4.17 found no source at the 4.x standard for trunk rotation work in clay shooting, so the set "
+     "stays as it is."),
 ]
 
 
