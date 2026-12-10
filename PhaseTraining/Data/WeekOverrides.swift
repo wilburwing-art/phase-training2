@@ -208,10 +208,11 @@ enum DayKindOverride: Codable, Hashable {
     /// keeps its picked routine id, a moved sport keeps its sport, etc.
     /// Event days fall back to rest because events are date-anchored and
     /// shouldn't be swapped.
-    static func from(plan: DayPlan) -> DayKindOverride {
+    /// `focus` is the user's pick for a lift day, which the plan does not hold.
+    static func from(plan: DayPlan, focus: LiftFocus? = nil) -> DayKindOverride {
         switch plan.kind {
         case .rest:  return .rest
-        case .lift:  return .lift(routineId: plan.routineId, focus: nil)
+        case .lift:  return .lift(routineId: plan.routineId, focus: focus)
         case .sport: return .sport(sportSlug: plan.sport?.slug)
         case .event: return .rest
         }

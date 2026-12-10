@@ -760,6 +760,41 @@ final class PlanStoreSeamsTests: XCTestCase {
         }
     }
 
+    // MARK: - Dragging a lift with a focus (user model 2.17)
+
+    func test_swap_liftWithAFocusOntoRest_movesTheFocus() throws {
+        let memory = skiMemory()
+        let store = makeStore()
+        let week = store.generate(from: memory, today: monday())
+        let lift = try XCTUnwrap(week.days.first { $0.kind == .lift })
+        store.updateOverrides(memory: memory, today: monday()) { $0.dayOverrides[lift.date] = .lift(focus: .push) }
+        let rest = try XCTUnwrap(store.plan?.days.last { $0.kind == .rest })
+
+        store.swap(sourceDate: lift.date, targetDate: rest.date, memory: memory, today: monday())
+
+        XCTAssertEqual(day(store, rest.date)?.kind, .lift)
+        XCTAssertEqual(store.overrides.override(on: rest.date)?.liftFocus, .push)
+        XCTAssertEqual(store.overrides.override(on: lift.date), .rest)
+
+        store.swap(sourceDate: rest.date, targetDate: lift.date, memory: memory, today: monday())
+        XCTAssertEqual(store.overrides.override(on: lift.date)?.liftFocus, .push, "dragged back")
+        XCTAssertEqual(store.overrides.override(on: rest.date), .rest, "dragged back")
+    }
+
+    func test_swap_twoLifts_tradeFocus() throws {
+        let memory = skiMemory()
+        let store = makeStore()
+        let week = store.generate(from: memory, today: monday())
+        let first = try XCTUnwrap(week.days.first { $0.kind == .lift }).date
+        store.updateOverrides(memory: memory, today: monday()) { $0.dayOverrides[first] = .lift(focus: .legs) }
+        let second = try XCTUnwrap(store.plan?.days.first { $0.kind == .lift && $0.date != first }).date
+
+        store.swap(sourceDate: first, targetDate: second, memory: memory, today: monday())
+
+        XCTAssertEqual(store.overrides.override(on: second)?.liftFocus, .legs)
+        XCTAssertEqual(store.overrides.override(on: first), .lift())
+    }
+
     // MARK: - Custom-routine overrides (build 105 post-processing)
 
     func test_generate_customOverride_replacesLiftDayWorkout() throws {

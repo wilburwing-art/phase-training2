@@ -119,11 +119,15 @@ extension PlanStore {
         let savedToTarget = takesSaved(target) ? savedDates(of: source, in: plan, overrides: o) : []
         let savedToSource = takesSaved(source) ? savedDates(of: target, in: plan, overrides: o) : []
         let vacated = savedToTarget + savedToSource
+        // So does the focus the user set (2.17). Read both before either pin
+        // is written.
+        let pinForSource = DayKindOverride.from(plan: target, focus: focus(of: target, in: plan, overrides: o))
+        let pinForTarget = DayKindOverride.from(plan: source, focus: focus(of: source, in: plan, overrides: o))
 
         restDaysLeft(by: [source, target], dates: [source.date, target.date], vacated: vacated,
                      in: plan, overrides: o).forEach { pinRest($0, to: &o) }
-        o.dayOverrides[cal.startOfDay(for: source.date)] = .from(plan: target)
-        o.dayOverrides[cal.startOfDay(for: target.date)] = .from(plan: source)
+        o.dayOverrides[cal.startOfDay(for: source.date)] = pinForSource
+        o.dayOverrides[cal.startOfDay(for: target.date)] = pinForTarget
         // Each side keeps the session it carried; a day that is no longer
         // a lift drops any index it held.
         o.setKeptLiftIndex(keptIndex(target), for: source.date, calendar: cal)
@@ -140,9 +144,19 @@ extension PlanStore {
         o.setKeptLiftIndex(nil, for: date)
     }
 
-    /// Dates holding the saved workout `day` shows. One that moved by itself
-    /// still has its entry on the missed day, which the plan shows at rest.
+    /// Dates holding the saved workout `day` shows.
     private func savedDates(of day: DayPlan, in plan: WeekPlan, overrides o: WeekOverrides) -> [Date] {
+        overrideDates(of: day, in: plan).filter { o.customRoutineId(for: $0) != nil }
+    }
+
+    /// The focus the user set for the lift `day` shows.
+    private func focus(of day: DayPlan, in plan: WeekPlan, overrides o: WeekOverrides) -> LiftFocus? {
+        overrideDates(of: day, in: plan).lazy.compactMap { o.override(on: $0)?.liftFocus }.first
+    }
+
+    /// Dates whose overrides apply to the lift `day` shows. One that moved by
+    /// itself still has them on the missed day, which the plan shows at rest.
+    private func overrideDates(of day: DayPlan, in plan: WeekPlan) -> [Date] {
         let cal = Calendar.current
         guard day.kind == .lift else { return [] }
         let missed = missedWorkouts.filter { entry in
@@ -150,7 +164,7 @@ extension PlanStore {
                   case .reshuffledTo = entry.resolution else { return false }
             return plan.days.contains { cal.isDate($0.date, inSameDayAs: entry.date) && $0.kind == .rest }
         }.map(\.date)
-        return ([day.date] + missed).filter { o.customRoutineId(for: $0, calendar: cal) != nil }
+        return [day.date] + missed
     }
 
     /// Days the lifts among `edited` already left, which a rebuild would set a

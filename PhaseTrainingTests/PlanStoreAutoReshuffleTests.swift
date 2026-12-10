@@ -663,6 +663,30 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(target, in: store)?.kind, .lift, "\(kinds(store))")
     }
 
+    /// The focus pin is still on the missed day (user model 2.17).
+    func test_draggingAMovedLift_takesItsFocusToTheNewDay() throws {
+        let memory = rebuildMemory()
+        let store = freshStore(today: monday())
+        let lift = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift })
+        store.updateOverrides(memory: memory, today: monday()) { $0.dayOverrides[lift.date] = .lift(focus: .push) }
+        let now = cal.date(byAdding: .day, value: 1, to: lift.date)!
+        let entry = try XCTUnwrap(store.autoApplyMissedReshuffles(now: now).first {
+            cal.isDate($0.date, inSameDayAs: lift.date)
+        })
+        guard case .reshuffledTo(let to) = entry.resolution else {
+            return XCTFail("fixture: expected a move, got \(entry.resolution)")
+        }
+        let target = try XCTUnwrap(store.plan?.days.last {
+            $0.kind == .rest && $0.date >= now && !cal.isDate($0.date, inSameDayAs: to)
+        }).date
+
+        store.swap(sourceDate: to, targetDate: target, memory: memory, today: now)
+
+        XCTAssertEqual(store.overrides.override(on: target)?.liftFocus, .push, "\(kinds(store))")
+        XCTAssertEqual(store.overrides.override(on: lift.date), .rest, "\(kinds(store))")
+        XCTAssertEqual(store.overrides.override(on: to), .rest, "\(kinds(store))")
+    }
+
     /// A week whose first lift held a saved workout, was missed, and moved by
     /// itself, plus a later rest day to drag it to (user model 2.15).
     private func movedSavedWeek() throws -> (store: PlanStore, missed: Date, now: Date, to: Date, target: Date) {
