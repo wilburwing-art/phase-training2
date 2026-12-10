@@ -731,7 +731,23 @@ final class PlanStore: ObservableObject {
             return day.liftIndex ?? liftDays.firstIndex { cal.isDate($0.date, inSameDayAs: day.date) }
         }
 
+        // A lift attendance placement moved leaves its weak day at rest. The
+        // pins below stop that move from replaying, so the weak day is pinned
+        // too, or the rebuild can set a lift on it again (user model 2.11).
+        func day(on date: Date) -> DayPlan? {
+            plan.days.first { cal.isDate($0.date, inSameDayAs: date) }
+        }
+        let dragged = [sourceDate, targetDate]
+        let weakDays = (plan.attendanceMoves ?? []).filter { move in
+            dragged.contains { cal.isDate($0, inSameDayAs: move.to) }
+                && !dragged.contains { cal.isDate($0, inSameDayAs: move.from) }
+                && day(on: move.to)?.kind == .lift
+                && day(on: move.from)?.kind == .rest
+                && !overrides.hasAnythingFor(date: move.from, calendar: cal)
+        }.map(\.from)
+
         updateOverrides(memory: memory, today: today) { o in
+            for date in weakDays { o.dayOverrides[cal.startOfDay(for: date)] = .rest }
             o.dayOverrides[cal.startOfDay(for: sourceDate)] = targetOverride
             o.dayOverrides[cal.startOfDay(for: targetDate)] = sourceOverride
             // Each side keeps the session it carried; a day that is no longer

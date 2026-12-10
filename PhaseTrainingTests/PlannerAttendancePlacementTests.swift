@@ -565,4 +565,69 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         }
         XCTAssertGreaterThan(moves, 0, "no weak authored lift moved")
     }
+
+    // MARK: - 10. Dragging a placed lift (2.11)
+
+    func test_planStore_draggingAPlacedLift_keepsTheWeakDayAtRest() {
+        let calendar = Calendar.current
+        let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
+        let weekMonday = calendar.startOfDay(for: today)
+        var drags = 0
+        for slug in ["alpine-skiing", "climbing", "trail-running"] {
+            for season in [SeasonPhase.offSeason, .preSeason, .inSeason] {
+                for liftCount in [2, 3, 4] {
+                    let sport = Sport.resolve(slug: slug)
+                    var memory = TrainingMemory()
+                    memory.primarySport = sport
+                    memory.sports = [sport]
+                    memory.seasonsBySport = [sport: season]
+                    memory.defaultSeason = season
+                    memory.equipment = [.fullGym]
+                    memory.experience = .intermediate
+                    memory.sessionMinutes = 60
+                    memory.liftDaysPerWeek = liftCount
+                    memory.onboardedAt = weekMonday
+                    memory.phaseStartedAt = weekMonday
+                    for weekday in Weekday.allCases {
+                        var cells: [Weekday: [F.Sample]] = [:]
+                        for minutes in [40, 60, 80] {
+                            for d in Weekday.allCases {
+                                cells[d, default: []] += d == weekday ? F.missed(6, minutes: minutes) : F.kept(6, minutes: minutes)
+                            }
+                        }
+                        let h = F.history(cells, weekMonday: weekMonday, calendar: calendar)
+                        func placed() -> (PlanStore, WeekPlan) {
+                            let suite = "attendance-drag-\(UUID().uuidString)"
+                            let store = PlanStore(defaults: UserDefaults(suiteName: suite)!, today: today)
+                            addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+                            store.dayOutcomes = h.outcomes
+                            store.missedWorkouts = h.misses
+                            store.pastPlans = h.snapshots
+                            return (store, store.generate(from: memory, today: today))
+                        }
+                        let (_, first) = placed()
+                        guard let move = first.attendanceMoves?.first,
+                              let from = first.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: move.from) }),
+                              let to = first.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: move.to) })
+                        else { continue }
+                        for target in first.days.indices where target > to && target != from && first.days[target].kind == .rest {
+                            let (store, plan) = placed()
+                            store.swap(sourceDate: plan.days[to].date, targetDate: plan.days[target].date,
+                                       memory: memory, today: today)
+                            let after = store.plan!
+                            drags += 1
+                            let l = "\(slug) \(season) \(liftCount) lifts, \(from)->\(to), dragged to \(target)"
+                            XCTAssertEqual(after.days[from].kind, .rest, l)
+                            XCTAssertEqual(after.days[target].kind, .lift, l)
+                            XCTAssertEqual(lifts(after).count, lifts(plan).count, l)
+                            XCTAssertEqual(after.days.filter { $0.kind == .sport }.count,
+                                           plan.days.filter { $0.kind == .sport }.count, l)
+                            XCTAssertFalse(CNSBudgetEngine.violates(after), l)
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(drags, 0, "no placed lift to drag")
+    }
 }
