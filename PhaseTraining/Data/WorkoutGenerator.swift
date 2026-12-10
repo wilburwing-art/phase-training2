@@ -56,6 +56,9 @@ enum WorkoutGenerator {
         strategy: GeneratorStrategy = .auto,
         adjacentSportDay: Bool = false,
         date: Date? = nil,
+        /// Minutes the day was shortened to (`DayPlan.durationMinutes`). Fits
+        /// the session the way a check-in time chip does.
+        dayMinutes: Int? = nil,
         balancePressing: Bool = true
     ) -> GeneratedWorkout {
         // A coach-set length (build_workout, a coach refinement, a busy week
@@ -71,7 +74,7 @@ enum WorkoutGenerator {
             liftIndex: liftIndex, totalLifts: totalLifts, memory: memory, profile: profile,
             hashSeed: hashSeed, recentlyPicked: recentlyPicked, context: context,
             strategy: strategy, adjacentSportDay: adjacentSportDay, date: date,
-            balancePressing: balancePressing)
+            dayMinutes: dayMinutes, balancePressing: balancePressing)
         // The check-in's energy answer. The time chip is applied while the
         // session is built (`buildLift`), because it changes what is picked.
         guard let date, !workout.exercises.isEmpty else { return workout }
@@ -106,12 +109,20 @@ enum WorkoutGenerator {
         strategy: GeneratorStrategy,
         adjacentSportDay: Bool,
         date: Date?,
+        dayMinutes: Int?,
         balancePressing: Bool
     ) -> GeneratedWorkout {
-        let recovery = date.map {
+        var recovery = date.map {
             MuscleRecovery.status(on: $0, exposures: context.muscleExposures,
                                   soreness: memory.soreness, feedback: memory.feedback)
         } ?? .none
+        // A shortened day and a time chip both cap the session; the smaller
+        // one counts.
+        if let dayMinutes {
+            let hard = TrainingConstraints.sessionMinutesHardRange
+            let minutes = min(hard.upperBound, max(hard.lowerBound, dayMinutes))
+            recovery.timeBudget = min(recovery.timeBudget ?? minutes, minutes)
+        }
         func athlete() -> AthleteState {
             var m = memory
             if let budget = recovery.timeBudget { m.sessionMinutes = budget }

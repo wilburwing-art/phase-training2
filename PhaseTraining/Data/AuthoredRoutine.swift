@@ -520,6 +520,23 @@ enum AuthoredRoutine {
         return sets * 90
     }
 
+    /// `workout` without the trailing rows that run past `budget` minutes. Each
+    /// row takes its share of the workout's own estimate, whichever generator
+    /// wrote it.
+    static func trimmed(_ workout: GeneratedWorkout, toMinutes budget: Int) -> GeneratedWorkout {
+        func seconds(_ list: [GeneratedExercise]) -> Int { list.reduce(0) { $0 + estimatedSeconds($1) } }
+        let whole = seconds(workout.exercises)
+        guard whole > 0 else { return workout }
+        let estimate = { (list: [GeneratedExercise]) in workout.estimatedMinutes * seconds(list) / whole }
+        let kept = trimmed(workout.exercises, toMinutes: budget, estimate: estimate)
+        guard kept.count < workout.exercises.count else { return workout }
+        var out = workout
+        out.exercises = kept
+        out.estimatedMinutes = max(1, estimate(kept))
+        out.summary = "\(kept.count) movements · ~\(out.estimatedMinutes) min"
+        return out
+    }
+
     /// Drop trailing units until `estimate` fits `budget` minutes. A unit is a
     /// run of rows sharing a superset group, or one ungrouped row. A unit that
     /// would take the session under the movement floor stays, so the result can

@@ -545,6 +545,137 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertNil(day(store, days[3].date)?.notes)
     }
 
+    // MARK: - 2.22 A shortened lift gets a shorter workout
+
+    private func rows(_ day: DayPlan?) -> [String] {
+        (day?.generatedWorkout?.exercises ?? []).map { "\($0.exerciseId) \($0.sets) \($0.reps)" }
+    }
+
+    private func sets(_ day: DayPlan?) -> Int {
+        (day?.generatedWorkout?.exercises ?? []).reduce(0) { $0 + $1.sets }
+    }
+
+    /// The store needs the profile to build a workout when the edit lands.
+    private func memoryStore(_ memory: TrainingMemory) -> MemoryStore {
+        let s = MemoryStore(defaults: freshDefaults("memory-stub"))
+        s.memory = memory
+        return s
+    }
+
+    /// An authored sport (trail running), the season engine (skiing) and a
+    /// complement day, plain and in a deload week: 60 minutes to 30 cuts the
+    /// workout on accept, a rebuild keeps that workout, and no other lift
+    /// changes.
+    func test_shortenedLift_getsASmallerWorkout() throws {
+        var checked = 0
+        for slug in ["trail-running", "alpine-skiing", "climbing"] {
+            for lifts in [2, 4] {
+                for deload in [false, true] {
+                    let memory = try sportMemory(slug, .offSeason, lifts: lifts)
+                    let profile = memoryStore(memory)
+                    defer { withExtendedLifetime(profile) {} }
+                    let store = makeStore()
+                    if deload { store.overrides.arcDeload = .applied }
+                    let days = store.generate(from: memory, today: monday()).days
+                    store.memoryStore = profile
+                    for lift in days where lift.kind == .lift && (lift.generatedWorkout?.estimatedMinutes ?? 0) > 35 {
+                        let label = "\(slug) \(lifts) lifts deload \(deload) \(lift.title)"
+                        let id = try XCTUnwrap(day(store, lift.date)).id
+                        try accept([.shorten(dayId: id, toMinutes: 30)], in: store)
+                        let accepted = day(store, lift.date)
+                        XCTAssertLessThan(sets(accepted), sets(lift), label)
+                        XCTAssertLessThan(accepted?.generatedWorkout?.estimatedMinutes ?? .max,
+                                          lift.generatedWorkout?.estimatedMinutes ?? 0, label)
+                        XCTAssertFalse(rows(accepted).isEmpty, label)
+
+                        _ = store.generate(from: memory, today: monday())
+                        XCTAssertEqual(rows(day(store, lift.date)), rows(accepted), "\(label): rebuild")
+                        XCTAssertEqual(day(store, lift.date)?.title, accepted?.title, label)
+                        for other in days where other.kind == .lift && other.date != lift.date
+                            && day(store, other.date)?.durationMinutes == nil {
+                            XCTAssertEqual(rows(day(store, other.date)), rows(other), "\(label): other day")
+                        }
+                        // Back to the full hour builds the full session again.
+                        let again = try XCTUnwrap(day(store, lift.date)).id
+                        try accept([.shorten(dayId: again, toMinutes: 60)], in: store)
+                        XCTAssertEqual(rows(day(store, lift.date)), rows(lift), "\(label): back to 60")
+                        checked += 1
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 8)
+    }
+
+    /// A workout the user changed keeps its first rows.
+    func test_shortenedLift_keepsAnEditedWorkout() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let profile = memoryStore(memory)
+        defer { withExtendedLifetime(profile) {} }
+        let store = makeStore()
+        let lift = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift })
+        store.memoryStore = profile
+        var edited = try XCTUnwrap(store.plan)
+        let i = try XCTUnwrap(edited.days.firstIndex { $0.id == lift.id })
+        edited.days[i].generatedWorkout?.exercises[0].reps = "3"
+        edited.days[i].generatedWorkout?.estimatedMinutes = 60
+        edited.days[i].generatedWorkout?.refinedByLLMAt = monday()
+        store.setPlan(edited)
+
+        try accept([.shorten(dayId: lift.id, toMinutes: 30)], in: store)
+
+        let after = rows(day(store, lift.date))
+        XCTAssertLessThan(after.count, rows(edited.days[i]).count)
+        XCTAssertEqual(after, Array(rows(edited.days[i]).prefix(after.count)))
+        XCTAssertNotNil(day(store, lift.date)?.generatedWorkout?.refinedByLLMAt)
+    }
+
+    /// A saved workout is the user's own list, whatever the day's minutes.
+    func test_shortenedLift_leavesASavedWorkoutAlone() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let profile = memoryStore(memory)
+        defer { withExtendedLifetime(profile) {} }
+        let store = makeStore()
+        let custom = customStore(with: [CustomRoutine(
+            id: "long", name: "Long one",
+            exercises: (0..<8).map { customExercise($0, exerciseId: $0 + 1, sets: 5, reps: "5", rest: "2 min") },
+            createdAt: monday())])
+        store.customStore = custom
+        let lift = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift })
+        store.memoryStore = profile
+        store.updateOverrides(memory: memory, today: monday()) { $0.customRoutineByDate[lift.date] = "long" }
+        let before = rows(day(store, lift.date))
+        XCTAssertEqual(before.count, 8, "fixture")
+
+        try accept([.shorten(dayId: try XCTUnwrap(day(store, lift.date)).id, toMinutes: 30)], in: store)
+        XCTAssertEqual(rows(day(store, lift.date)), before)
+        _ = store.generate(from: memory, today: monday())
+        XCTAssertEqual(rows(day(store, lift.date)), before)
+    }
+
+    /// A check-in rebuilds the day with the minutes it was shortened to.
+    func test_shortenedLift_staysShortThroughACheckIn() throws {
+        let today = Calendar.current.startOfDay(for: Date())
+        var memory = try sportMemory("alpine-skiing", .offSeason, lifts: 4)
+        let profile = memoryStore(memory)
+        defer { withExtendedLifetime(profile) {} }
+        let store = makeStore(today: today)
+        let days = store.generate(from: memory, today: today).days
+        guard let lift = days.first(where: { $0.kind == .lift && $0.date >= today }) else {
+            throw XCTSkip("no lift left this week")
+        }
+        store.memoryStore = profile
+        try accept([.shorten(dayId: lift.id, toMinutes: 30)], in: store)
+        let short = try XCTUnwrap(day(store, lift.date)?.generatedWorkout)
+        XCTAssertLessThan(short.estimatedMinutes, lift.generatedWorkout?.estimatedMinutes ?? 0)
+
+        memory.soreness = [SorenessEntry(date: lift.date, energy: "low", soreness: "none", areas: [], timeBudget: nil)]
+        store.applyRecovery(memory: memory, today: lift.date)
+        let eased = try XCTUnwrap(day(store, lift.date)?.generatedWorkout)
+        XCTAssertEqual(eased.easedForLowEnergy, true, "fixture")
+        XCTAssertLessThanOrEqual(eased.estimatedMinutes, short.estimatedMinutes)
+    }
+
     /// Overrides and plans saved before 2.14 decode without the new fields.
     func test_heldDeal_legacyPayloadsDecode() throws {
         let memory = skiMemory()

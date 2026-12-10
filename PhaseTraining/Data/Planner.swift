@@ -886,6 +886,51 @@ enum Planner {
         return plan
     }
 
+    // MARK: - One lift day again
+
+    /// Build the workout of one lift day in a built week again, fitted to
+    /// `minutes` (nil = the usual length), with the arguments the week was built
+    /// with. Not covered: changes a later pass made to the session itself
+    /// (support-sport lightening, the travel template).
+    static func rebuildLift(_ day: DayPlan,
+                            in plan: WeekPlan,
+                            minutes: Int?,
+                            memory: TrainingMemory,
+                            tone: WeekTone?,
+                            deloadWeek: Bool,
+                            recentlyPicked: Set<Int>,
+                            context: GeneratorContext) -> GeneratedWorkout? {
+        guard day.kind == .lift, let idx = plan.days.firstIndex(where: { $0.id == day.id }) else { return nil }
+        let lifts = plan.days.filter { $0.kind == .lift }
+        guard let liftIndex = day.liftIndex ?? lifts.firstIndex(where: { $0.id == day.id }) else { return nil }
+        // The target the week was built on, after the feedback and readiness
+        // trims.
+        var memory = memory
+        if let target = plan.deal?.liftDaysPerWeek { memory.liftDaysPerWeek = target }
+        let nextToSport = [idx - 1, idx + 1].contains {
+            plan.days.indices.contains($0) && plan.days[$0].kind == .sport
+        }
+        let workout = WorkoutGenerator.generateLift(
+            liftIndex: liftIndex,
+            totalLifts: max(liftIndex + 1, plan.deal?.liftCount ?? lifts.count),
+            memory: memory,
+            profile: DemographicProfile.from(memory),
+            hashSeed: memory.planInputsHash,
+            recentlyPicked: recentlyPicked,
+            context: context,
+            strategy: applyWeekTone(base: .auto, tone: tone, sessionMinutes: memory.sessionMinutes),
+            adjacentSportDay: nextToSport,
+            date: day.date,
+            dayMinutes: minutes
+        )
+        guard deloadWeek else { return workout }
+        var built = day
+        built.generatedWorkout = workout
+        var week = plan
+        week.days = [built]
+        return scaleForDeload(plan: week).days[0].generatedWorkout
+    }
+
     // MARK: - Day-override slot
 
     private static func makeOverrideSlot(

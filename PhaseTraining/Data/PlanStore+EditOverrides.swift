@@ -169,6 +169,53 @@ extension PlanStore {
         return out
     }
 
+    /// `diff` with a workout that fits on each lift whose minutes it changes.
+    /// A day whose kind changes too gets its workout in `apply`.
+    func fittingShortened(_ diff: PlanDiff) -> PlanDiff {
+        guard let memory = memoryStore?.memory else { return diff }
+        let before = Dictionary(uniqueKeysWithValues: diff.before.days.map { ($0.id, $0) })
+        var after = diff.after
+        var context: GeneratorContext?
+        for i in after.days.indices {
+            guard let prior = before[after.days[i].id], prior.kind == after.days[i].kind,
+                  after.days[i].durationMinutes != prior.durationMinutes else { continue }
+            let ctx = context ?? buildGeneratorContext(memory: memory, today: Date())
+            context = ctx
+            after.days[i] = fit(after.days[i], in: after, from: prior.durationMinutes, memory: memory, context: ctx)
+        }
+        return PlanDiff(before: diff.before, after: after, edits: diff.edits, reasoning: diff.reasoning)
+    }
+
+    /// `day` with its workout fitted to its minutes (user model 2.22). `from`
+    /// is the length the workout it holds was built for. When the generator
+    /// gives that workout again, the day is built at the new length. When it
+    /// does not, something else shaped the session (an edit, a travel day, a
+    /// support sport), so trailing rows give way and the rest stays. A saved
+    /// workout or a picked routine is left alone.
+    func fit(_ day: DayPlan, in plan: WeekPlan, from: Int?,
+             memory: TrainingMemory, context: GeneratorContext) -> DayPlan {
+        guard day.kind == .lift, day.routineId == nil, let workout = day.generatedWorkout,
+              !workout.exercises.isEmpty,
+              savedDates(of: day, in: plan, overrides: overrides).isEmpty else { return day }
+        func rebuilt(_ minutes: Int?) -> GeneratedWorkout? {
+            Planner.rebuildLift(day, in: plan, minutes: minutes, memory: memory,
+                                tone: overrides.weekTone, deloadWeek: isArcDeloadWeek,
+                                recentlyPicked: recentPicks?.recentlyPickedIds() ?? [], context: context)
+        }
+        func rows(_ w: GeneratedWorkout?) -> [String]? {
+            w?.exercises.map { "\($0.exerciseId) \($0.sets) \($0.reps)" }
+        }
+        var out = day
+        if !day.travel, rows(rebuilt(from)) == rows(workout) {
+            guard let fitted = rebuilt(day.durationMinutes), !fitted.exercises.isEmpty else { return day }
+            out.generatedWorkout = fitted
+            out.title = fitted.title
+        } else if let minutes = day.durationMinutes {
+            out.generatedWorkout = AuthoredRoutine.trimmed(workout, toMinutes: minutes)
+        }
+        return out
+    }
+
     /// The session details that apply to what `day` shows.
     private func details(of day: DayPlan, in plan: WeekPlan, overrides o: WeekOverrides) -> DayDetails? {
         detailDates(of: day, in: plan).lazy.compactMap { o.details(on: $0) }.first { $0.fits(day) }

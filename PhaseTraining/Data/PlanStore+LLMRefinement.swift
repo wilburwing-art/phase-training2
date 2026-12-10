@@ -276,7 +276,8 @@ extension PlanStore {
                 liftIndex: liftIndex,
                 totalLifts: liftDays.count,
                 memory: memory, profile: profile, hashSeed: seed,
-                context: context, strategy: strategy
+                context: context, strategy: strategy,
+                dayMinutes: day.durationMinutes
             )
         default:
             return nil

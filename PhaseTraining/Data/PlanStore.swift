@@ -607,7 +607,7 @@ final class PlanStore: ObservableObject {
     func applyAccepted(_ diff: PlanDiff) {
         guard !diff.isNoop else { return }
         updateOverrides { o in record(diff.edits, on: diff.before, to: &o) }
-        apply(diff)
+        apply(fittingShortened(diff))
     }
 
     /// Commit a coach proposal to the week as it stands now. The card's own
@@ -997,7 +997,8 @@ final class PlanStore: ObservableObject {
                 hashSeed: memory.planInputsHash,
                 recentlyPicked: recentIds.subtracting(existing.exercises.map(\.exerciseId)),
                 context: ctx,
-                date: day.date
+                date: day.date,
+                dayMinutes: day.durationMinutes
             )
             plan.days[idx].generatedWorkout = workout
             plan.days[idx].title = workout.title

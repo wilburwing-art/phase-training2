@@ -89,7 +89,12 @@ extension PlanStore {
         // saved workout the user missed moves with its day.
         let moved = replayAutoMoves(in: pWithCustoms, memory: memory, today: today)
         // User model 2.18: last, because a moved day reads its missed day's.
-        let built = applyDetails(to: moved)
+        let detailed = applyDetails(to: moved)
+        // User model 2.22: and a shortened lift gets a workout that fits.
+        var built = detailed
+        for i in built.days.indices where built.days[i].durationMinutes != nil {
+            built.days[i] = fit(detailed.days[i], in: detailed, from: nil, memory: memory, context: context)
+        }
         self.plan = built
         savePlan()
         // PR 4: snapshot every generated plan into history (idempotent by
@@ -297,7 +302,8 @@ extension PlanStore {
                 profile: profile,
                 hashSeed: seed,
                 recentlyPicked: recentIds,
-                context: context
+                context: context,
+                dayMinutes: day.durationMinutes
             )
         case .rest, .sport, .event:
             return nil
