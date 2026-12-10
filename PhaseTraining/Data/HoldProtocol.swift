@@ -37,6 +37,12 @@ struct HoldProtocol: Equatable {
         if let m = match(#"^(\d+)(?:\s*-\s*\d+)*\s*x\s*(\d+)\s*"# + unit, s), let n = m[0], let on = m[1] {
             return HoldProtocol(onSeconds: on, reps: n, perSide: perSide)
         }
+        // A count, then the hold each rep carries: "8-10 per side, 2 sec hold".
+        // "hold" is required so "10 reps, 30 sec rest" stays untimed.
+        if let m = match(#"^(\d+)(?:\s*-\s*\d+)*[^,\d]*,\s*(\d+)\s*"# + unit + #"\s*holds?\b"#, s),
+           let n = m[0], let on = m[1] {
+            return HoldProtocol(onSeconds: on, reps: n, perSide: perSide)
+        }
         // A single hold: "8s hold", "45 sec hold", "30-60 sec", "7-10 sec".
         if let m = match(#"^(\d+)(?:\s*-\s*\d+)?\s*"# + unit, s), let on = m[0] {
             return HoldProtocol(onSeconds: on, perSide: perSide)

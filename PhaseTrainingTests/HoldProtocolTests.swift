@@ -19,6 +19,9 @@ final class HoldProtocolTests: XCTestCase {
         XCTAssertEqual(HoldProtocol.parse("8-10 x 5 sec"), HoldProtocol(onSeconds: 5, reps: 8))
         XCTAssertEqual(HoldProtocol.parse("8-6-4 x 10 sec holds per side"),
                        HoldProtocol(onSeconds: 10, reps: 8, perSide: true))
+        XCTAssertEqual(HoldProtocol.parse("8-10 per side, 2 sec hold"),
+                       HoldProtocol(onSeconds: 2, reps: 8, perSide: true))
+        XCTAssertNil(HoldProtocol.parse("10 reps, 30 sec rest"), "a rest is not a hold")
     }
 
     func test_notTimed() {
