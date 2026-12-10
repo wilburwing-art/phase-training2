@@ -183,6 +183,11 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         XCTAssertEqual(out.days[1].date, plan.days[1].date)
         XCTAssertTrue(out.days[1].generatedReason?.hasPrefix("authored · Moved from Mon: ") ?? false,
                       out.days[1].generatedReason ?? "nil")
+        // Both days say why, in a line the app shows (user model 2.8).
+        XCTAssertEqual(DayReason.line(for: out.days[1]),
+                       out.attendanceMoves.map { "Moved from Mon: " + $0[0].reason })
+        XCTAssertNotNil(DayReason.line(for: out.days[1]))
+        XCTAssertNotNil(DayReason.line(for: out.days[0]))
 
         XCTAssertEqual(out.days[0].kind, .rest)
         XCTAssertEqual(out.days[0].date, source.date)

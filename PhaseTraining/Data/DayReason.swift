@@ -26,7 +26,7 @@ enum DayReason {
     static let sentenceOpeners: [String] = [
         "You ", "Your ", "Rest. ", "Recovery day", "Couldn't fit",
         "Event you scheduled", "Tapering before", "Easing into",
-        "Recovering from", "Going light before", "A sample of",
+        "Recovering from", "Going light before", "A sample of", "Moved from ",
     ]
 
     /// The readable part of `day.generatedReason`, or nil when none is.
