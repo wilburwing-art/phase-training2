@@ -18,15 +18,25 @@
 // goes from X to Y" reads. Same constants as eval-rig's fleet truth
 // (src/fleet/readiness.ts), which are the textbook 42/7 defaults; the fleet
 // therefore checks this implementation, not whether 42/7 fits real lifters.
-// That is the in-app review's job.
+// That is the in-app review's job. The constants live in `FormParams` so the
+// user model (PLAN-user-model.md part 2) can run one curve per quality and
+// swap in fitted strength constants; every existing caller stays on `.prior`.
 
 import Foundation
 
+/// The three constants of one fitness-fatigue curve. `prior` is the
+/// textbook 42/7 days with gain 3 that every curve starts on; per-user fits
+/// (user model 1.4) replace it for one quality at a time.
+struct FormParams: Codable, Equatable, Hashable, Sendable {
+    var fitnessDays: Double
+    var fatigueDays: Double
+    var gain: Double
+
+    static let prior = FormParams(fitnessDays: 42, fatigueDays: 7, gain: 3)
+}
+
 enum FormModel {
 
-    static let fitnessDays = 42.0
-    static let fatigueDays = 7.0
-    static let gain = 3.0
     /// Starting fitness and fatigue, in hours a day: about four hours a week,
     /// so a window opens near neutral form rather than at zero fitness.
     static let initialLoad = 0.5
@@ -34,29 +44,38 @@ enum FormModel {
     /// fitness term has mostly forgotten `initialLoad`.
     static let windowDays = 120
 
-    private static let fitnessK = 1 - exp(-1 / fitnessDays)
-    private static let fatigueK = 1 - exp(-1 / fatigueDays)
-
-    static func form(fitness: Double, fatigue: Double) -> Double {
-        1 / (1 + exp(-gain * (fitness - fatigue) / (fitness + 0.1)))
+    static func form(fitness: Double, fatigue: Double, params: FormParams = .prior) -> Double {
+        1 / (1 + exp(-params.gain * (fitness - fatigue) / (fitness + 0.1)))
     }
 
     /// Form at the start of `date`'s day from events before that day. Events
     /// on or after the day are ignored; several events on one day add up.
     /// Nil when no event falls inside the window.
     static func form(events: [ReadinessEvent], at date: Date,
+                     params: FormParams = .prior,
+                     calendar: Calendar = .current) -> Double? {
+        form(hours: events.map { ($0.startTime, $0.duration / 3600) },
+             at: date, params: params, calendar: calendar)
+    }
+
+    /// Same curve over (time, hours) pairs. Shared with `QualityForm`, which
+    /// feeds one quality's minutes at a time.
+    static func form(hours: [(date: Date, hours: Double)], at date: Date,
+                     params: FormParams = .prior,
                      calendar: Calendar = .current) -> Double? {
         let target = calendar.startOfDay(for: date)
         guard let first = calendar.date(byAdding: .day, value: -windowDays, to: target) else { return nil }
 
         var hoursByDay: [Date: Double] = [:]
-        for e in events {
-            let day = calendar.startOfDay(for: e.startTime)
+        for (time, h) in hours {
+            let day = calendar.startOfDay(for: time)
             guard day >= first, day < target else { continue }
-            hoursByDay[day, default: 0] += e.duration / 3600
+            hoursByDay[day, default: 0] += h
         }
         guard !hoursByDay.isEmpty else { return nil }
 
+        let fitnessK = 1 - exp(-1 / params.fitnessDays)
+        let fatigueK = 1 - exp(-1 / params.fatigueDays)
         var fitness = initialLoad
         var fatigue = initialLoad
         var day = first
@@ -67,6 +86,6 @@ enum FormModel {
             guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
             day = next
         }
-        return form(fitness: fitness, fatigue: fatigue)
+        return form(fitness: fitness, fatigue: fatigue, params: params)
     }
 }
