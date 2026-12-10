@@ -177,7 +177,7 @@ final class PlanStore: ObservableObject {
     var importedWorkoutsProvider: () -> [ImportedWorkout] = {
         UserDatabase.defaultStore().recentImportedWorkouts(within: FormModel.windowDays)
     }
-    /// PR 8 — count of mid-week reshuffles (missed + abandoned)
+    /// PR 8 — count of mid-week reshuffles (missed days)
     /// applied in the current week. Resets on weekly rollover.
     /// Spec §3 rule 5 caps at 2/week.
     @Published var midWeekReshuffleCount: Int

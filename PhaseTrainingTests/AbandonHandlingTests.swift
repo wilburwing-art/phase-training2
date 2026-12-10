@@ -6,9 +6,6 @@
 //   - SessionStore.saveAbandoned records an entry below the 70%
 //     threshold (via the onAbandonRecorded hook) and NOT at/above it.
 //   - PlanStore.recordAbandonment: idempotent per day, 90-day trim.
-//   - PlanStore.proposeAbandonReshuffle: shares the 2/week budget with
-//     misses, honors the drop rule, and proposes a move when a clean
-//     rest day exists.
 //
 // Glue mirrors PlanStoreMissedWorkoutTests (PR 8's test shape).
 
@@ -30,24 +27,6 @@ final class AbandonHandlingTests: XCTestCase {
         var c = DateComponents()
         c.year = 2026; c.month = 5; c.day = 11
         return Calendar.current.date(from: c)!
-    }
-
-    private func makePlan(_ kinds: [DayKind]) -> WeekPlan {
-        precondition(kinds.count == 7)
-        let cal = Calendar.current
-        let start = monday()
-        let days = (0..<7).map { i -> DayPlan in
-            let kind = kinds[i]
-            let title = kind == .lift ? "Push day" : kind == .sport ? "Climb" : "Rest"
-            return DayPlan(
-                date: cal.date(byAdding: .day, value: i, to: start) ?? start,
-                kind: kind, title: title, routineId: nil,
-                generatedWorkout: kind == .lift ? GeneratedWorkout(
-                    title: title, summary: "", exercises: [],
-                    estimatedMinutes: 60, provenance: "") : nil
-            )
-        }
-        return WeekPlan(days: days, generatedAt: Date(), inputsHash: "test")
     }
 
     /// ActiveSession with `done` of `total` sets marked done.
@@ -159,57 +138,6 @@ final class AbandonHandlingTests: XCTestCase {
             completionRatio: 0.5, note: "replaced"))
         XCTAssertEqual(store.abandonedWorkouts.count, 1)
         XCTAssertEqual(store.abandonedWorkouts.first?.reason, .other)
-    }
-
-    // MARK: - Reactive reshuffle
-
-    func test_proposeAbandonReshuffle_movesToLaterRestDay() {
-        let wed = monday().addingTimeInterval(2 * 86_400)
-        let store = freshStore(today: wed)
-        store.setPlan(makePlan([.lift, .rest, .lift, .rest, .rest, .rest, .rest]))
-        let entry = AbandonedWorkoutEntry(
-            date: wed, plannedTitle: "Push day", reason: .feltOff, completionRatio: 0.3)
-        let diff = store.proposeAbandonReshuffle(entry: entry, now: wed)
-        XCTAssertNotNil(diff)
-        // Target must be a future rest day.
-        guard case .move(_, let toDate)? = diff?.edits.first else {
-            return XCTFail("expected a .move edit")
-        }
-        let thursday = monday().addingTimeInterval(3 * 86_400)
-        XCTAssertEqual(Calendar.current.startOfDay(for: toDate),
-                       Calendar.current.startOfDay(for: thursday))
-    }
-
-    func test_proposeAbandonReshuffle_nilWhenBudgetExhausted() {
-        let wed = monday().addingTimeInterval(2 * 86_400)
-        let store = freshStore(today: wed)
-        store.setPlan(makePlan([.lift, .rest, .lift, .rest, .rest, .rest, .rest]))
-        store.midWeekReshuffleCount = PlanStore.weeklyReshuffleCap
-        let entry = AbandonedWorkoutEntry(
-            date: wed, plannedTitle: "Push day", reason: .feltOff, completionRatio: 0.3)
-        XCTAssertNil(store.proposeAbandonReshuffle(entry: entry, now: wed))
-    }
-
-    func test_proposeAbandonReshuffle_nilAtDropRule() {
-        // 4+ planned lift days → drop, don't crowd (spec §3 rule 1).
-        let wed = monday().addingTimeInterval(2 * 86_400)
-        let store = freshStore(today: wed)
-        store.setPlan(makePlan([.lift, .lift, .lift, .lift, .rest, .rest, .rest]))
-        let entry = AbandonedWorkoutEntry(
-            date: wed, plannedTitle: "Push day", reason: .feltOff, completionRatio: 0.3)
-        XCTAssertNil(store.proposeAbandonReshuffle(entry: entry, now: wed))
-    }
-
-    func test_applyAbandonReshuffle_bumpsSharedReshuffleCounter() {
-        let wed = monday().addingTimeInterval(2 * 86_400)
-        let store = freshStore(today: wed)
-        store.setPlan(makePlan([.lift, .rest, .lift, .rest, .rest, .rest, .rest]))
-        let entry = AbandonedWorkoutEntry(
-            date: wed, plannedTitle: "Push day", reason: .feltOff, completionRatio: 0.3)
-        let diff = store.proposeAbandonReshuffle(entry: entry, now: wed)
-        XCTAssertNotNil(diff)
-        store.applyAbandonReshuffle(diff!, entry: entry, now: wed)
-        XCTAssertEqual(store.midWeekReshuffleCount, 1)
     }
 
     // MARK: - Backup envelope round-trip

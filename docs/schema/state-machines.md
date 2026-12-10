@@ -26,7 +26,7 @@ stateDiagram-v2
     Active --> ratio: Stop early, saveAbandoned
     ratio --> Saved: 70% or more of sets done
     ratio --> Abandoned: under 70%
-    state "Saved + AbandonedWorkoutEntry<br/>(reshuffle offer)" as Abandoned
+    state "Saved + AbandonedWorkoutEntry" as Abandoned
     Saved --> kind: onSessionSaved, DayOutcome.derive
     Abandoned --> kind
     kind --> asPlanned: every planned exercise, no swaps
