@@ -335,6 +335,16 @@ extension WeekOverrides {
         }.count
     }
 
+    /// Keep `plan`'s kinds on every day these overrides do not book (user
+    /// model 2.14). Call after booking the edited days.
+    mutating func hold(_ plan: WeekPlan, calendar: Calendar = .current) {
+        heldDeal = plan.deal.map { deal in
+            var held = deal
+            held.liftCount = liftCount(with: deal, on: plan.days.map(\.date), calendar: calendar)
+            return held
+        }
+    }
+
     /// CustomRoutine.id selected for `date`, if any.
     func customRoutineId(for date: Date, calendar: Calendar = .current) -> String? {
         for (k, v) in customRoutineByDate where calendar.isDate(k, inSameDayAs: date) {

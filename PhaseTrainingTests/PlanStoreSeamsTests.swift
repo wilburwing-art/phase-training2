@@ -317,6 +317,102 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertEqual(store.plan?.days.map(\.kind), days.map(\.kind))
     }
 
+    // MARK: - 2.16 Coach edits survive a rebuild
+
+    private func accept(_ edits: [PlanEdit], in store: PlanStore) throws {
+        store.applyAccepted(try XCTUnwrap(store.propose(edits)))
+    }
+
+    func test_acceptedMove_survivesARebuild() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        try accept([.move(dayId: days[1].id, toDate: days[4].date)], in: store)
+
+        _ = store.generate(from: memory, today: monday())
+
+        XCTAssertEqual(store.plan?.days.map(\.kind), [.sport, .rest, .rest, .sport, .lift, .lift, .rest])
+        XCTAssertEqual(day(store, days[4].date)?.title, days[1].title)
+    }
+
+    /// Every edit on every day: a rebuild shows the kinds the user accepted.
+    /// Skips weeks the planner must change: three hard days in a row, or no
+    /// rest day.
+    func test_acceptedEdits_keepTheirKindsAfterARebuild() throws {
+        var checked = 0
+        var failures: [String] = []
+        let climbing = try XCTUnwrap(Sport.resolve(slug: "climbing"))
+        for slug in ["trail-running", "alpine-skiing"] {
+            for season in [SeasonPhase.offSeason, .inSeason] {
+                for lifts in 2...4 {
+                    let memory = try sportMemory(slug, season, lifts: lifts)
+                    let first = makeStore().generate(from: memory, today: monday()).days
+                    for i in first.indices {
+                        let edits: [(String, (DayPlan, [DayPlan]) -> [PlanEdit])] = [
+                            ("lift", { d, _ in [.addSession(date: d.date, kind: .lift, title: "Lift", routineId: nil, sport: nil, note: nil)] }),
+                            ("sport", { d, _ in [.swapKind(dayId: d.id, to: .sport, title: "Climb", routineId: nil, sport: climbing, note: nil)] }),
+                            ("rest", { d, _ in [.removeSession(dayId: d.id)] }),
+                            ("event", { d, _ in [.protectDay(dayId: d.id, eventTitle: "Wedding")] }),
+                            ("move", { d, all in [.move(dayId: d.id, toDate: all[(i + 2) % 7].date)] }),
+                            ("move and rest", { d, all in [.move(dayId: d.id, toDate: all[(i + 3) % 7].date), .removeSession(dayId: d.id)] }),
+                        ]
+                        for (name, make) in edits {
+                            let store = makeStore()
+                            let days = store.generate(from: memory, today: monday()).days
+                            let diff = try XCTUnwrap(store.propose(make(days[i], days)))
+                            store.applyAccepted(diff)
+                            let want = try XCTUnwrap(store.plan)
+                            guard !CNSBudgetEngine.violates(want), want.days.contains(where: { $0.kind == .rest }) else { continue }
+                            let got = store.generate(from: memory, today: monday())
+                            checked += 1
+                            if got.days.map(\.kind) != want.days.map(\.kind) || (name == "sport" && got.days[i].sport != climbing)
+                                || (name == "event" && got.days[i].title != "Wedding") {
+                                failures.append("\(slug) \(season) \(lifts) lifts, \(name) \(i): \(want.days.map(\.kind.rawValue)) -> \(got.days.map(\.kind.rawValue))")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 200)
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) of \(checked):\n" + failures.prefix(20).joined(separator: "\n"))
+    }
+
+    /// An event or a day off outranks a day override, so an accepted edit has
+    /// to replace it.
+    func test_acceptedEdits_replaceAnEventAndADayOff() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        store.updateOverrides(memory: memory, today: monday()) { o in
+            o.events.append(WeekEvent(date: days[0].date, title: "Long run", kind: .sportSession, sport: memory.primarySport))
+            o.events.append(WeekEvent(date: days[6].date, title: "Race", kind: .race, sport: nil, intensity: .light))
+            o.unavailableDays = [Weekday.from(date: days[2].date)]
+        }
+        let week = try XCTUnwrap(store.plan).days
+        try accept([.removeSession(dayId: week[0].id),
+                    .addSession(date: week[2].date, kind: .lift, title: "Lift", routineId: nil, sport: nil, note: nil),
+                    .move(dayId: week[6].id, toDate: week[4].date)], in: store)
+
+        _ = store.generate(from: memory, today: monday())
+
+        let after = try XCTUnwrap(store.plan).days
+        XCTAssertEqual(after[0].kind, .rest)
+        XCTAssertEqual(after[2].kind, .lift)
+        XCTAssertEqual(after[4].title, "Race")
+        XCTAssertNotEqual(after[6].kind, .event)
+    }
+
+    /// Minutes have no override yet, so a shortened day leaves the week free.
+    func test_acceptedShorten_holdsNothing() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        try accept([.shorten(dayId: days[1].id, toMinutes: 30)], in: store)
+        XCTAssertNil(store.overrides.heldDeal)
+        XCTAssertTrue(store.overrides.dayOverrides.isEmpty)
+    }
+
     /// Overrides and plans saved before 2.14 decode without the new fields.
     func test_heldDeal_legacyPayloadsDecode() throws {
         let memory = skiMemory()

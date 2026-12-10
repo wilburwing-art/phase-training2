@@ -721,6 +721,34 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .rest, "\(kinds(w.store))")
     }
 
+    // MARK: - 2.16 Coach edits on a moved lift
+
+    /// Removing a saved workout that had moved by itself must not bring it
+    /// back, on its new day or on the missed one.
+    func test_acceptedRemovalOfAMovedSavedWorkout_staysRemoved() throws {
+        let w = try movedSavedWeek()
+        let moved = try XCTUnwrap(dayOn(w.to, in: w.store))
+        let diff = try XCTUnwrap(w.store.propose([.removeSession(dayId: moved.id)]))
+
+        w.store.applyAccepted(diff)
+        w.store.generate(from: rebuildMemory(), today: w.now)
+
+        XCTAssertEqual(dayOn(w.missed, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+    }
+
+    func test_acceptedMoveOfAMovedSavedWorkout_takesItToTheNewDay() throws {
+        let w = try movedSavedWeek()
+        let moved = try XCTUnwrap(dayOn(w.to, in: w.store))
+        let diff = try XCTUnwrap(w.store.propose([.move(dayId: moved.id, toDate: w.target)]))
+
+        w.store.applyAccepted(diff)
+        w.store.generate(from: rebuildMemory(), today: w.now)
+
+        XCTAssertEqual(dayOn(w.missed, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.target, in: w.store)?.title, "Saved a")
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no

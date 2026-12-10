@@ -3,8 +3,8 @@
 // Renders below an assistant bubble whose CoachMessage carries a proposal.
 // Resolves the proposal into a [PlanEdit] against the current plan, computes
 // a PlanDiff via PlanStore.propose, shows the affected days before/after,
-// and routes Apply through PlanStore.apply(_:) — the same seam the manual
-// edit affordances use. Reject just records the status; no side effect.
+// and routes Apply through PlanStore.applyAccepted(_:), which also
+// records the edits so a rebuild keeps them. Reject just records the status; no side effect.
 
 import SwiftUI
 
@@ -128,7 +128,7 @@ struct MiniPlanDiffCard: View {
         guard !isApplying else { return }
         isApplying = true
         guard let diff = resolvedDiff else { return }
-        planStore.apply(diff)
+        planStore.applyAccepted(diff)
         conv.setProposalStatus(messageId: messageId, .applied)
         let haptic = UIImpactFeedbackGenerator(style: .medium)
         haptic.impactOccurred()

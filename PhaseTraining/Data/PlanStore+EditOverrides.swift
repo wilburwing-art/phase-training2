@@ -1,0 +1,192 @@
+// PlanStore+EditOverrides.swift
+//
+// Writes a plan edit into the week's overrides so a rebuild keeps it: the
+// Week-tab drag (`swap`) and the coach edits the user accepts.
+
+import Foundation
+
+extension PlanStore {
+    /// Record `edits`, replayed in order from `before`, as overrides (user
+    /// model 2.16). Each edit reads the week the earlier ones left.
+    func record(_ edits: [PlanEdit], on before: WeekPlan, to o: inout WeekOverrides) {
+        let cal = Calendar.current
+        var week = before
+        var changed = false
+        for edit in edits {
+            func day(_ id: UUID) -> DayPlan? { week.days.first { $0.id == id } }
+            switch edit {
+            case .move(let id, let toDate):
+                if let source = day(id),
+                   let target = week.days.first(where: { cal.isDate($0.date, inSameDayAs: toDate) }),
+                   source.id != target.id {
+                    recordMove(source, target, in: week, to: &o)
+                    changed = true
+                }
+            case .swapKind(let id, let kind, let title, _, let sport, _):
+                if let day = day(id) {
+                    changed = recordKind(kind, title: title, sport: sport, on: day, in: week, to: &o) || changed
+                }
+            case .addSession(let date, let kind, let title, _, let sport, _):
+                if let day = week.days.first(where: { cal.isDate($0.date, inSameDayAs: date) }) {
+                    changed = recordKind(kind, title: title, sport: sport, on: day, in: week, to: &o) || changed
+                }
+            case .protectDay(let id, let title):
+                if let day = day(id) {
+                    changed = recordKind(.event, title: title, sport: nil, on: day, in: week, to: &o) || changed
+                }
+            case .removeSession(let id):
+                if let day = day(id) {
+                    changed = recordKind(.rest, title: "Rest", sport: nil, on: day, in: week, to: &o) || changed
+                }
+            case .shorten:
+                break
+            }
+            Self.applyEdit(edit, to: &week)
+        }
+        if changed { o.hold(before, calendar: cal) }
+    }
+
+    /// A drag's overrides, for a move the user accepted. An event moves with
+    /// its day, and a day off gives way, because either would outrank the
+    /// moved kind in the rebuild.
+    private func recordMove(_ source: DayPlan, _ target: DayPlan, in plan: WeekPlan, to o: inout WeekOverrides) {
+        let cal = Calendar.current
+        for i in o.events.indices {
+            if cal.isDate(o.events[i].date, inSameDayAs: source.date) {
+                o.events[i].date = cal.startOfDay(for: target.date)
+            } else if cal.isDate(o.events[i].date, inSameDayAs: target.date) {
+                o.events[i].date = cal.startOfDay(for: source.date)
+            }
+        }
+        for day in [source, target] { o.unavailableDays.remove(Weekday.from(date: day.date, calendar: cal)) }
+        recordSwap(source, target, in: plan, to: &o)
+        // The event is what books its day, so removing it later frees the day.
+        for day in [source, target] where !o.events(on: day.date, calendar: cal).isEmpty {
+            o.dayOverrides = o.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: day.date) }
+        }
+    }
+
+    /// Book `kind` on `day`, replacing the event, day off or saved workout
+    /// there. Returns false when the day already has the kind, which the held
+    /// week keeps. An event is stored as a light race, which brings no taper.
+    private func recordKind(_ kind: DayKind, title: String, sport: Sport?, on day: DayPlan,
+                            in plan: WeekPlan, to o: inout WeekOverrides) -> Bool {
+        let cal = Calendar.current
+        let sameKind = kind == day.kind
+        if sameKind, kind == .lift || kind == .rest || (kind == .sport && (sport == nil || sport == day.sport)) {
+            return false
+        }
+        let date = cal.startOfDay(for: day.date)
+        if day.kind == .lift {
+            let saved = savedDates(of: day, in: plan, overrides: o)
+            restDaysLeft(by: [day], dates: [date], vacated: saved, in: plan, overrides: o)
+                .forEach { pinRest($0, to: &o) }
+            saved.forEach { o.setSavedWorkout(nil, for: $0, calendar: cal) }
+        }
+        o.events.removeAll { cal.isDate($0.date, inSameDayAs: date) }
+        o.dayOverrides = o.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: date) }
+        o.setKeptLiftIndex(nil, for: date, calendar: cal)
+        if kind != .rest { o.unavailableDays.remove(Weekday.from(date: date, calendar: cal)) }
+        switch kind {
+        case .rest:  o.dayOverrides[date] = .rest
+        case .lift:  o.dayOverrides[date] = .lift()
+        case .sport: o.dayOverrides[date] = .sport(sportSlug: sport?.slug)
+        case .event: o.events.append(WeekEvent(date: date, title: title, kind: .race, sport: nil, intensity: .light))
+        }
+        return true
+    }
+
+    /// Trade two days' kinds, sessions and saved workouts. The caller holds
+    /// the rest of the week (`WeekOverrides.hold`).
+    func recordSwap(_ source: DayPlan, _ target: DayPlan, in plan: WeekPlan, to o: inout WeekOverrides) {
+        let cal = Calendar.current
+        // A plan saved without lift indices (a test seed, or any day the
+        // planner did not stamp) falls back to the day's position among the
+        // week's lifts, which is how the planner assigns indices to an
+        // unmoved week.
+        let liftDays = plan.days.filter { $0.kind == .lift }.sorted { $0.date < $1.date }
+        func keptIndex(_ day: DayPlan) -> Int? {
+            guard day.kind == .lift else { return nil }
+            return day.liftIndex ?? liftDays.firstIndex { cal.isDate($0.date, inSameDayAs: day.date) }
+        }
+        // A saved workout goes with its day (user model 2.15). It turns the
+        // day it lands on into a lift, so it stays off events and days off.
+        func takesSaved(_ day: DayPlan) -> Bool {
+            day.kind == .lift
+                || (o.events(on: day.date, calendar: cal).isEmpty
+                    && !o.unavailableDays.contains(Weekday.from(date: day.date, calendar: cal)))
+        }
+        let savedToTarget = takesSaved(target) ? savedDates(of: source, in: plan, overrides: o) : []
+        let savedToSource = takesSaved(source) ? savedDates(of: target, in: plan, overrides: o) : []
+        let vacated = savedToTarget + savedToSource
+
+        restDaysLeft(by: [source, target], dates: [source.date, target.date], vacated: vacated,
+                     in: plan, overrides: o).forEach { pinRest($0, to: &o) }
+        o.dayOverrides[cal.startOfDay(for: source.date)] = .from(plan: target)
+        o.dayOverrides[cal.startOfDay(for: target.date)] = .from(plan: source)
+        // Each side keeps the session it carried; a day that is no longer
+        // a lift drops any index it held.
+        o.setKeptLiftIndex(keptIndex(target), for: source.date, calendar: cal)
+        o.setKeptLiftIndex(keptIndex(source), for: target.date, calendar: cal)
+        let forTarget = savedToTarget.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
+        let forSource = savedToSource.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
+        for date in vacated { o.setSavedWorkout(nil, for: date, calendar: cal) }
+        if let forTarget { o.setSavedWorkout(forTarget, for: target.date, calendar: cal) }
+        if let forSource { o.setSavedWorkout(forSource, for: source.date, calendar: cal) }
+    }
+
+    private func pinRest(_ date: Date, to o: inout WeekOverrides) {
+        o.dayOverrides[Calendar.current.startOfDay(for: date)] = .rest
+        o.setKeptLiftIndex(nil, for: date)
+    }
+
+    /// Dates holding the saved workout `day` shows. One that moved by itself
+    /// still has its entry on the missed day, which the plan shows at rest.
+    private func savedDates(of day: DayPlan, in plan: WeekPlan, overrides o: WeekOverrides) -> [Date] {
+        let cal = Calendar.current
+        guard day.kind == .lift else { return [] }
+        let missed = missedWorkouts.filter { entry in
+            guard let auto = entry.auto, auto.movedDayId == day.id, auto.undoneAt == nil,
+                  case .reshuffledTo = entry.resolution else { return false }
+            return plan.days.contains { cal.isDate($0.date, inSameDayAs: entry.date) && $0.kind == .rest }
+        }.map(\.date)
+        return ([day.date] + missed).filter { o.customRoutineId(for: $0, calendar: cal) != nil }
+    }
+
+    /// Days the lifts among `edited` already left, which a rebuild would set a
+    /// lift on again once `dates` are booked: the weak day attendance placement
+    /// moved one from (user model 2.11) and the missed day one moved from by
+    /// itself (2.12). `vacated` are the dates whose saved workout the edit takes.
+    private func restDaysLeft(by edited: [DayPlan], dates: [Date], vacated: [Date],
+                              in plan: WeekPlan, overrides o: WeekOverrides) -> [Date] {
+        let cal = Calendar.current
+        let lifts = edited.filter { $0.kind == .lift }
+        func isEdited(_ date: Date) -> Bool { dates.contains { cal.isDate($0, inSameDayAs: date) } }
+        func rests(_ date: Date) -> Bool {
+            plan.days.first { cal.isDate($0.date, inSameDayAs: date) }?.kind == .rest
+        }
+        // A lift moved twice keeps one id, so both missed days match. A lift
+        // the user pinned on the missed day is the one that moved, so its pin
+        // gives way to rest.
+        let missedDays = missedWorkouts.filter { entry in
+            guard let auto = entry.auto, let movedDayId = auto.movedDayId, auto.undoneAt == nil,
+                  case .reshuffledTo = entry.resolution,
+                  lifts.contains(where: { $0.id == movedDayId }),
+                  !isEdited(entry.date), rests(entry.date) else { return false }
+            var others = o
+            if others.override(on: entry.date, calendar: cal)?.asKind == .lift {
+                others.dayOverrides = others.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: entry.date) }
+            }
+            if vacated.contains(where: { cal.isDate($0, inSameDayAs: entry.date) }) {
+                others.setSavedWorkout(nil, for: entry.date, calendar: cal)
+            }
+            return !others.hasAnythingFor(date: entry.date, calendar: cal)
+        }.map(\.date)
+        let weakDays = (plan.attendanceMoves ?? []).filter { move in
+            (lifts.map(\.date) + missedDays).contains { cal.isDate($0, inSameDayAs: move.to) }
+                && !isEdited(move.from) && rests(move.from)
+                && !o.hasAnythingFor(date: move.from, calendar: cal)
+        }.map(\.from)
+        return weakDays + missedDays
+    }
+}
