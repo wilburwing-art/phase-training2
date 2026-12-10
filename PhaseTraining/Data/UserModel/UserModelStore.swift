@@ -53,8 +53,8 @@ struct ModelCorrection: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// One lift-trend prediction frozen at plan rollover, scored against the next
-/// logged e1RM for that lift.
+/// One lift-trend prediction frozen at the first foreground of each training
+/// week, scored against the next logged e1RM for that lift.
 struct FrozenLiftPrediction: Codable, Equatable, Identifiable, Sendable {
     var id: UUID
     var lift: StrengthStandards.CanonicalLift

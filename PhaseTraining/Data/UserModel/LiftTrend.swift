@@ -44,15 +44,38 @@ struct LiftTrend: Sendable {
 
     // MARK: - State
 
-    private let byLift: [StrengthStandards.CanonicalLift: [StrengthObservation]]
+    private enum Source: Sendable {
+        case observations([StrengthStandards.CanonicalLift: [StrengthObservation]])
+        /// Raw sets, exclusions already dropped. Weekly top sets are taken per
+        /// prediction date, so a heavier set later in that week cannot replace
+        /// the week's observation.
+        case sets([LoadSet], Calendar)
+    }
+
+    private let source: Source
 
     init(observations: [StrengthObservation]) {
-        byLift = Dictionary(grouping: observations, by: \.lift)
+        source = .observations(Dictionary(grouping: observations, by: \.lift))
     }
 
     init(sets: [LoadSet], isExcluded: (Date) -> Bool = { _ in false }, calendar: Calendar = .current) {
-        self.init(observations: StrengthRateFit.weeklyTopSets(sets: sets, isExcluded: isExcluded,
-                                                              calendar: calendar))
+        source = .sets(sets.filter { !isExcluded($0.date) }, calendar)
+    }
+
+    /// `lift`'s observations dated on or before `date`, oldest first.
+    private func observations(lift: StrengthStandards.CanonicalLift, through date: Date) -> [StrengthObservation] {
+        switch source {
+        case .observations(let byLift):
+            return (byLift[lift] ?? []).filter { $0.date <= date }.sorted { $0.date < $1.date }
+        case .sets(let sets, let calendar):
+            return StrengthRateFit.weeklyTopSets(sets: sets.filter { $0.date <= date }, calendar: calendar)
+                .filter { $0.lift == lift }
+        }
+    }
+
+    /// The latest observation for `lift` dated on or before `date`.
+    func latest(lift: StrengthStandards.CanonicalLift, at date: Date) -> StrengthObservation? {
+        observations(lift: lift, through: date).last
     }
 
     // MARK: - Prediction
@@ -62,7 +85,7 @@ struct LiftTrend: Sendable {
     /// span less than a day.
     func predict(lift: StrengthStandards.CanonicalLift, at date: Date) -> LiftTrendBand? {
         let windowStart = date.addingTimeInterval(-Self.windowDays * Self.secondsPerDay)
-        let points = (byLift[lift] ?? []).filter { $0.date <= date && $0.date > windowStart }
+        let points = observations(lift: lift, through: date).filter { $0.date > windowStart }
         guard points.count >= Self.minPoints,
               let first = points.map(\.date).min(), let last = points.map(\.date).max(),
               last.timeIntervalSince(first) >= Self.secondsPerDay else { return nil }

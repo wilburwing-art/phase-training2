@@ -158,6 +158,25 @@ final class LiftTrendTests: XCTestCase {
         XCTAssertNil(excluded.predict(lift: .squat, at: predictAt))
     }
 
+    func test_setsPath_heavierSetLaterInThePredictionWeek_changesNothing() throws {
+        var sets: [LoadSet] = []
+        for week in 1...12 {
+            sets.append(LoadSet(date: at(7 * week), exercise: "Back Squat",
+                                weight: 200 + 2.5 * Double(week), reps: 5))
+        }
+        // Monday of week 12 is the prediction date; Thursday of the same week
+        // carries a heavier set the prediction must not see.
+        let predictAt = at(7 * 12)
+        let later = LoadSet(date: at(7 * 12 + 3), exercise: "Back Squat", weight: 300, reps: 5)
+        let before = LiftTrend(sets: sets, calendar: utc)
+        let after = LiftTrend(sets: sets + [later], calendar: utc)
+        XCTAssertEqual(try XCTUnwrap(before.predict(lift: .squat, at: predictAt)),
+                       try XCTUnwrap(after.predict(lift: .squat, at: predictAt)))
+        XCTAssertEqual(before.latest(lift: .squat, at: predictAt), after.latest(lift: .squat, at: predictAt))
+        XCTAssertEqual(after.latest(lift: .squat, at: predictAt)?.e1RM,
+                       StrengthStandards.epley1RM(weight: 230, reps: 5))
+    }
+
     // MARK: - t table
 
     func test_tQuantile_usesTheLargestTabulatedDfNotAbove() {

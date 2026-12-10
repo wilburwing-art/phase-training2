@@ -44,9 +44,8 @@ enum LiftTrendPredictions {
     /// `now`, then for each `StrengthRateFit.mainLifts` lift with no prediction
     /// (open or scored) frozen in `now`'s training week, freeze one from
     /// `LiftTrend(sets:isExcluded:calendar:).predict(lift:at: now)`.
-    /// lastValue = e1RM of the latest `weeklyTopSets` observation for the lift
-    /// dated <= now. Skip the lift when predict returns nil or there is no
-    /// last value.
+    /// lastValue = e1RM of `LiftTrend.latest(lift:at: now)`. Skip the lift
+    /// when predict returns nil or there is no last value.
     static func freeze(_ predictions: [FrozenLiftPrediction], sets: [LoadSet], now: Date,
                        isExcluded: (Date) -> Bool, calendar: Calendar) -> [FrozenLiftPrediction] {
         guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return predictions }
@@ -55,16 +54,10 @@ enum LiftTrendPredictions {
         let missing = StrengthRateFit.mainLifts.filter { !frozenThisWeek.contains($0) }
         guard !missing.isEmpty else { return next }
 
-        // Sets after `now` are dropped before the weekly top sets are taken:
-        // a heavier set later this week would otherwise replace this week's
-        // observation with one the line cannot read.
-        let known = sets.filter { $0.date <= now }
-        let observations = StrengthRateFit.weeklyTopSets(sets: known, isExcluded: isExcluded,
-                                                         calendar: calendar)
-        let trend = LiftTrend(observations: observations)
+        let trend = LiftTrend(sets: sets, isExcluded: isExcluded, calendar: calendar)
         for lift in missing {
             guard let band = trend.predict(lift: lift, at: now),
-                  let last = observations.last(where: { $0.lift == lift }) else { continue }
+                  let last = trend.latest(lift: lift, at: now) else { continue }
             next.append(FrozenLiftPrediction(lift: lift, frozenAt: now, mid: band.mid, low: band.low,
                                              high: band.high, lastValue: last.e1RM,
                                              slopePerDay: band.slopePerDay))
