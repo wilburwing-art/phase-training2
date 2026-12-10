@@ -1,0 +1,107 @@
+// LiftTrend.swift — per-lift e1RM trend with an 80% prediction band
+// (PLAN-user-model.md part 4, backlog 2026-12 user model 1.5).
+//
+// PURE. For each main lift, a recency-weighted least squares line through the
+// weekly top-set e1RM of the last 12 weeks, read at the prediction date. The
+// band is the weighted-regression prediction interval with a noise floor, so
+// a flat, noiseless history still gets a band. Nothing dated after the
+// prediction date is read: a prediction frozen at rollover can be scored
+// later without peeking (1.6).
+
+import Foundation
+
+struct LiftTrendBand: Equatable, Sendable {
+    let mid: Double
+    let low: Double
+    let high: Double
+    /// Observations inside the window that fed the line.
+    let points: Int
+}
+
+struct LiftTrend: Sendable {
+
+    // MARK: - Constants
+
+    static let windowDays = 84.0
+    /// Recency weight halves every `halfLifeDays` before the prediction date.
+    static let halfLifeDays = 42.0
+    static let minPoints = 4
+    /// The residual spread never reads below this fraction of the weighted
+    /// mean e1RM: a logged top set varies day to day.
+    static let noiseFloorFraction = 0.02
+
+    private static let secondsPerDay = 86_400.0
+
+    /// Two-sided 80% Student t quantiles, by degrees of freedom.
+    private static let tTable: [(df: Int, t: Double)] = [
+        (1, 3.078), (2, 1.886), (3, 1.638), (4, 1.533), (5, 1.476), (6, 1.440),
+        (7, 1.415), (8, 1.397), (9, 1.383), (10, 1.372), (12, 1.356), (15, 1.341),
+        (20, 1.325), (30, 1.310),
+    ]
+    private static let tAbove30 = 1.282
+
+    // MARK: - State
+
+    private let byLift: [StrengthStandards.CanonicalLift: [StrengthObservation]]
+
+    init(observations: [StrengthObservation]) {
+        byLift = Dictionary(grouping: observations, by: \.lift)
+    }
+
+    init(sets: [LoadSet], isExcluded: (Date) -> Bool = { _ in false }, calendar: Calendar = .current) {
+        self.init(observations: StrengthRateFit.weeklyTopSets(sets: sets, isExcluded: isExcluded,
+                                                              calendar: calendar))
+    }
+
+    // MARK: - Prediction
+
+    /// The trend's e1RM for `lift` at `date` with an 80% band. Nil under
+    /// `minPoints` observations in the window ending at `date`, or when they
+    /// span less than a day.
+    func predict(lift: StrengthStandards.CanonicalLift, at date: Date) -> LiftTrendBand? {
+        let windowStart = date.addingTimeInterval(-Self.windowDays * Self.secondsPerDay)
+        let points = (byLift[lift] ?? []).filter { $0.date <= date && $0.date > windowStart }
+        guard points.count >= Self.minPoints,
+              let first = points.map(\.date).min(), let last = points.map(\.date).max(),
+              last.timeIntervalSince(first) >= Self.secondsPerDay else { return nil }
+
+        let x = points.map { $0.date.timeIntervalSince(date) / Self.secondsPerDay }
+        let y = points.map(\.e1RM)
+        let w = x.map { pow(0.5, -$0 / Self.halfLifeDays) }
+        let wSum = w.reduce(0, +)
+        let v = w.map { $0 / wSum }
+
+        let xbar = zip(v, x).reduce(0) { $0 + $1.0 * $1.1 }
+        let ybar = zip(v, y).reduce(0) { $0 + $1.0 * $1.1 }
+        let d = x.map { $0 - xbar }
+        let sxx = zip(v, d).reduce(0) { $0 + $1.0 * $1.1 * $1.1 }
+        guard sxx > 0 else { return nil }
+        let sxy = (0..<points.count).reduce(0) { $0 + v[$1] * d[$1] * (y[$1] - ybar) }
+        let slope = sxy / sxx
+        let intercept = ybar - slope * xbar
+
+        let sumV2 = v.reduce(0) { $0 + $1 * $1 }
+        let nEff = 1 / sumV2
+        let residualSS = (0..<points.count).reduce(0) { acc, i in
+            let r = y[i] - (intercept + slope * x[i])
+            return acc + v[i] * r * r
+        }
+        let s2 = residualSS * nEff / max(nEff - 2, 1)
+        let s = max(sqrt(s2), Self.noiseFloorFraction * ybar)
+
+        let sumV2D2 = zip(v, d).reduce(0) { $0 + $1.0 * $1.0 * $1.1 * $1.1 }
+        let variance = s * s * (1 + sumV2 + xbar * xbar * sumV2D2 / (sxx * sxx))
+        let halfWidth = Self.tQuantile(df: max(1, Int((nEff - 2).rounded(.down)))) * sqrt(variance)
+
+        return LiftTrendBand(mid: intercept,
+                             low: max(0, intercept - halfWidth),
+                             high: intercept + halfWidth,
+                             points: points.count)
+    }
+
+    /// The largest tabulated df not above `df`; 1.282 above 30.
+    static func tQuantile(df: Int) -> Double {
+        if df > 30 { return tAbove30 }
+        return tTable.last(where: { $0.df <= df })?.t ?? tTable[0].t
+    }
+}
