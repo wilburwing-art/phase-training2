@@ -828,6 +828,110 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(w.target, in: w.store)?.title, "Saved a")
     }
 
+    // MARK: - 2.24 Booking the missed day
+
+    func test_bookingTheMissedDay_keepsTheMovedLift() throws {
+        func check(_ name: String, _ act: (PlanStore, TrainingMemory, Date, Date) throws -> Void) throws {
+            let w = try movedWeek()
+            let index = dayOn(w.to, in: w.store)?.liftIndex
+            let before = kinds(w.store)
+            try act(w.store, w.memory, w.entry.date, w.now)
+            XCTAssertFalse(w.store.canUndoAutoReshuffle(entryId: w.entry.id, now: w.now),
+                           "\(name): a rebuild would reverse the undo")
+            w.store.generate(from: w.memory, today: w.now)
+            XCTAssertNotEqual(dayOn(w.entry.date, in: w.store)?.kind, .rest, name)
+            XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .lift, "\(name): \(kinds(w.store))")
+            XCTAssertEqual(dayOn(w.to, in: w.store)?.liftIndex, index, name)
+            // The fixture's lifts sit next to each other, so a third in a row
+            // lets the CNS budget move one of the others.
+            let after = kinds(w.store)
+            XCTAssertEqual(after.filter { $0 == .lift }.count,
+                           before.filter { $0 == .lift }.count + (dayOn(w.entry.date, in: w.store)?.kind == .lift ? 1 : 0),
+                           "\(name): \(before) \(after)")
+        }
+        try check("sheet lift") { store, memory, missed, now in
+            store.setLiftFocus(.push, on: missed, memory: memory, today: now)
+        }
+        for kind in [DayKind.lift, .sport] {
+            try check("coach \(kind)") { store, _, missed, _ in
+                store.applyAccepted(try XCTUnwrap(store.propose([
+                    .addSession(date: missed, kind: kind, title: "Session", routineId: nil, sport: nil, note: nil)])))
+            }
+        }
+    }
+
+    func test_draggingALiftOntoTheMissedDay_keepsTheMovedLift() throws {
+        let w = try movedWeek()
+        let other = try XCTUnwrap(w.store.plan?.days.last {
+            $0.kind == .lift && !cal.isDate($0.date, inSameDayAs: w.to)
+        })
+        let index = dayOn(w.to, in: w.store)?.liftIndex
+
+        w.store.swap(sourceDate: other.date, targetDate: w.entry.date, memory: w.memory, today: w.now)
+
+        XCTAssertEqual(dayOn(w.entry.date, in: w.store)?.kind, .lift, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.entry.date, in: w.store)?.liftIndex, other.liftIndex)
+        XCTAssertEqual(dayOn(other.date, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .lift, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.liftIndex, index)
+    }
+
+    /// The missed day still holds the saved workout, so it must not come back
+    /// over the session booked there.
+    func test_bookingTheMissedDay_leavesTheSavedWorkoutOnItsNewDay() throws {
+        let w = try movedSavedWeek()
+
+        w.store.applyAccepted(try XCTUnwrap(w.store.propose([
+            .addSession(date: w.missed, kind: .sport, title: "Climb", routineId: nil,
+                        sport: Sport.resolve(slug: "climbing"), note: nil)])))
+        w.store.generate(from: rebuildMemory(), today: w.now)
+
+        XCTAssertEqual(dayOn(w.missed, in: w.store)?.kind, .sport, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.title, "Saved a", "\(kinds(w.store))")
+    }
+
+    /// The coach's minutes sit on the missed day, which the edit clears.
+    func test_bookingTheMissedDay_keepsTheMovedLiftsMinutes() throws {
+        let memory = rebuildMemory()
+        let store = freshStore(today: monday())
+        let lift = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift })
+        store.applyAccepted(try XCTUnwrap(store.propose([.shorten(dayId: lift.id, toMinutes: 30)])))
+        let now = cal.date(byAdding: .day, value: 1, to: lift.date)!
+        let entry = try XCTUnwrap(store.autoApplyMissedReshuffles(now: now).first {
+            cal.isDate($0.date, inSameDayAs: lift.date)
+        })
+        guard case .reshuffledTo(let to) = entry.resolution else {
+            return XCTFail("fixture: expected a move, got \(entry.resolution)")
+        }
+
+        store.setLiftFocus(.pull, on: lift.date, memory: memory, today: now)
+
+        XCTAssertEqual(dayOn(to, in: store)?.durationMinutes, 30, "\(kinds(store))")
+        XCTAssertNil(dayOn(lift.date, in: store)?.durationMinutes)
+    }
+
+    func test_bookingEitherMissedDay_ofALiftMovedTwice_restsTheOther() throws {
+        for bookSecond in [false, true] {
+            let w = try movedWeek()
+            let later = cal.date(byAdding: .day, value: 1, to: w.to)!
+            let entry = try XCTUnwrap(w.store.autoApplyMissedReshuffles(now: later).first {
+                cal.isDate($0.date, inSameDayAs: w.to)
+            })
+            guard case .reshuffledTo(let to) = entry.resolution else {
+                return XCTFail("expected a second move, got \(entry.resolution)")
+            }
+            let booked = bookSecond ? w.to : w.entry.date
+            let other = bookSecond ? w.entry.date : w.to
+
+            w.store.setLiftFocus(.push, on: booked, memory: w.memory, today: later)
+
+            let l = "second \(bookSecond): \(kinds(w.store))"
+            XCTAssertEqual(dayOn(booked, in: w.store)?.kind, .lift, l)
+            XCTAssertEqual(dayOn(other, in: w.store)?.kind, .rest, l)
+            XCTAssertEqual(dayOn(to, in: w.store)?.kind, .lift, l)
+        }
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no

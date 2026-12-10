@@ -67,25 +67,74 @@ extension PlanStore {
     private func recordFocus(_ focus: LiftFocus, on day: DayPlan, in plan: WeekPlan, to o: inout WeekOverrides) {
         let cal = Calendar.current
         let date = cal.startOfDay(for: day.date)
-        // A lift that moved by itself has its routine, saved workout and
-        // details on the missed day. They come to this one, because the pin
-        // stops the move from replaying.
         let routineId = overrideDates(of: day, in: plan).compactMap { o.override(on: $0)?.routineId }.first
         if day.kind == .lift {
-            let saved = savedDates(of: day, in: plan, overrides: o)
-            let savedWorkout = saved.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
-            let kept = details(of: day, in: plan, overrides: o)
-            restDaysLeft(by: [day], dates: [date], vacated: saved, in: plan, overrides: o)
-                .forEach { pinRest($0, to: &o) }
-            saved.forEach { o.setSavedWorkout(nil, for: $0, calendar: cal) }
-            if let savedWorkout { o.setSavedWorkout(savedWorkout, for: date, calendar: cal) }
-            clearDetails(of: day, in: plan, to: &o)
-            o.setDetails(kept, for: date, calendar: cal)
+            settle(day, editing: [], in: plan, to: &o)
         } else {
             _ = recordKind(.lift, title: "", sport: nil, on: day, in: plan, to: &o)
         }
         o.dayOverrides = o.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: date) }
         o.dayOverrides[date] = .lift(routineId: routineId, focus: focus)
+    }
+
+    /// Ready `lift` for a pin on the day the plan shows it on. One that moved by
+    /// itself has its saved workout and details on the missed day. They come
+    /// to this one, and the days it left stay at rest, because the pin stops
+    /// the move from replaying. `editing` are the days the user is booking.
+    private func settle(_ lift: DayPlan, editing: [Date], in plan: WeekPlan, to o: inout WeekOverrides) {
+        let cal = Calendar.current
+        let saved = savedDates(of: lift, in: plan, overrides: o)
+        let savedWorkout = saved.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
+        let kept = details(of: lift, in: plan, overrides: o)
+        restDaysLeft(by: [lift], dates: [lift.date] + editing, vacated: saved, in: plan, overrides: o)
+            .forEach { pinRest($0, to: &o) }
+        saved.forEach { o.setSavedWorkout(nil, for: $0, calendar: cal) }
+        if let savedWorkout { o.setSavedWorkout(savedWorkout, for: lift.date, calendar: cal) }
+        clearDetails(of: lift, in: plan, to: &o)
+        o.setDetails(kept, for: lift.date, calendar: cal)
+    }
+
+    /// Pin each lift that left one of the `edited` days by itself on its new
+    /// day (user model 2.24). Booking the old day stops the move from
+    /// replaying, and the held week has the new day at rest. Call before the
+    /// edit clears what the old day holds.
+    private func pinMovedLifts(off edited: [DayPlan], in plan: WeekPlan, to o: inout WeekOverrides) {
+        let cal = Calendar.current
+        let dates = edited.map(\.date)
+        func isEdited(_ date: Date) -> Bool { dates.contains { cal.isDate($0, inSameDayAs: date) } }
+        for lift in plan.days where lift.kind == .lift && !isEdited(lift.date) {
+            guard !o.booksKind(on: lift.date, calendar: cal),
+                  daysLeft(by: lift, in: plan).contains(where: isEdited) else { continue }
+            let pins = overrideDates(of: lift, in: plan).compactMap { o.override(on: $0, calendar: cal) }
+            let routineId = pins.lazy.compactMap(\.routineId).first
+            let focus = pins.lazy.compactMap(\.liftFocus).first
+            settle(lift, editing: dates, in: plan, to: &o)
+            o.dayOverrides[cal.startOfDay(for: lift.date)] = .lift(routineId: routineId, focus: focus)
+            // A kept index is built before a routine pick is read.
+            o.setKeptLiftIndex(routineId == nil ? keptIndex(of: lift, in: plan) : nil, for: lift.date, calendar: cal)
+        }
+    }
+
+    /// Days `lift` left by itself, which the plan shows at rest: the weak day
+    /// attendance placement moved it from, and the days it was missed on.
+    private func daysLeft(by lift: DayPlan, in plan: WeekPlan) -> [Date] {
+        let cal = Calendar.current
+        let stops = overrideDates(of: lift, in: plan)
+        let weak = (plan.attendanceMoves ?? []).filter { move in
+            stops.contains { cal.isDate($0, inSameDayAs: move.to) }
+                && plan.days.contains { cal.isDate($0.date, inSameDayAs: move.from) && $0.kind == .rest }
+        }.map(\.from)
+        return stops.dropFirst() + weak
+    }
+
+    /// The lift index `day` keeps on a pinned day. A plan saved without lift
+    /// indices (a test seed, or any day the planner did not stamp) falls back
+    /// to the day's position among the week's lifts, which is how the planner
+    /// assigns indices to an unmoved week.
+    private func keptIndex(of day: DayPlan, in plan: WeekPlan) -> Int? {
+        guard day.kind == .lift else { return nil }
+        let lifts = plan.days.filter { $0.kind == .lift }.sorted { $0.date < $1.date }
+        return day.liftIndex ?? lifts.firstIndex { Calendar.current.isDate($0.date, inSameDayAs: day.date) }
     }
 
     /// A drag's overrides, for a move the user accepted. An event moves with
@@ -119,6 +168,7 @@ extension PlanStore {
             return false
         }
         let date = cal.startOfDay(for: day.date)
+        pinMovedLifts(off: [day], in: plan, to: &o)
         if !sameKind { clearDetails(of: day, in: plan, to: &o) }
         if day.kind == .lift {
             let saved = savedDates(of: day, in: plan, overrides: o)
@@ -233,15 +283,7 @@ extension PlanStore {
     /// the rest of the week (`WeekOverrides.hold`).
     func recordSwap(_ source: DayPlan, _ target: DayPlan, in plan: WeekPlan, to o: inout WeekOverrides) {
         let cal = Calendar.current
-        // A plan saved without lift indices (a test seed, or any day the
-        // planner did not stamp) falls back to the day's position among the
-        // week's lifts, which is how the planner assigns indices to an
-        // unmoved week.
-        let liftDays = plan.days.filter { $0.kind == .lift }.sorted { $0.date < $1.date }
-        func keptIndex(_ day: DayPlan) -> Int? {
-            guard day.kind == .lift else { return nil }
-            return day.liftIndex ?? liftDays.firstIndex { cal.isDate($0.date, inSameDayAs: day.date) }
-        }
+        pinMovedLifts(off: [source, target], in: plan, to: &o)
         // A saved workout goes with its day (user model 2.15). It turns the
         // day it lands on into a lift, so it stays off events and days off.
         func takesSaved(_ day: DayPlan) -> Bool {
@@ -270,8 +312,8 @@ extension PlanStore {
         o.dayOverrides[cal.startOfDay(for: target.date)] = pinForTarget
         // Each side keeps the session it carried; a day that is no longer
         // a lift drops any index it held.
-        o.setKeptLiftIndex(keptIndex(target), for: source.date, calendar: cal)
-        o.setKeptLiftIndex(keptIndex(source), for: target.date, calendar: cal)
+        o.setKeptLiftIndex(keptIndex(of: target, in: plan), for: source.date, calendar: cal)
+        o.setKeptLiftIndex(keptIndex(of: source, in: plan), for: target.date, calendar: cal)
         let forTarget = savedToTarget.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
         let forSource = savedToSource.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
         for date in vacated { o.setSavedWorkout(nil, for: date, calendar: cal) }

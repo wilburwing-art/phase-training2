@@ -168,8 +168,8 @@ extension PlanStore {
 
     /// The guard half of `undoAutoReshuffle`, shared so the Week button and
     /// the action cannot disagree: the entry exists as an un-undone auto
-    /// move, no session is active, the moved day still sits on `to`, and `to`
-    /// is today or later.
+    /// move, no session is active, the moved day still sits on `to`, `to` is
+    /// today or later, and no edit pinned it (a rebuild would reverse the undo).
     func canUndoAutoReshuffle(entryId: UUID, now: Date = Date()) -> Bool {
         let cal = Calendar.current
         guard let entry = missedWorkouts.first(where: { $0.id == entryId }),
@@ -178,7 +178,8 @@ extension PlanStore {
         guard sessionStore?.active == nil else { return false }
         guard let plan,
               plan.days.contains(where: { $0.id == movedDayId && cal.isDate($0.date, inSameDayAs: to) }),
-              cal.startOfDay(for: to) >= cal.startOfDay(for: now) else { return false }
+              cal.startOfDay(for: to) >= cal.startOfDay(for: now),
+              overrides.override(on: to, calendar: cal) == nil else { return false }
         return true
     }
 

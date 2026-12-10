@@ -635,4 +635,105 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         }
         XCTAssertGreaterThan(drags, 0, "no placed lift to drag")
     }
+
+    // MARK: - 11. Booking the weak day (2.24)
+
+    func test_planStore_bookingTheWeakDay_keepsThePlacedLift() throws {
+        let calendar = Calendar.current
+        let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
+        let weekMonday = calendar.startOfDay(for: today)
+        var weeks = 0, drags = 0, compared = 0
+        for slug in ["alpine-skiing", "climbing", "trail-running"] {
+            for season in [SeasonPhase.offSeason, .preSeason, .inSeason] {
+                for liftCount in [2, 3, 4] {
+                    let sport = Sport.resolve(slug: slug)
+                    var memory = TrainingMemory()
+                    memory.primarySport = sport
+                    memory.sports = [sport]
+                    memory.seasonsBySport = [sport: season]
+                    memory.defaultSeason = season
+                    memory.equipment = [.fullGym]
+                    memory.experience = .intermediate
+                    memory.sessionMinutes = 60
+                    memory.liftDaysPerWeek = liftCount
+                    memory.onboardedAt = weekMonday
+                    memory.phaseStartedAt = weekMonday
+                    for weekday in Weekday.allCases {
+                        var cells: [Weekday: [F.Sample]] = [:]
+                        for minutes in [40, 60, 80] {
+                            for d in Weekday.allCases {
+                                cells[d, default: []] += d == weekday ? F.missed(6, minutes: minutes) : F.kept(6, minutes: minutes)
+                            }
+                        }
+                        let h = F.history(cells, weekMonday: weekMonday, calendar: calendar)
+                        func placed() -> (PlanStore, WeekPlan) {
+                            let suite = "attendance-book-\(UUID().uuidString)"
+                            let store = PlanStore(defaults: UserDefaults(suiteName: suite)!, today: today)
+                            addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+                            store.dayOutcomes = h.outcomes
+                            store.missedWorkouts = h.misses
+                            store.pastPlans = h.snapshots
+                            return (store, store.generate(from: memory, today: today))
+                        }
+                        let (_, first) = placed()
+                        guard first.attendanceMoves?.count == 1, let move = first.attendanceMoves?.first,
+                              let from = first.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: move.from) }),
+                              let to = first.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: move.to) })
+                        else { continue }
+                        weeks += 1
+                        let name = "\(slug) \(season) \(liftCount) lifts, \(from)->\(to)"
+
+                        func check(_ edit: String, _ kind: DayKind, _ act: (PlanStore, WeekPlan) throws -> Void) rethrows {
+                            let (store, plan) = placed()
+                            try act(store, plan)
+                            store.generate(from: memory, today: today)
+                            let after = store.plan!.days
+                            let l = "\(name), \(edit): \(after.map(\.kind))"
+                            XCTAssertEqual(after[from].kind, kind, l)
+                            XCTAssertEqual(after[to].kind, .lift, l)
+                            XCTAssertEqual(after[to].liftIndex, plan.days[to].liftIndex, l)
+                            // The CNS budget and the rest-day reserve may still
+                            // give up a lift in a week the added day overfills.
+                            var booked = plan
+                            booked.days[from].kind = kind
+                            guard !CNSBudgetEngine.violates(booked),
+                                  booked.days.contains(where: { $0.kind == .rest }) else { return }
+                            compared += 1
+                            for i in after.indices where i != from && i != to {
+                                XCTAssertEqual(after[i].kind, plan.days[i].kind, "\(l), day \(i)")
+                            }
+                        }
+                        check("sheet lift", .lift) { store, plan in
+                            store.setLiftFocus(.push, on: plan.days[from].date, memory: memory, today: today)
+                        }
+                        try check("coach lift", .lift) { store, plan in
+                            store.applyAccepted(try XCTUnwrap(store.propose([
+                                .addSession(date: plan.days[from].date, kind: .lift, title: "Lift", routineId: nil, sport: nil, note: nil)])))
+                        }
+                        try check("coach sport", .sport) { store, plan in
+                            store.applyAccepted(try XCTUnwrap(store.propose([
+                                .addSession(date: plan.days[from].date, kind: .sport, title: "Session", routineId: nil, sport: sport, note: nil)])))
+                        }
+                        for dragged in first.days.indices
+                        where dragged != from && dragged != to && first.days[dragged].kind != .rest {
+                            drags += 1
+                            let (store, plan) = placed()
+                            store.swap(sourceDate: plan.days[dragged].date, targetDate: plan.days[from].date,
+                                       memory: memory, today: today)
+                            let after = store.plan!.days
+                            let l = "\(name), dragged \(dragged): \(after.map(\.kind))"
+                            XCTAssertEqual(after[from].kind, plan.days[dragged].kind, l)
+                            XCTAssertEqual(after[dragged].kind, .rest, l)
+                            XCTAssertEqual(after[to].kind, .lift, l)
+                            XCTAssertEqual(after[to].liftIndex, plan.days[to].liftIndex, l)
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(weeks, 0, "no placed week")
+        XCTAssertGreaterThan(drags, 0, "nothing to drag")
+        XCTAssertGreaterThan(compared, 0, "every added day overfilled its week")
+        print("2.24: \(weeks) placed weeks, \(drags) drags, \(compared) weeks compared day by day")
+    }
 }
