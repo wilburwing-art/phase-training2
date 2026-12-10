@@ -738,6 +738,30 @@ final class PlanStore: ObservableObject {
             plan.days.first { cal.isDate($0.date, inSameDayAs: date) }
         }
         let dragged = [sourceDate, targetDate]
+
+        // A saved workout goes with its day (user model 2.15). One that moved
+        // by itself still has its entry on the missed day, which the plan
+        // shows at rest, so look there too.
+        func savedDates(of day: DayPlan) -> [Date] {
+            guard day.kind == .lift else { return [] }
+            let missed = missedWorkouts.filter { entry in
+                guard let auto = entry.auto, auto.movedDayId == day.id, auto.undoneAt == nil,
+                      case .reshuffledTo = entry.resolution else { return false }
+                return plan.days.contains { cal.isDate($0.date, inSameDayAs: entry.date) && $0.kind == .rest }
+            }.map(\.date)
+            return ([day.date] + missed).filter { overrides.customRoutineId(for: $0, calendar: cal) != nil }
+        }
+        // It turns the day it lands on into a lift, so it stays off events and
+        // days off.
+        func takesSaved(_ day: DayPlan) -> Bool {
+            day.kind == .lift
+                || (overrides.events(on: day.date, calendar: cal).isEmpty
+                    && !overrides.unavailableDays.contains(Weekday.from(date: day.date, calendar: cal)))
+        }
+        let savedToTarget = takesSaved(targetPlan) ? savedDates(of: sourcePlan) : []
+        let savedToSource = takesSaved(sourcePlan) ? savedDates(of: targetPlan) : []
+        let vacated = savedToTarget + savedToSource
+
         // A missed lift that moved by itself leaves its missed day at rest the
         // same way (user model 2.12). A lift moved twice keeps one id, so both
         // missed days match. A lift the user pinned on the missed day is the
@@ -751,6 +775,9 @@ final class PlanStore: ObservableObject {
             var others = overrides
             if others.override(on: entry.date, calendar: cal)?.asKind == .lift {
                 others.dayOverrides = others.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: entry.date) }
+            }
+            if vacated.contains(where: { cal.isDate($0, inSameDayAs: entry.date) }) {
+                others.setSavedWorkout(nil, for: entry.date, calendar: cal)
             }
             return !others.hasAnythingFor(date: entry.date, calendar: cal)
         }.map(\.date)
@@ -775,6 +802,11 @@ final class PlanStore: ObservableObject {
             // a lift drops any index it held.
             o.setKeptLiftIndex(keptIndex(targetPlan), for: sourceDate, calendar: cal)
             o.setKeptLiftIndex(keptIndex(sourcePlan), for: targetDate, calendar: cal)
+            let forTarget = savedToTarget.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
+            let forSource = savedToSource.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
+            for date in vacated { o.setSavedWorkout(nil, for: date, calendar: cal) }
+            if let forTarget { o.setSavedWorkout(forTarget, for: targetDate, calendar: cal) }
+            if let forSource { o.setSavedWorkout(forSource, for: sourceDate, calendar: cal) }
             // Every day nobody dragged keeps its kind (user model 2.14).
             o.heldDeal = plan.deal.map { deal in
                 var held = deal

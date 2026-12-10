@@ -663,6 +663,64 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(target, in: store)?.kind, .lift, "\(kinds(store))")
     }
 
+    /// A week whose first lift held a saved workout, was missed, and moved by
+    /// itself, plus a later rest day to drag it to (user model 2.15).
+    private func movedSavedWeek() throws -> (store: PlanStore, missed: Date, now: Date, to: Date, target: Date) {
+        let memory = rebuildMemory()
+        let store = freshStore(today: monday())
+        let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "auto-saved-\(UUID())")!,
+                                          userDB: UserDatabase(path: ":memory:"))
+        routines.routines = [CustomRoutine(
+            id: "a", name: "Saved a",
+            exercises: [CustomRoutineExercise(id: "x", exerciseId: 101, name: "X", position: 0, sets: 3,
+                                              reps: "8", rest: "90s", notes: nil, supersetGroup: nil)],
+            createdAt: monday())]
+        store.customStore = routines
+        let week = store.generate(from: memory, today: monday())
+        let missed = try XCTUnwrap(week.days.first { $0.kind == .lift }).date
+        store.updateOverrides(memory: memory, today: monday()) { $0.customRoutineByDate[missed] = "a" }
+        let now = cal.date(byAdding: .day, value: 1, to: missed)!
+        let entry = try XCTUnwrap(store.autoApplyMissedReshuffles(now: now).first)
+        guard case .reshuffledTo(let to) = entry.resolution else {
+            throw NSError(domain: "fixture: expected a move, got \(entry.resolution)", code: 1)
+        }
+        XCTAssertEqual(dayOn(to, in: store)?.title, "Saved a", "fixture")
+        let target = try XCTUnwrap(store.plan?.days.last {
+            $0.kind == .rest && $0.date >= now && !cal.isDate($0.date, inSameDayAs: to)
+        }).date
+        return (store, missed, now, to, target)
+    }
+
+    func test_draggingAMovedSavedWorkout_takesItToTheNewDay() throws {
+        let w = try movedSavedWeek()
+
+        w.store.swap(sourceDate: w.to, targetDate: w.target, memory: rebuildMemory(), today: w.now)
+
+        XCTAssertEqual(dayOn(w.missed, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.target, in: w.store)?.kind, .lift, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.target, in: w.store)?.title, "Saved a")
+    }
+
+    /// The missed day still holds the routine id while the plan shows it at
+    /// rest, so dragging that rest day must leave the moved workout alone.
+    func test_draggingTheMissedRestDay_leavesTheMovedSavedWorkout() throws {
+        let w = try movedSavedWeek()
+
+        w.store.swap(sourceDate: w.missed, targetDate: w.target, memory: rebuildMemory(), today: w.now)
+
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.title, "Saved a", "\(kinds(w.store))")
+    }
+
+    func test_draggingAMovedSavedWorkoutBack_landsOnTheMissedDay() throws {
+        let w = try movedSavedWeek()
+
+        w.store.swap(sourceDate: w.to, targetDate: w.missed, memory: rebuildMemory(), today: w.now)
+
+        XCTAssertEqual(dayOn(w.missed, in: w.store)?.title, "Saved a", "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no

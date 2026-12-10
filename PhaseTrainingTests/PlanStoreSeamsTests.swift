@@ -567,6 +567,103 @@ final class PlanStoreSeamsTests: XCTestCase {
                       "hurt areas union into recentSoreAreas, lowercased")
     }
 
+    // MARK: - Dragging a saved workout (user model 2.15)
+
+    private func savedRoutine(_ id: String, exerciseId: Int) -> CustomRoutine {
+        CustomRoutine(id: id, name: "Saved \(id)",
+                      exercises: [customExercise(0, exerciseId: exerciseId, sets: 4, reps: "6-8", rest: "90s")],
+                      createdAt: monday())
+    }
+
+    func test_swap_savedWorkoutOntoRest_movesWithItsDay() throws {
+        let memory = skiMemory()
+        let store = makeStore()
+        store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+        let week = store.generate(from: memory, today: monday())
+        let lift = try XCTUnwrap(week.days.first { $0.kind == .lift })
+        let rest = try XCTUnwrap(week.days.last { $0.kind == .rest })
+        let planned = lift.generatedWorkout?.exercises.map(\.exerciseId)
+        XCTAssertFalse(try XCTUnwrap(planned).isEmpty, "fixture")
+        XCTAssertTrue(store.switchWorkout(on: lift.date, to: "a"))
+        store.overrides.setPrescriptionRefresh(.weightsOnly, for: lift.date)
+
+        store.swap(sourceDate: lift.date, targetDate: rest.date, memory: memory, today: monday())
+
+        XCTAssertEqual(day(store, lift.date)?.kind, .rest)
+        XCTAssertNil(day(store, lift.date)?.generatedWorkout)
+        XCTAssertEqual(day(store, rest.date)?.kind, .lift)
+        XCTAssertEqual(day(store, rest.date)?.title, "Saved a")
+        XCTAssertEqual(day(store, rest.date)?.generatedWorkout?.exercises.map(\.exerciseId), [101])
+        XCTAssertNil(store.overrides.prescriptionRefreshMode(for: lift.date))
+        XCTAssertEqual(store.overrides.prescriptionRefreshMode(for: rest.date), .weightsOnly)
+        for other in week.days where other.date != lift.date && other.date != rest.date {
+            XCTAssertEqual(day(store, other.date)?.kind, other.kind, "\(other.date)")
+        }
+
+        // Going back to the planned stop restores the session it displaced.
+        XCTAssertTrue(store.switchWorkout(on: rest.date, to: nil))
+        XCTAssertEqual(day(store, rest.date)?.generatedWorkout?.exercises.map(\.exerciseId), planned)
+    }
+
+    func test_swap_savedWorkoutDraggedThereAndBack() throws {
+        let memory = skiMemory()
+        let store = makeStore()
+        store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+        let week = store.generate(from: memory, today: monday())
+        let lift = try XCTUnwrap(week.days.first { $0.kind == .lift })
+        let rest = try XCTUnwrap(week.days.last { $0.kind == .rest })
+        store.updateOverrides(memory: memory, today: monday()) { $0.customRoutineByDate[lift.date] = "a" }
+
+        store.swap(sourceDate: lift.date, targetDate: rest.date, memory: memory, today: monday())
+        store.swap(sourceDate: rest.date, targetDate: lift.date, memory: memory, today: monday())
+
+        XCTAssertEqual(day(store, lift.date)?.title, "Saved a")
+        XCTAssertEqual(day(store, rest.date)?.kind, .rest)
+    }
+
+    func test_swap_twoSavedWorkouts_tradePlaces() throws {
+        let memory = skiMemory()
+        let store = makeStore()
+        store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101), savedRoutine("b", exerciseId: 102)])
+        let lifts = store.generate(from: memory, today: monday()).days.filter { $0.kind == .lift }
+        let (first, second) = (lifts[0].date, lifts[1].date)
+        store.updateOverrides(memory: memory, today: monday()) {
+            $0.customRoutineByDate[first] = "a"
+            $0.customRoutineByDate[second] = "b"
+        }
+
+        store.swap(sourceDate: first, targetDate: second, memory: memory, today: monday())
+
+        XCTAssertEqual(day(store, first)?.title, "Saved b")
+        XCTAssertEqual(day(store, second)?.title, "Saved a")
+    }
+
+    /// A saved workout turns the day it lands on into a lift, so it must not
+    /// land on a race or a day off.
+    func test_swap_savedWorkoutOntoARaceOrADayOff_staysPut() throws {
+        let memory = skiMemory()
+        for race in [true, false] {
+            let store = makeStore()
+            store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+            let week = store.generate(from: memory, today: monday())
+            let lift = try XCTUnwrap(week.days.first { $0.kind == .lift })
+            let rest = try XCTUnwrap(week.days.last { $0.kind == .rest })
+            store.updateOverrides(memory: memory, today: monday()) {
+                $0.customRoutineByDate[lift.date] = "a"
+                if race {
+                    $0.events.append(WeekEvent(date: rest.date, title: "Race", kind: .race, intensity: .hard))
+                } else {
+                    $0.unavailableDays.insert(Weekday.from(date: rest.date))
+                }
+            }
+
+            store.swap(sourceDate: lift.date, targetDate: rest.date, memory: memory, today: monday())
+
+            XCTAssertEqual(day(store, rest.date)?.kind, race ? .event : .rest, "race \(race)")
+            XCTAssertEqual(day(store, lift.date)?.title, "Saved a", "race \(race)")
+        }
+    }
+
     // MARK: - Custom-routine overrides (build 105 post-processing)
 
     func test_generate_customOverride_replacesLiftDayWorkout() throws {

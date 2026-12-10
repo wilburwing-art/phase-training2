@@ -387,6 +387,37 @@ extension WeekOverrides {
         keptLiftIndexByDate = map.isEmpty ? nil : map
     }
 
+    /// Everything a saved workout on one date stores. Not persisted itself: a
+    /// drag reads it from one day and writes it to another.
+    struct SavedWorkout {
+        var routineId: String
+        var refresh: PrescriptionRefreshMode?
+        var displaced: DisplacedPlan?
+    }
+
+    /// The saved workout on `date`, if any.
+    func savedWorkout(on date: Date, calendar: Calendar = .current) -> SavedWorkout? {
+        guard let routineId = customRoutineId(for: date, calendar: calendar) else { return nil }
+        return SavedWorkout(
+            routineId: routineId,
+            refresh: prescriptionRefreshMode(for: date, calendar: calendar),
+            displaced: displacedPlanByDate?.first { calendar.isDate($0.key, inSameDayAs: date) }?.value)
+    }
+
+    /// Set (or clear, with nil) the saved workout on `date`.
+    /// Same-day keys are removed first so time-of-day never duplicates.
+    mutating func setSavedWorkout(_ saved: SavedWorkout?, for date: Date, calendar: Calendar = .current) {
+        customRoutineByDate = customRoutineByDate.filter { !calendar.isDate($0.key, inSameDayAs: date) }
+        setPrescriptionRefresh(saved?.refresh, for: date, calendar: calendar)
+        var stash = (displacedPlanByDate ?? [:]).filter { !calendar.isDate($0.key, inSameDayAs: date) }
+        if let saved {
+            let key = calendar.startOfDay(for: date)
+            customRoutineByDate[key] = saved.routineId
+            stash[key] = saved.displaced
+        }
+        displacedPlanByDate = stash.isEmpty ? nil : stash
+    }
+
     /// All events landing on `date`. Usually 0 or 1; planner defends against >1
     /// by taking the first.
     func events(on date: Date, calendar: Calendar = .current) -> [WeekEvent] {
