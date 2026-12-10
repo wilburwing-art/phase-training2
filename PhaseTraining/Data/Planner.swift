@@ -14,8 +14,15 @@
 //   6. For each .lift / .mobility slot, pick a coach.db routine matching
 //      goal + difficulty + duration. Selection is deterministic via
 //      inputsHash + slot offset.
-//   7. Taper: for each .race event marked .hard intensity, the immediately
-//      preceding lift slot is converted to .rest so the user isn't sore.
+//   7. Taper, recovery and buffer days around races and hard sport, plus
+//      secondary-sport and support-sport days.
+// Then, on the finished week (`generate`):
+//   8. Lift days given up: the arc deload's day off, the CNS budget (no 3+
+//      hard days in a row; it moves a lift first), and the rest-day reserve.
+//      The week is planned again without those days.
+//   9. Attendance placement: an authored session moves off a weekday the
+//      user does not keep.
+//  10. The arc deload's set cut.
 
 import Foundation
 
@@ -114,17 +121,35 @@ enum Planner {
         // `applyRecovery` rebuilt complement days as sport sessions). The
         // passes run again on the new week; a CNS relocation, which keeps the
         // lift count, stands as it is. A day the user booked (protected) is
-        // still changed in place, as before.
+        // changed in place by the arc deload and left alone by the others.
+        //
+        // A relocated lift keeps its id, which is how the loop tells its
+        // vacated day from a demotion. The CNS budget reads the same landing
+        // rules as attendance placement, plus the peak-date taper.
+        let opensForLift = freeDayRule(overrides: overrides, calendar: calendar)
+        let peak = memory.seasonForPlanner == .eventPrep ? memory.peakDate : nil
+        func opensForRelocation(_ d: DayPlan) -> Bool {
+            let start = calendar.startOfDay(for: d.date)
+            let beforePeak = peak.flatMap {
+                calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: $0)).day
+            }
+            return opensForLift(d) && !(beforePeak.map { (1...2).contains($0) } ?? false)
+        }
         var arcDemotion = deloadWeek
         var givenUp: [DayPlan] = []
         for attempt in 0...3 {
             var passed = plan
             if arcDemotion { passed = demoteForDeload(plan: passed, calendar: calendar) }
-            passed = CNSBudgetEngine.balance(plan: passed)
+            passed = CNSBudgetEngine.balance(
+                plan: passed,
+                canMove: { overrides?.customRoutineId(for: $0.date, calendar: calendar) == nil },
+                canLand: opensForRelocation)
             passed = reserveRestDay(plan: passed)
+            let keptLifts = Set(passed.days.filter { $0.kind == .lift }.map(\.id))
             let demoted = passed.days.filter { d in
                 d.kind == .rest && plan.days.contains {
                     calendar.isDate($0.date, inSameDayAs: d.date) && $0.kind == .lift && !$0.protected
+                        && !keptLifts.contains($0.id)
                 }
             }
             guard !demoted.isEmpty, attempt < 3 else { plan = passed; break }
@@ -224,8 +249,6 @@ enum Planner {
         guard !weak.isEmpty else { return plan }
         let weakBySlot = Dictionary(weak.map { ($0.slot, $0) }, uniquingKeysWith: { a, _ in a })
         let todayStart = calendar.startOfDay(for: today)
-        let events = overrides?.events ?? []
-        let unavailable = overrides?.unavailableDays ?? []
 
         func day(_ d: Date) -> Date { calendar.startOfDay(for: d) }
         func minutes(_ d: DayPlan) -> Int {
@@ -235,17 +258,8 @@ enum Planner {
         func slot(_ d: Date, _ length: AdherenceModel.LengthBucket) -> AdherenceModel.Slot {
             AdherenceModel.Slot(weekday: weekday(d), length: length, kind: .lift)
         }
-        func hasCustomRoutine(_ d: Date) -> Bool { overrides?.customRoutineId(for: d) != nil }
-        func eventsOn(_ d: Date, offset: Int) -> [WeekEvent] {
-            guard let other = calendar.date(byAdding: .day, value: offset, to: day(d)) else { return [] }
-            return events.filter { calendar.isDate($0.date, inSameDayAs: other) }
-        }
-        func inEventBuffer(_ d: Date) -> Bool {
-            eventsOn(d, offset: 1).contains { $0.kind == .race && $0.intensity != .light }
-                || eventsOn(d, offset: 2).contains { $0.kind == .race && $0.intensity == .hard }
-                || eventsOn(d, offset: -1).contains { $0.intensity == .hard }
-                || eventsOn(d, offset: 1).contains { $0.kind == .sportSession && $0.intensity == .hard }
-        }
+        func hasCustomRoutine(_ d: Date) -> Bool { overrides?.customRoutineId(for: d, calendar: calendar) != nil }
+        let opensForLift = freeDayRule(overrides: overrides, calendar: calendar)
 
         let sources = plan.days.indices.filter { i in
             let d = plan.days[i]
@@ -274,11 +288,9 @@ enum Planner {
             let candidates: [(index: Int, rate: Double, distance: Double)] = out.days.indices.compactMap { t in
                 let d = out.days[t]
                 let date = day(d.date)
-                guard d.kind == .rest, !d.protected, isFreeRest(d), date > todayStart,
-                      !unavailable.contains(weekday(d.date)), !hasCustomRoutine(d.date),
+                guard opensForLift(d), date > todayStart,
                       previousLift.map({ date > $0 }) ?? true,
-                      nextLift.map({ date < $0 }) ?? true,
-                      !inEventBuffer(d.date) else { return nil }
+                      nextLift.map({ date < $0 }) ?? true else { return nil }
                 let targetSlot = slot(d.date, length)
                 let rate = adherence.rate(for: targetSlot)
                 guard rate > sourceRate, weakBySlot[targetSlot] == nil else { return nil }
@@ -313,6 +325,29 @@ enum Planner {
             }
         }
         return out
+    }
+
+    /// Whether a moved lift may land on a day: an unprotected free rest day,
+    /// off the week's unavailable days, holding no saved workout, and outside
+    /// the race and hard-event buffers.
+    static func freeDayRule(overrides: WeekOverrides?, calendar: Calendar) -> (DayPlan) -> Bool {
+        let events = overrides?.events ?? []
+        func eventsOn(_ d: Date, offset: Int) -> [WeekEvent] {
+            guard let other = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: d)) else { return [] }
+            return events.filter { calendar.isDate($0.date, inSameDayAs: other) }
+        }
+        func inEventBuffer(_ d: Date) -> Bool {
+            eventsOn(d, offset: 1).contains { $0.kind == .race && $0.intensity != .light }
+                || eventsOn(d, offset: 2).contains { $0.kind == .race && $0.intensity == .hard }
+                || eventsOn(d, offset: -1).contains { $0.intensity == .hard }
+                || eventsOn(d, offset: 1).contains { $0.kind == .sportSession && $0.intensity == .hard }
+        }
+        return { d in
+            d.kind == .rest && !d.protected && isFreeRest(d)
+                && overrides?.unavailableDays.contains(Weekday.from(date: d.date, calendar: calendar)) != true
+                && overrides?.customRoutineId(for: d.date, calendar: calendar) == nil
+                && !inEventBuffer(d.date)
+        }
     }
 
     /// A rest day no rule claimed: no reason, or only the shape's own rest.

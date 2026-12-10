@@ -45,6 +45,9 @@ enum CNSBudgetEngine {
     /// Longest allowed consecutive high-CNS run.
     static let maxConsecutiveHigh = 2
 
+    /// Reason on a lift day this engine turned into rest.
+    private static let recoveryReason = "Recovery day, balanced against your harder days"
+
     /// True when the plan violates the budget (any 3+ high-CNS run).
     /// Diagnostic surface — the transform below fixes it; this lets
     /// tests and callers check without mutating.
@@ -52,84 +55,122 @@ enum CNSBudgetEngine {
         longestHighRun(plan.days) > maxConsecutiveHigh
     }
 
-    /// Demote days until no 3+ consecutive high-CNS run remains.
+    /// Move or demote planner-built lift days until no 3+ consecutive
+    /// high-CNS run holds one.
     ///
     /// Spec §6.3: "may require reordering planned days, not just trimming
     /// volume." Two moves, in priority order:
-    ///   1. RELOCATE — move a lift day out of the violating run to a rest
-    ///      slot that breaks the run, preserving the user's lift-day count.
-    ///      Tried first: demotion costs the user a training day; a reorder
-    ///      doesn't.
-    ///   2. DEMOTE — when no relocation fixes the run (sport/event days are
-    ///      immovable, and every candidate landing spot still leaves a run),
-    ///      demote the run's middle lift to a Recovery rest day.
+    ///   1. RELOCATE: move a lift day out of the violating run to a free rest
+    ///      day, preserving the user's lift-day count. The session changes
+    ///      date and the day it leaves becomes rest; `days` stays in date
+    ///      order.
+    ///   2. DEMOTE: when no relocation fixes the run, demote the run's middle
+    ///      lift to a Recovery rest day.
     ///
-    /// Repeat until clean or until nothing is actionable (guarantees
-    /// termination: each iteration either relocates into a strictly
-    /// shorter max-run configuration or removes a lift).
-    static func balance(plan: WeekPlan) -> WeekPlan {
+    /// A protected day (the user's own booking) is never moved, demoted or
+    /// landed on, so a run made only of protected days stands.
+    ///
+    /// `canMove` and `canLand` add the caller's rules for which lift may
+    /// leave its date and which free rest day may take one. Neither may read
+    /// the clock: a rebuild later in the week has to reach the same layout.
+    ///
+    /// Terminates: a relocation is taken only when it ends the last fixable
+    /// run, and a demotion removes a lift.
+    static func balance(plan: WeekPlan,
+                        canMove: (DayPlan) -> Bool = { _ in true },
+                        canLand: (DayPlan) -> Bool = { _ in true }) -> WeekPlan {
         var out = plan
-        var guardCounter = 0
-        while guardCounter < 7 {
-            guardCounter += 1
-            if let relocation = relocationCandidate(out.days) {
-                out.days.swapAt(relocation.from, relocation.to)
-                if !violates(out) { continue }  // relocation fixed it
-                out.days.swapAt(relocation.from, relocation.to)  // undo, try demotion
+        while firstFixableRun(out.days) != nil {
+            if let move = relocationCandidate(out.days, canMove: canMove, canLand: canLand) {
+                out.days = relocated(out.days, from: move.from, to: move.to)
+                break
             }
             guard let target = demotionCandidate(out.days) else { break }
             out.days[target] = DayPlan(
                 date: out.days[target].date,
                 kind: .rest,
                 title: "Recovery",
-                generatedReason: "Recovery day, balanced against your harder days"
+                generatedReason: recoveryReason
             )
         }
         return out
     }
 
     /// A (from, to) pair: moving the lift at `from` (inside a violating
-    /// run) to the rest slot at `to` clears the violation, preserving the
-    /// user's lift-day count. Tries every (run-lift, rest) combination;
-    /// nil when no single relocation fixes it.
-    static func relocationCandidate(_ days: [DayPlan]) -> (from: Int, to: Int)? {
-        guard let run = firstViolatingRun(days) else { return nil }
-        let liftIdxs = run.filter { days[$0].kind == .lift }
-        let restIdxs = days.indices.filter { days[$0].kind == .rest }
-        for from in liftIdxs {
-            for to in restIdxs {
-                var trial = days
-                trial.swapAt(from, to)
-                let trialPlan = WeekPlan(days: trial, generatedAt: Date(), inputsHash: "cns-probe")
-                if !violates(trialPlan) { return (from, to) }
+    /// run) to the free rest day at `to` leaves no fixable run. A move that
+    /// keeps the week's sessions in their written order wins over one that
+    /// carries a session past another. nil when no single move fixes it.
+    private static func relocationCandidate(_ days: [DayPlan],
+                                            canMove: (DayPlan) -> Bool,
+                                            canLand: (DayPlan) -> Bool) -> (from: Int, to: Int)? {
+        guard let run = firstFixableRun(days) else { return nil }
+        let sources = run.filter { isMovableLift(days[$0]) && canMove(days[$0]) }
+        let targets = days.indices.filter {
+            guard days[$0].kind == .rest, !days[$0].protected else { return false }
+            // A lift day this engine gave up can take one back.
+            return days[$0].generatedReason == recoveryReason
+                || (Planner.isFreeRest(days[$0]) && canLand(days[$0]))
+        }
+        var crossing: (from: Int, to: Int)?
+        for from in sources {
+            for to in targets where firstFixableRun(relocated(days, from: from, to: to)) == nil {
+                let between = (min(from, to) + 1)..<max(from, to)
+                if !between.contains(where: { days[$0].kind == .lift }) { return (from, to) }
+                crossing = crossing ?? (from, to)
             }
         }
-        return nil
+        return crossing
     }
 
-    /// The index to demote next, or nil when no violating run has a
-    /// demotable (lift) day. Scans for the first violating run, then
-    /// picks its middle lift day (falls back to any lift in the run).
-    static func demotionCandidate(_ days: [DayPlan]) -> Int? {
-        let run = firstViolatingRun(days)
-        guard let run, run.count >= 3 else { return nil }
-        let liftIdxs = run.filter { days[$0].kind == .lift }
-        guard let middle = liftIdxs.middle else { return nil }
-        return middle
+    /// `days` with the session at `from` on `to`'s date and rest on `from`'s.
+    /// The session keeps its `id`, so a caller can tell a move from a
+    /// demotion.
+    private static func relocated(_ days: [DayPlan], from: Int, to: Int) -> [DayPlan] {
+        var out = days
+        let source = days[from]
+        var moved = source
+        moved.date = days[to].date
+        let note = "Your hard days were stacked up, so this moved from "
+            + Weekday.from(date: source.date).short
+        moved.generatedReason = source.generatedReason.map { $0 + " · " + note } ?? note
+        out[to] = moved
+        out[from] = DayPlan(
+            date: source.date,
+            kind: .rest,
+            title: "Rest",
+            generatedReason: "Rest. "
+                + (source.title.isEmpty ? "This session" : "Your \(source.title) session")
+                + " moved to \(Weekday.from(date: moved.date).short) to break up your hard days"
+        )
+        return out
     }
 
-    /// Indices of the first run of ≥3 consecutive high-CNS days, or nil.
-    static func firstViolatingRun(_ days: [DayPlan]) -> [Int]? {
+    private static func isMovableLift(_ day: DayPlan) -> Bool {
+        day.kind == .lift && !day.protected
+    }
+
+    /// The index to demote next: the middle planner-built lift of the first
+    /// fixable run, or nil when there is none.
+    private static func demotionCandidate(_ days: [DayPlan]) -> Int? {
+        firstFixableRun(days)?.filter { isMovableLift(days[$0]) }.middle
+    }
+
+    /// Indices of the first run of 3+ consecutive high-CNS days that holds a
+    /// planner-built lift, or nil.
+    private static func firstFixableRun(_ days: [DayPlan]) -> [Int]? {
         var run: [Int] = []
+        func fixable() -> Bool {
+            run.count > maxConsecutiveHigh && run.contains { isMovableLift(days[$0]) }
+        }
         for (i, day) in days.enumerated() {
             if cnsCost(of: day) >= highCNSCost {
                 run.append(i)
             } else {
-                if run.count > maxConsecutiveHigh { return run }
+                if fixable() { return run }
                 run = []
             }
         }
-        return run.count > maxConsecutiveHigh ? run : nil
+        return fixable() ? run : nil
     }
 
     private static func longestHighRun(_ days: [DayPlan]) -> Int {

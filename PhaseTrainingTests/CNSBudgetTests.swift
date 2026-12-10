@@ -144,4 +144,59 @@ final class CNSBudgetTests: XCTestCase {
         XCTAssertEqual(lifts, 5)  // L,L,R,L,L,R,L is the max run-free layout
         XCTAssertGreaterThanOrEqual(out.days.filter { $0.title == "Recovery" }.count, 1)
     }
+
+    // MARK: - Relocation by date
+
+    private func assertDatesAscend(_ p: WeekPlan, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(p.days.map(\.date), p.days.map(\.date).sorted(), "days out of date order", file: file, line: line)
+    }
+
+    /// Longest run of high-CNS days on consecutive dates, whatever the array order.
+    private func longestHighDateRun(_ p: WeekPlan) -> Int {
+        let byDate = p.days.sorted { $0.date < $1.date }
+        var best = 0, current = 0
+        for d in byDate {
+            current = CNSBudgetEngine.cnsCost(of: d) >= CNSBudgetEngine.highCNSCost ? current + 1 : 0
+            best = max(best, current)
+        }
+        return best
+    }
+
+    func test_balance_relocationMovesContentAndKeepsDatesInOrder() {
+        let p = plan([.lift, .lift, .lift, .rest, .rest, .rest, .rest])
+        let out = CNSBudgetEngine.balance(plan: p)
+        assertDatesAscend(out)
+        XCTAssertEqual(out.days.map(\.date), p.days.map(\.date))
+        XCTAssertLessThanOrEqual(longestHighDateRun(out), 2)
+        // The sessions keep their written order and their identity.
+        XCTAssertEqual(out.days.filter { $0.kind == .lift }.map(\.id), Array(p.days[0...2]).map(\.id))
+        XCTAssertEqual(out.days.map(\.kind), [.lift, .lift, .rest, .lift, .rest, .rest, .rest])
+        // Both days say why, in a line the app shows.
+        XCTAssertNotNil(DayReason.line(for: out.days[2]))
+        XCTAssertNotNil(DayReason.line(for: out.days[3]))
+    }
+
+    func test_balance_neverLandsOnAClaimedRestDay() {
+        var p = plan([.lift, .lift, .lift, .rest, .rest, .rest, .rest])
+        p.days[3].generatedReason = "You marked Thu as off this week"
+        p.days[4].protected = true
+        p.days[5].generatedReason = "Tapering before your event"
+        let out = CNSBudgetEngine.balance(plan: p)
+        XCTAssertEqual(Array(out.days[3...5]), Array(p.days[3...5]))
+        XCTAssertEqual(out.days.filter { $0.kind == .lift }.count, 3)
+        XCTAssertLessThanOrEqual(longestHighDateRun(out), 2)
+        assertDatesAscend(out)
+    }
+
+    func test_balance_leavesTheUsersOwnLiftsAlone() {
+        var p = plan([.lift, .lift, .lift, .rest, .rest, .rest, .rest])
+        for i in 0...2 { p.days[i].protected = true }
+        XCTAssertEqual(CNSBudgetEngine.balance(plan: p), p)
+        // One planner lift beside two booked ones: that one gives way.
+        p.days[0].protected = false
+        let out = CNSBudgetEngine.balance(plan: p)
+        XCTAssertEqual(Array(out.days[1...2]), Array(p.days[1...2]))
+        XCTAssertLessThanOrEqual(longestHighDateRun(out), 2)
+        assertDatesAscend(out)
+    }
 }

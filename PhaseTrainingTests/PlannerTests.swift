@@ -1086,4 +1086,39 @@ final class PlannerTests: XCTestCase {
                                 generatedReason: "Rest slot from 3L/2S/2R")
         XCTAssertNil(DayReason.line(for: traceOnly))
     }
+
+    // MARK: - CNS relocation through generate (user model 2.4)
+
+    /// Every two-day "off" pair at 3 to 5 lift days, which is what stacks
+    /// lifts into runs. A relocated week stays in date order, keeps its lift
+    /// count and leaves the user's days off alone.
+    func test_generate_cnsRelocationMovesByDateAndKeepsTheLiftCount() {
+        let cal = Calendar.current
+        var relocatedWeeks = 0
+        for liftDays in 3...5 {
+            for a in Weekday.allCases {
+                for b in Weekday.allCases where b.rawValue > a.rawValue {
+                    var memory = fixtureMemory()
+                    memory.liftDaysPerWeek = liftDays
+                    var overrides = WeekOverrides(weekStart: mondayAnchor())
+                    overrides.unavailableDays = [a, b]
+                    let plan = Planner.generate(memory: memory, overrides: overrides,
+                                                routines: catalog(), today: mondayAnchor())
+                    let label = "\(liftDays) lifts, off \(a.short) \(b.short)"
+                    XCTAssertEqual(plan.days.map(\.date), plan.days.map(\.date).sorted(), label)
+                    XCTAssertFalse(CNSBudgetEngine.violates(plan), label)
+                    for d in plan.days where overrides.unavailableDays.contains(Weekday.from(date: d.date, calendar: cal)) {
+                        XCTAssertEqual(d.kind, .rest, label)
+                    }
+                    let relocated = plan.days.contains { $0.generatedReason?.hasSuffix("to break up your hard days") == true }
+                    let demoted = plan.days.contains { $0.title == "Recovery" }
+                    if relocated && !demoted {
+                        relocatedWeeks += 1
+                        XCTAssertEqual(plan.days.filter { $0.kind == .lift }.count, liftDays, label)
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(relocatedWeeks, 0, "no week exercised a relocation")
+    }
 }
