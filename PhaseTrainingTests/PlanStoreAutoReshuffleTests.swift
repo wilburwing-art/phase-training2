@@ -320,9 +320,9 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         let store = freshStore(today: thu)
         store.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
 
-        // A check-in accept carries no auto record.
-        let diff = store.proposeMissedReshuffle(missedDate: day(1), now: thu)!
-        store.applyMissedReshuffle(diff, missedDate: day(1), now: thu)
+        // A check-in accept from an older build carries no auto record.
+        store.autoApplyMissedReshuffles(now: thu)
+        store.missedWorkouts[0].auto = nil
         let manual = store.missedWorkouts[0]
         XCTAssertNil(manual.auto)
         XCTAssertFalse(store.undoAutoReshuffle(entryId: manual.id, now: thu))
@@ -376,8 +376,8 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         let thu = day(3)
         let manualStore = freshStore(today: thu)
         manualStore.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
-        let diff = manualStore.proposeMissedReshuffle(missedDate: day(1), now: thu)!
-        manualStore.applyMissedReshuffle(diff, missedDate: day(1), now: thu)
+        manualStore.autoApplyMissedReshuffles(now: thu)
+        manualStore.missedWorkouts[0].auto = nil
         XCTAssertEqual(manualStore.missedWorkouts.count, 1)
         XCTAssertTrue(manualStore.autoMoves(now: thu).isEmpty)
 
@@ -433,8 +433,8 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
 
         let manual = freshStore(today: thu)
         manual.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
-        let diff = manual.proposeMissedReshuffle(missedDate: day(1), now: thu)!
-        manual.applyMissedReshuffle(diff, missedDate: day(1), now: thu)
+        manual.autoApplyMissedReshuffles(now: thu)
+        manual.missedWorkouts[0].auto = nil
         let manualId = manual.missedWorkouts[0].id
         XCTAssertFalse(manual.canUndoAutoReshuffle(entryId: manualId, now: thu))
         XCTAssertFalse(manual.undoAutoReshuffle(entryId: manualId, now: thu))

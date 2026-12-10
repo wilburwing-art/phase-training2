@@ -72,34 +72,27 @@ stateDiagram-v2
 
 ## A missed workout
 
-Source: `MissedWorkoutAutopilot.detect` / `proposeReshuffle`, `PlanStore+MissedWorkoutAutopilot`, `PlanStore.consolidateMissed`.
+Source: `MissedWorkoutAutopilot.detect` / `proposeReshuffle`, `PlanStore.autoApplyMissedReshuffles` / `undoAutoReshuffle` (`PlanStore+MissedWorkoutAutopilot`).
 
 ```mermaid
 stateDiagram-v2
     direction LR
-    state "Detected<br/>(weekly check-in)" as Det
+    state "Detected" as Det
+    state "Pending<br/>(listed in weekly check-in)" as Pend
     state propose <<choice>>
-    state "Reshuffle offered" as Offer
-    state "Consolidate offered" as Cons
     state "reshuffledTo(date)" as Moved
-    state "Folded into remaining<br/>lift days" as Folded
     state "dropped" as Dropped
     state "userDismissed" as Dismissed
 
     [*] --> Det: planned lift/sport, date passed,<br/>not unavailable, not overridden to rest
-    Det --> propose: proposeMissedReshuffle
-    propose --> Offer: valid slot and budget left (2 a week)
-    propose --> Cons: no clean slot, consolidation cap has room (1 a week),<br/>2+ future lift days
-    propose --> Dropped: 4+ lift days this week, or no slot
-    Offer --> Moved: applyMissedReshuffle
-    Cons --> Folded: consolidateMissed succeeds
-    Cons --> Dropped: consolidateMissed declines<br/>(cap met, too few lift days, focus lost)
-    Det --> Dismissed: user taps dismiss
-    Offer --> Dismissed: user taps dismiss
+    Det --> Pend: sport day, or a session is active
+    Det --> propose: lift day, app comes to the foreground
+    propose --> Moved: valid slot and budget left (2 a week)
+    propose --> Dropped: 4+ lift days this week, no slot, or budget spent
+    Moved --> Dismissed: undo on Week, target today or later
     Moved --> [*]: MissedWorkoutEntry logged
     Dropped --> [*]: MissedWorkoutEntry logged
     Dismissed --> [*]: MissedWorkoutEntry logged
-    Folded --> [*]: MissedWorkoutEntry logged consolidated
 ```
 
-Reshuffle rules (`MissedWorkoutAutopilot`): drop at 4+ lift days, keep body-part coverage, never land the day after another hard day, skip protected, rest and event days, and respect the weekly budget. `dropped` and `userDismissed` leave the same plan; they are logged separately so the coach can tell "could not fit it" from "chose to skip". A successful consolidation logs `consolidated` (since 2026-09-26; it was logged `dropped` before, indistinguishable from a declined one). The banner lives only in the weekly check-in's missed step (`CheckInMissedScreen`) since build 122.
+Reshuffle rules (`MissedWorkoutAutopilot`): drop at 4+ lift days, keep body-part coverage, never land the day after another hard day, skip protected, rest and event days, and respect the weekly budget. `dropped` and `userDismissed` leave the same plan; they are logged separately so the coach can tell "could not fit it" from "chose to skip". A successful consolidation logs `consolidated` (since 2026-09-26; it was logged `dropped` before, indistinguishable from a declined one). The weekly check-in's missed step (`CheckInMissedScreen`) has been read-only since user model 2.3. No screen calls `consolidateMissed`; the Phase 0 "Consolidation" line in `docs/PLAN-backlog-2026-12-user-model.md` decides whether it stays.

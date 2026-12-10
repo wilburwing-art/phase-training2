@@ -33,9 +33,8 @@ extension PlanStore {
 
     /// Propose a reshuffle for the given missed date using the
     /// autopilot rules. Returns nil when budget is exhausted, the
-    /// drop-rule fires, or no valid target exists — caller in that
-    /// case should call `dismissMissed(_:asDropped:)` to log the
-    /// outcome.
+    /// drop-rule fires, or no valid target exists. The caller logs
+    /// that outcome.
     func proposeMissedReshuffle(missedDate: Date,
                                 now: Date = Date()) -> PlanDiff? {
         guard plan != nil else { return nil }
@@ -72,19 +71,10 @@ extension PlanStore {
         return futureLifts.count >= 2
     }
 
-    /// Apply the autopilot's proposed reshuffle, log the resolution,
-    /// and bump the per-week counter.
-    func applyMissedReshuffle(_ diff: PlanDiff,
-                              missedDate: Date,
-                              now: Date = Date()) {
-        commitMissedReshuffle(diff, missedDate: missedDate, now: now, auto: false)
-    }
-
     /// Resolve every pending missed LIFT day without a tap (user model 2.2).
     /// Each miss, oldest first, is re-proposed against the plan as the
-    /// previous move left it. A proposal is applied through the same path as
-    /// the check-in's accept; no proposal (drop rule, the 2/week cap, no
-    /// valid target) logs `.dropped`. Sport days stay pending for the
+    /// previous move left it. A proposal is applied; no proposal (drop rule,
+    /// the 2/week cap, no valid target) logs `.dropped`. Sport days stay pending for the
     /// check-in. Returns the entries written by this call.
     @discardableResult
     func autoApplyMissedReshuffles(now: Date = Date()) -> [MissedWorkoutEntry] {
@@ -95,7 +85,7 @@ extension PlanStore {
         var written: [MissedWorkoutEntry] = []
         for miss in misses {
             if let diff = proposeMissedReshuffle(missedDate: miss.date, now: now) {
-                if let entry = commitMissedReshuffle(diff, missedDate: miss.date, now: now, auto: true) {
+                if let entry = commitMissedReshuffle(diff, missedDate: miss.date, now: now) {
                     written.append(entry)
                 }
             } else if let day = plan?.days.first(where: {
@@ -206,14 +196,12 @@ extension PlanStore {
         return true
     }
 
-    /// The one apply path for a missed-day reshuffle, shared by the check-in
-    /// accept and the foreground autopilot: apply, log, count. `auto` stamps
-    /// the entry with the moved day's id so the move can be undone.
+    /// Apply a missed-day reshuffle, log it and count it. The entry carries
+    /// the moved day's id so the move can be undone.
     @discardableResult
     private func commitMissedReshuffle(_ diff: PlanDiff,
                                        missedDate: Date,
-                                       now: Date,
-                                       auto: Bool) -> MissedWorkoutEntry? {
+                                       now: Date) -> MissedWorkoutEntry? {
         guard let day = plan?.days.first(where: {
             Calendar.current.isDate($0.date, inSameDayAs: missedDate)
         }) else { return nil }
@@ -229,22 +217,10 @@ extension PlanStore {
         let resolution: MissResolution = move.map { .reshuffledTo($0.toDate) } ?? .dropped
         let entry = recordMiss(date: day.date, kind: day.kind, title: day.title,
                                resolution: resolution, now: now,
-                               auto: auto ? MissedWorkoutEntry.AutoResolution(movedDayId: move?.id, movedTo: move?.toDate) : nil)
+                               auto: MissedWorkoutEntry.AutoResolution(movedDayId: move?.id, movedTo: move?.toDate))
         midWeekReshuffleCount += 1
         saveReshuffleCount(now: now)
         return entry
-    }
-
-    /// Log a miss without applying any plan changes. Used for the
-    /// drop-rule fire and the user-dismissed paths. `asDropped`
-    /// distinguishes the two — autopilot-dropped vs user-dismissed —
-    /// so the coach can tell the difference.
-    func dismissMissed(date: Date, asDropped: Bool, now: Date = Date()) {
-        guard let day = plan?.days.first(where: {
-            Calendar.current.isDate($0.date, inSameDayAs: date)
-        }) else { return }
-        recordMiss(date: day.date, kind: day.kind, title: day.title,
-                   resolution: asDropped ? .dropped : .userDismissed, now: now)
     }
 
     /// Consolidate the week around a missed day and log the miss by what

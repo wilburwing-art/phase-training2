@@ -64,9 +64,10 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
         store.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
         XCTAssertEqual(store.pendingMissedWorkouts(now: wed).count, 1)
 
-        // Dismiss it
         let tue = Calendar.current.date(byAdding: .day, value: 1, to: monday())!
-        store.dismissMissed(date: tue, asDropped: false)
+        store.missedWorkouts = [MissedWorkoutEntry(
+            date: tue, plannedKind: .lift, plannedTitle: "Push day",
+            resolution: .userDismissed, loggedAt: wed)]
 
         XCTAssertEqual(store.pendingMissedWorkouts(now: wed).count, 0,
                        "logged misses should drop out of the pending list")
@@ -85,13 +86,11 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
         store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "miss-stub-\(UUID())")!)
         store.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
 
-        let tue = Calendar.current.date(byAdding: .day, value: 1, to: monday())!
-        guard let diff = store.proposeMissedReshuffle(missedDate: tue, now: wed) else {
-            XCTFail("expected a reshuffle proposal"); return
-        }
-        store.applyMissedReshuffle(diff, missedDate: tue, now: wed)
+        store.autoApplyMissedReshuffles(now: wed)
         XCTAssertEqual(store.midWeekReshuffleCount, 1)
-        XCTAssertEqual(store.missedWorkouts.count, 1)
+        guard store.missedWorkouts.count == 1 else {
+            return XCTFail("expected one logged miss, got \(store.missedWorkouts.count)")
+        }
         if case .reshuffledTo = store.missedWorkouts[0].resolution {
             // success
         } else {
@@ -113,31 +112,6 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
                      "at the cap, the autopilot should return nil so the banner can drop")
     }
 
-    // MARK: - Dismissal
-
-    func test_dismissMissed_logsResolution() {
-        let wed = Calendar.current.date(byAdding: .day, value: 2, to: monday())!
-        let store = freshStore(today: wed)
-        store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "miss-stub-\(UUID())")!)
-        store.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
-        let tue = Calendar.current.date(byAdding: .day, value: 1, to: monday())!
-        store.dismissMissed(date: tue, asDropped: false)
-        XCTAssertEqual(store.missedWorkouts.count, 1)
-        XCTAssertEqual(store.missedWorkouts[0].resolution, .userDismissed)
-    }
-
-    func test_dismissMissed_idempotent() {
-        let wed = Calendar.current.date(byAdding: .day, value: 2, to: monday())!
-        let store = freshStore(today: wed)
-        store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "miss-stub-\(UUID())")!)
-        store.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
-        let tue = Calendar.current.date(byAdding: .day, value: 1, to: monday())!
-        store.dismissMissed(date: tue, asDropped: false)
-        store.dismissMissed(date: tue, asDropped: true)
-        XCTAssertEqual(store.missedWorkouts.count, 1, "second dismiss replaces, doesn't append")
-        XCTAssertEqual(store.missedWorkouts[0].resolution, .dropped)
-    }
-
     // MARK: - Persistence + clear
 
     func test_persistsAcrossInstances() {
@@ -146,14 +120,13 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         let monday = monday()
-        let tue = Calendar.current.date(byAdding: .day, value: 1, to: monday)!
         let wed = Calendar.current.date(byAdding: .day, value: 2, to: monday)!
 
         do {
             let store = PlanStore(defaults: defaults, today: wed)
             store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "miss-stub-\(UUID())")!)
             store.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
-            store.dismissMissed(date: tue, asDropped: false)
+            store.autoApplyMissedReshuffles(now: wed)
             XCTAssertEqual(store.missedWorkouts.count, 1)
         }
         let reopened = PlanStore(defaults: defaults, today: wed)
@@ -166,8 +139,8 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
         let store = freshStore(today: wed)
         store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "miss-stub-\(UUID())")!)
         store.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
-        let tue = Calendar.current.date(byAdding: .day, value: 1, to: monday())!
-        store.dismissMissed(date: tue, asDropped: false)
+        store.autoApplyMissedReshuffles(now: wed)
+        XCTAssertEqual(store.missedWorkouts.count, 1)
         store.midWeekReshuffleCount = 2
         store.clear()
         XCTAssertEqual(store.missedWorkouts.count, 0)
