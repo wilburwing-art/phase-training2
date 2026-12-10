@@ -706,6 +706,31 @@ final class CoachContextTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// A streak needs 3 misses; the planner moves a lift off a day only when
+    /// AdherenceModel rates it weak. The block must not claim a change.
+    func test_snapshot_skipStreak_claimsNoPlannerChange() {
+        let now = Date()
+        let misses = (1...3).map { week in
+            MissedWorkoutEntry(date: Calendar.current.date(byAdding: .day, value: -7 * week, to: now)!,
+                               plannedKind: .lift, plannedTitle: "Push day",
+                               resolution: .dropped, loggedAt: now)
+        }
+        let snap = CoachContext.snapshot(
+            now: now, activeTab: .today, memory: TrainingMemory(), plan: nil,
+            recentSessions: [], recentFeedback: [], recentSoreness: [],
+            missedWorkouts: misses
+        )
+        let lines = snap.components(separatedBy: "\n")
+        guard let i = lines.firstIndex(of: "SKIP STREAK"), lines.indices.contains(i + 1) else {
+            return XCTFail("no SKIP STREAK block in:\n\(snap)")
+        }
+        let block = lines[i + 1]
+        XCTAssertTrue(block.contains("3 times in the last 3 months"), block)
+        XCTAssertFalse(block.localizedCaseInsensitiveContains("planner"), block)
+        XCTAssertFalse(block.localizedCaseInsensitiveContains("emphasiz"), block)
+        XCTAssertFalse(block.contains("make that permanent"), block)
+    }
+
     /// The one MISSED WORKOUTS line a snapshot renders for a single entry.
     private func missedLine(_ resolution: MissResolution,
                             auto: MissedWorkoutEntry.AutoResolution? = nil) -> String {

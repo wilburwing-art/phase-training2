@@ -359,9 +359,10 @@ enum CoachContext {
         }
 
         // PR 10D — skip-streak pattern (90-day window, from the full
-        // missed log). Surfaced so the chat coach can proactively offer
-        // what the planner is already doing: "you've missed Thursday's
-        // lift 4 times — want me to drop Thursday from rotation?"
+        // missed log). Surfaced so the chat coach can ask: "you've missed
+        // Thursday's lift 4 times, want me to drop Thursday from
+        // rotation?" A streak moves nothing on its own, so the block
+        // claims no plan change.
         let streaks = SkipStreakDetector.detect(missedWorkouts: missedWorkouts, now: now)
         if let worst = streaks.first {
             let dayName = worst.weekday.short
@@ -369,8 +370,8 @@ enum CoachContext {
             blocks.append(
                 "SKIP STREAK\n" +
                 "The user has missed \(dayName)'s \(title) \(worst.missCount) times in the last 3 months. " +
-                "The planner is de-emphasizing \(dayName). Ask whether to make that permanent " +
-                "(e.g. \"want me to drop \(dayName) from your rotation?\") or move it."
+                "Ask whether to drop the day " +
+                "(e.g. \"want me to drop \(dayName) from your rotation?\") or move the workout."
             )
         }
 
