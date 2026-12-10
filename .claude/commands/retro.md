@@ -16,6 +16,10 @@ One call each, from the repo root:
 - `python3 ~/.claude/scripts/next-transcripts.py . <N> /next`
 - `python3 ~/.claude/scripts/next-transcripts.py . 3 /gaps`
 - `python3 ~/.claude/scripts/next-transcripts.py . 3 /spec`
+- `python3 ~/.claude/scripts/next-ledger.py scan`
+- `python3 ~/.claude/scripts/next-ledger.py report` (before and after numbers
+  for each past edit to `next.md`; "too few to judge" settles nothing, and
+  edits listed together cannot be told apart)
 - `git log -<N*2> --format='%h %ad %s%n%b' --date=format:'%m-%d %H:%M'`
 - `gh run list -b main -L 10`
 - `grep -cE '^\s*- \[ \]' docs/PLAN-gap-backlog-*.md docs/PLAN-backlog-*.md`
@@ -64,7 +68,8 @@ say "no change" with the baseline line and stop.
 STEP 3: REPORT
 Ranked by cost to the owner, at most five findings. Each: what happened,
 the evidence, and the exact edit that fixes it (which file and the text to
-add or change). Then one baseline line: median minutes, turns, output
+add or change). Name any past edit the ledger report shows made runs worse, and propose
+reversing it as a finding. Then one baseline line: median minutes, turns, output
 tokens and cache reads per /next session, plus the rework, red main and
 report drift counts from check 9, so the next retro can compare. Fewer
 minutes with more rework counts as slower.
