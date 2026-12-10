@@ -687,6 +687,39 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(store.overrides.override(on: to), .rest, "\(kinds(store))")
     }
 
+    /// The minutes sit on the missed day, then on the day it moved to (2.18).
+    func test_aMovedLift_keepsItsMinutesThroughARebuildAndADrag() throws {
+        let memory = rebuildMemory()
+        let store = freshStore(today: monday())
+        let lift = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift })
+        store.applyAccepted(try XCTUnwrap(store.propose([.shorten(dayId: lift.id, toMinutes: 30)])))
+        let now = cal.date(byAdding: .day, value: 1, to: lift.date)!
+        let entry = try XCTUnwrap(store.autoApplyMissedReshuffles(now: now).first {
+            cal.isDate($0.date, inSameDayAs: lift.date)
+        })
+        guard case .reshuffledTo(let to) = entry.resolution else {
+            return XCTFail("fixture: expected a move, got \(entry.resolution)")
+        }
+
+        _ = store.generate(from: memory, today: now)
+        XCTAssertEqual(dayOn(to, in: store)?.kind, .lift, "\(kinds(store))")
+        XCTAssertEqual(dayOn(to, in: store)?.durationMinutes, 30, "\(kinds(store))")
+
+        let movedId = try XCTUnwrap(dayOn(to, in: store)).id
+        store.applyAccepted(try XCTUnwrap(store.propose([.shorten(dayId: movedId, toMinutes: 20)])))
+        _ = store.generate(from: memory, today: now)
+        XCTAssertEqual(dayOn(to, in: store)?.durationMinutes, 20, "\(kinds(store))")
+
+        let target = try XCTUnwrap(store.plan?.days.last {
+            $0.kind == .rest && $0.date >= now && !cal.isDate($0.date, inSameDayAs: to)
+        }).date
+        store.swap(sourceDate: to, targetDate: target, memory: memory, today: now)
+        XCTAssertEqual(dayOn(target, in: store)?.durationMinutes, 20, "\(kinds(store))")
+        XCTAssertEqual(dayOn(lift.date, in: store)?.kind, .rest, "\(kinds(store))")
+        XCTAssertNil(store.overrides.details(on: lift.date))
+        XCTAssertNil(store.overrides.details(on: to))
+    }
+
     /// A week whose first lift held a saved workout, was missed, and moved by
     /// itself, plus a later rest day to drag it to (user model 2.15).
     private func movedSavedWeek() throws -> (store: PlanStore, missed: Date, now: Date, to: Date, target: Date) {

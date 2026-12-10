@@ -355,6 +355,38 @@ final class WeekOverridesClearTests: XCTestCase {
         XCTAssertEqual(decoded.customRoutineId(for: day(1)), "tue-routine")
     }
 
+    func test_clearDate_dropsOnlyThatDatesDetails() {
+        var o = freshOverrides()
+        o.setDetails(DayDetails(kind: .lift, minutes: 30), for: day(1, hour: 15))
+        o.setDetails(DayDetails(kind: .sport, note: "4x8"), for: day(2))
+
+        o.clearDate(day(1))
+
+        XCTAssertNil(o.details(on: day(1)))
+        XCTAssertEqual(o.details(on: day(2))?.note, "4x8")
+        o.clearDate(day(2))
+        XCTAssertNil(o.detailsByDate)
+    }
+
+    /// Overrides saved before 2.18 decode without `detailsByDate`.
+    func test_detailsByDate_roundTripsAndDecodesLegacyPayload() throws {
+        var o = freshOverrides()
+        o.weekTone = .busy
+        o.setDetails(DayDetails(kind: .sport, sportSlug: "climbing", minutes: 45, title: "Climb", note: "4x8"), for: day(2))
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .secondsSince1970
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .secondsSince1970
+        let data = try enc.encode(o)
+        XCTAssertEqual(try dec.decode(WeekOverrides.self, from: data).detailsByDate, o.detailsByDate)
+
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNotNil(json.removeValue(forKey: "detailsByDate"))
+        let old = try dec.decode(WeekOverrides.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(old.detailsByDate)
+        XCTAssertEqual(old.weekTone, .busy)
+    }
+
     func test_clearDate_dropsKeptLiftIndex() {
         var o = freshOverrides()
         o.setKeptLiftIndex(1, for: day(2))

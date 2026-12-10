@@ -87,7 +87,9 @@ extension PlanStore {
         let pWithCustoms = applyCustomRoutineOverrides(to: p, memory: memory, context: context)
         // User model 2.10: then this week's automatic missed-lift moves, so a
         // saved workout the user missed moves with its day.
-        let built = replayAutoMoves(in: pWithCustoms, memory: memory, today: today)
+        let moved = replayAutoMoves(in: pWithCustoms, memory: memory, today: today)
+        // User model 2.18: last, because a moved day reads its missed day's.
+        let built = applyDetails(to: moved)
         self.plan = built
         savePlan()
         // PR 4: snapshot every generated plan into history (idempotent by

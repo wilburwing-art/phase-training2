@@ -244,6 +244,24 @@ struct DisplacedPlan: Codable, Hashable {
     var routineId: Int?
 }
 
+// MARK: - Day details
+
+/// What an accepted coach edit set on a day besides its kind (user model 2.18).
+struct DayDetails: Codable, Hashable {
+    /// The kind and sport the details were written for. Any other day on the
+    /// date does not show them.
+    var kind: DayKind
+    var sportSlug: String?
+    var minutes: Int?
+    /// Sport days only: the session's name and its read-and-log prescription.
+    var title: String?
+    var note: String?
+
+    func fits(_ day: DayPlan) -> Bool {
+        kind == day.kind && (sportSlug == nil || sportSlug == day.sport?.slug)
+    }
+}
+
 // MARK: - WeekOverrides
 
 struct WeekOverrides: Codable {
@@ -292,6 +310,10 @@ struct WeekOverrides: Codable {
     /// them when the profile changed or a day has no kind here.
     /// MUST stay Optional (weekTone pattern), see displacedPlanByDate.
     var heldDeal: WeekDeal?
+    /// Minutes, sport titles and notes from accepted coach edits. Date
+    /// (startOfDay) → DayDetails. PlanStore.generate applies them last.
+    /// MUST stay Optional (weekTone pattern), see displacedPlanByDate.
+    var detailsByDate: [Date: DayDetails]?
 
     init(weekStart: Date) {
         self.weekStart = weekStart
@@ -398,6 +420,19 @@ extension WeekOverrides {
         keptLiftIndexByDate = map.isEmpty ? nil : map
     }
 
+    /// Session details stored for `date`, if any.
+    func details(on date: Date, calendar: Calendar = .current) -> DayDetails? {
+        detailsByDate?.first { calendar.isDate($0.key, inSameDayAs: date) }?.value
+    }
+
+    /// Set (or clear, with nil) the session details for `date`.
+    /// Same-day keys are removed first so time-of-day never duplicates.
+    mutating func setDetails(_ details: DayDetails?, for date: Date, calendar: Calendar = .current) {
+        var map = (detailsByDate ?? [:]).filter { !calendar.isDate($0.key, inSameDayAs: date) }
+        map[calendar.startOfDay(for: date)] = details
+        detailsByDate = map.isEmpty ? nil : map
+    }
+
     /// Everything a saved workout on one date stores. Not persisted itself: a
     /// drag reads it from one day and writes it to another.
     struct SavedWorkout {
@@ -443,7 +478,7 @@ extension WeekOverrides {
         return nil
     }
 
-    /// Mutate to clear every per-date trace for `date` (events + override).
+    /// Mutate to clear every per-date trace for `date`.
     /// unavailableDays is keyed by weekday so we don't touch it here — the
     /// caller decides whether to also clear that.
     mutating func clearDate(_ date: Date, calendar: Calendar = .current) {
@@ -456,6 +491,7 @@ extension WeekOverrides {
         // it clears with the day.
         setPrescriptionRefresh(nil, for: date, calendar: calendar)
         setKeptLiftIndex(nil, for: date, calendar: calendar)
+        setDetails(nil, for: date, calendar: calendar)
     }
 }
 

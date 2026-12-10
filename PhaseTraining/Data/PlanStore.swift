@@ -661,6 +661,7 @@ final class PlanStore: ObservableObject {
 
         case .swapKind(let id, let to, let title, let routineId, let sport, let note):
             guard let idx = plan.days.firstIndex(where: { $0.id == id }) else { return }
+            if plan.days[idx].kind != to { plan.days[idx].durationMinutes = nil }
             plan.days[idx].kind = to
             plan.days[idx].title = title
             plan.days[idx].routineId = (to == .lift) ? routineId : nil
@@ -674,6 +675,7 @@ final class PlanStore: ObservableObject {
 
         case .protectDay(let id, let eventTitle):
             guard let idx = plan.days.firstIndex(where: { $0.id == id }) else { return }
+            if plan.days[idx].kind != .event { plan.days[idx].durationMinutes = nil }
             plan.days[idx].kind = .event
             plan.days[idx].title = eventTitle
             plan.days[idx].protected = true
@@ -687,6 +689,7 @@ final class PlanStore: ObservableObject {
         case .addSession(let date, let kind, let title, let routineId, let sport, let note):
             let target = cal.startOfDay(for: date)
             if let idx = plan.days.firstIndex(where: { cal.isDate($0.date, inSameDayAs: target) }) {
+                if plan.days[idx].kind != kind { plan.days[idx].durationMinutes = nil }
                 plan.days[idx].kind = kind
                 plan.days[idx].title = title
                 plan.days[idx].routineId = (kind == .lift) ? routineId : nil

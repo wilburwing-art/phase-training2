@@ -22,13 +22,15 @@ extension PlanStore {
                     recordMove(source, target, in: week, to: &o)
                     changed = true
                 }
-            case .swapKind(let id, let kind, let title, _, let sport, _):
+            case .swapKind(let id, let kind, let title, _, let sport, let note):
                 if let day = day(id) {
                     changed = recordKind(kind, title: title, sport: sport, on: day, in: week, to: &o) || changed
+                    if kind == .sport { recordSport(title: title, sport: sport, note: note, on: day, to: &o) }
                 }
-            case .addSession(let date, let kind, let title, _, let sport, _):
+            case .addSession(let date, let kind, let title, _, let sport, let note):
                 if let day = week.days.first(where: { cal.isDate($0.date, inSameDayAs: date) }) {
                     changed = recordKind(kind, title: title, sport: sport, on: day, in: week, to: &o) || changed
+                    if kind == .sport { recordSport(title: title, sport: sport, note: note, on: day, to: &o) }
                 }
             case .protectDay(let id, let title):
                 if let day = day(id) {
@@ -38,8 +40,12 @@ extension PlanStore {
                 if let day = day(id) {
                     changed = recordKind(.rest, title: "Rest", sport: nil, on: day, in: week, to: &o) || changed
                 }
-            case .shorten:
-                break
+            case .shorten(let id, let minutes):
+                if let day = day(id) {
+                    var kept = details(of: day, in: week, overrides: o) ?? DayDetails(kind: day.kind)
+                    kept.minutes = minutes
+                    o.setDetails(kept, for: day.date, calendar: cal)
+                }
             }
             Self.applyEdit(edit, to: &week)
         }
@@ -77,6 +83,7 @@ extension PlanStore {
             return false
         }
         let date = cal.startOfDay(for: day.date)
+        if !sameKind { clearDetails(of: day, in: plan, to: &o) }
         if day.kind == .lift {
             let saved = savedDates(of: day, in: plan, overrides: o)
             restDaysLeft(by: [day], dates: [date], vacated: saved, in: plan, overrides: o)
@@ -96,7 +103,50 @@ extension PlanStore {
         return true
     }
 
-    /// Trade two days' kinds, sessions and saved workouts. The caller holds
+    /// Keep the title and note of a sport session the user accepted on `day`
+    /// (user model 2.18). An edit without a sport keeps the one the day had.
+    private func recordSport(title: String, sport: Sport?, note: String?, on day: DayPlan, to o: inout WeekOverrides) {
+        let stored = o.details(on: day.date)
+        var details = DayDetails(kind: .sport)
+        if day.kind == .sport {
+            details.sportSlug = day.sport?.slug
+            if stored?.fits(day) == true { details.minutes = stored?.minutes }
+        }
+        if let sport { details.sportSlug = sport.slug }
+        details.title = title
+        details.note = note
+        o.setDetails(details, for: day.date)
+    }
+
+    /// Put the stored session details back on a freshly built week.
+    func applyDetails(to plan: WeekPlan) -> WeekPlan {
+        guard overrides.detailsByDate != nil else { return plan }
+        var out = plan
+        for i in out.days.indices {
+            guard let kept = details(of: plan.days[i], in: plan, overrides: overrides) else { continue }
+            out.days[i].durationMinutes = kept.minutes ?? out.days[i].durationMinutes
+            if kept.kind == .sport {
+                out.days[i].title = kept.title ?? out.days[i].title
+                out.days[i].notes = kept.note
+            }
+        }
+        return out
+    }
+
+    /// The session details that apply to what `day` shows.
+    private func details(of day: DayPlan, in plan: WeekPlan, overrides o: WeekOverrides) -> DayDetails? {
+        detailDates(of: day, in: plan).lazy.compactMap { o.details(on: $0) }.first { $0.fits(day) }
+    }
+
+    private func clearDetails(of day: DayPlan, in plan: WeekPlan, to o: inout WeekOverrides) {
+        for date in detailDates(of: day, in: plan) { o.setDetails(nil, for: date) }
+    }
+
+    private func detailDates(of day: DayPlan, in plan: WeekPlan) -> [Date] {
+        day.kind == .lift ? overrideDates(of: day, in: plan) : [day.date]
+    }
+
+    /// Trade two days' kinds, sessions, saved workouts and session details. The caller holds
     /// the rest of the week (`WeekOverrides.hold`).
     func recordSwap(_ source: DayPlan, _ target: DayPlan, in plan: WeekPlan, to o: inout WeekOverrides) {
         let cal = Calendar.current
@@ -123,6 +173,13 @@ extension PlanStore {
         // is written.
         let pinForSource = DayKindOverride.from(plan: target, focus: focus(of: target, in: plan, overrides: o))
         let pinForTarget = DayKindOverride.from(plan: source, focus: focus(of: source, in: plan, overrides: o))
+
+        // And the coach's session details (2.18).
+        let detailsForSource = details(of: target, in: plan, overrides: o)
+        let detailsForTarget = details(of: source, in: plan, overrides: o)
+        for day in [source, target] { clearDetails(of: day, in: plan, to: &o) }
+        o.setDetails(detailsForSource, for: source.date, calendar: cal)
+        o.setDetails(detailsForTarget, for: target.date, calendar: cal)
 
         restDaysLeft(by: [source, target], dates: [source.date, target.date], vacated: vacated,
                      in: plan, overrides: o).forEach { pinRest($0, to: &o) }

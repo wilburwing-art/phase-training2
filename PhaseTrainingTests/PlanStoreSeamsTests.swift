@@ -403,7 +403,7 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertNotEqual(after[6].kind, .event)
     }
 
-    /// Minutes have no override yet, so a shortened day leaves the week free.
+    /// Minutes change no day's kind, so a shortened day leaves the week free.
     func test_acceptedShorten_holdsNothing() throws {
         let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
         let store = makeStore()
@@ -411,6 +411,103 @@ final class PlanStoreSeamsTests: XCTestCase {
         try accept([.shorten(dayId: days[1].id, toMinutes: 30)], in: store)
         XCTAssertNil(store.overrides.heldDeal)
         XCTAssertTrue(store.overrides.dayOverrides.isEmpty)
+    }
+
+    // MARK: - 2.18 Coach session details survive a rebuild
+
+    /// A week holding a lift shortened to 30 minutes and a climb with a note.
+    private func detailedWeek() throws -> (store: PlanStore, memory: TrainingMemory, days: [DayPlan]) {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        XCTAssertEqual(days.map(\.kind), [.sport, .lift, .rest, .sport, .rest, .lift, .rest], "fixture")
+        try accept([.shorten(dayId: days[1].id, toMinutes: 30),
+                    .swapKind(dayId: days[3].id, to: .sport, title: "Power endurance", routineId: nil,
+                              sport: Sport.resolve(slug: "climbing"), note: "4x8 min climbs")], in: store)
+        return (store, memory, days)
+    }
+
+    func test_acceptedDetails_surviveARebuild() throws {
+        let (store, memory, days) = try detailedWeek()
+
+        _ = store.generate(from: memory, today: monday())
+
+        XCTAssertEqual(day(store, days[1].date)?.durationMinutes, 30)
+        XCTAssertNil(day(store, days[5].date)?.durationMinutes)
+        let sport = try XCTUnwrap(day(store, days[3].date))
+        XCTAssertEqual(sport.sport?.slug, "climbing")
+        XCTAssertEqual(sport.title, "Power endurance")
+        XCTAssertEqual(sport.notes, "4x8 min climbs")
+        XCTAssertNil(day(store, days[0].date)?.notes)
+    }
+
+    /// A note on a sport the day already had changes no kind.
+    func test_acceptedNote_onTheSameSport_survivesARebuild() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        try accept([.swapKind(dayId: days[0].id, to: .sport, title: "Hills", routineId: nil,
+                              sport: days[0].sport, note: "6x60 s uphill")], in: store)
+
+        _ = store.generate(from: memory, today: monday())
+
+        XCTAssertEqual(day(store, days[0].date)?.title, "Hills")
+        XCTAssertEqual(day(store, days[0].date)?.notes, "6x60 s uphill")
+        XCTAssertNil(store.overrides.heldDeal)
+    }
+
+    func test_drag_movesTheDetailsWithTheSession() throws {
+        let (store, memory, days) = try detailedWeek()
+
+        store.swap(sourceDate: days[1].date, targetDate: days[4].date, memory: memory, today: monday())
+        XCTAssertEqual(day(store, days[4].date)?.durationMinutes, 30)
+        XCTAssertNil(store.overrides.details(on: days[1].date))
+
+        store.swap(sourceDate: days[3].date, targetDate: days[6].date, memory: memory, today: monday())
+        XCTAssertEqual(day(store, days[6].date)?.title, "Power endurance")
+        XCTAssertEqual(day(store, days[6].date)?.notes, "4x8 min climbs")
+        XCTAssertNil(store.overrides.details(on: days[3].date))
+        XCTAssertEqual(day(store, days[4].date)?.durationMinutes, 30)
+    }
+
+    /// The coach moving a detailed day writes what a drag writes.
+    func test_acceptedMove_takesTheDetails() throws {
+        let (store, memory, days) = try detailedWeek()
+        let week = try XCTUnwrap(store.plan).days
+        try accept([.move(dayId: week[1].id, toDate: week[4].date)], in: store)
+
+        _ = store.generate(from: memory, today: monday())
+
+        XCTAssertEqual(day(store, days[4].date)?.kind, .lift)
+        XCTAssertEqual(day(store, days[4].date)?.durationMinutes, 30)
+    }
+
+    /// A kind change or a day reset drops the details, on the saved plan and
+    /// on the rebuild.
+    func test_kindChangeAndReset_dropTheDetails() throws {
+        let (store, memory, days) = try detailedWeek()
+        let week = try XCTUnwrap(store.plan).days
+        try accept([.swapKind(dayId: week[1].id, to: .sport, title: "Run", routineId: nil,
+                              sport: memory.primarySport, note: nil)], in: store)
+        XCTAssertNil(day(store, days[1].date)?.durationMinutes)
+        try accept([.addSession(date: days[1].date, kind: .lift, title: "Lift", routineId: nil, sport: nil, note: nil)],
+                   in: store)
+        store.updateOverrides(memory: memory, today: monday()) { $0.clearDate(days[3].date) }
+
+        XCTAssertEqual(day(store, days[1].date)?.kind, .lift)
+        XCTAssertNil(day(store, days[1].date)?.durationMinutes)
+        XCTAssertNil(day(store, days[3].date)?.notes)
+        XCTAssertNil(store.overrides.detailsByDate)
+    }
+
+    /// Another sport on the date, from outside the coach, hides the note.
+    func test_anotherSportOnTheDate_doesNotShowTheNote() throws {
+        let (store, memory, days) = try detailedWeek()
+        store.updateOverrides(memory: memory, today: monday()) { o in
+            o.events.append(WeekEvent(date: days[3].date, title: "Long run", kind: .sportSession, sport: memory.primarySport))
+        }
+        XCTAssertEqual(day(store, days[3].date)?.title, "Long run")
+        XCTAssertNil(day(store, days[3].date)?.notes)
     }
 
     /// Overrides and plans saved before 2.14 decode without the new fields.

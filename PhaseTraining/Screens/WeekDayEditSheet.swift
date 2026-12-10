@@ -362,7 +362,7 @@ struct WeekDayEditSheet: View {
     }
 
     private var hasAnyOverride: Bool {
-        planStore.overrides.hasAnythingFor(date: date)
+        planStore.overrides.hasAnythingFor(date: date) || planStore.overrides.details(on: date) != nil
     }
 
     private func toggleUnavailable() {
