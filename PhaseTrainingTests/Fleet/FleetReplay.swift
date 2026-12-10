@@ -164,6 +164,42 @@ enum FleetReplay {
         }
     }
 
+    // MARK: - User model (backlog 2026-12 user model 1.12)
+
+    struct UserModelSnapshot {
+        /// Start of the day after the run's last day, so the last day is
+        /// history (`AdherenceModel` reads days before `now`).
+        var now: Date
+        var adherence: AdherenceModel
+        var strength: StrengthRateFitResult
+    }
+
+    /// `AdherenceModel` and `StrengthRateFit` as the app would build them the
+    /// morning after the run ends. `keepDay` drops planned days from the
+    /// adherence history (outcomes and missed entries on those days), for a
+    /// caller that scores only days the simulator left alone. No plan
+    /// snapshots: planned length falls back to the outcome's minutes, and
+    /// every week reads as block week 1. Neither touches the weekday rates.
+    static func userModel(_ h: FleetHistory, calendar: Calendar = FleetContract.calendar,
+                          keepDay: (Date) -> Bool = { _ in true }) -> UserModelSnapshot? {
+        guard let last = h.dates.last,
+              let now = calendar.date(byAdding: .day, value: 1, to: last) else { return nil }
+        let history = SessionLikelihoodEngine.History(
+            outcomes: h.outcomes.filter { keepDay(calendar.startOfDay(for: $0.date)) },
+            missed: h.missed.filter { keepDay(calendar.startOfDay(for: $0.date)) },
+            sessionStarts: h.sessions.map(\.startTime))
+        let adherence = AdherenceModel(history: history, snapshots: [], sessions: h.sessions,
+                                       defaultMinutes: h.athlete.declaredSessionMinutes,
+                                       now: now, calendar: calendar)
+        // Same window rule as `PlanStore.refreshStrengthFit`.
+        let cutoff = calendar.date(byAdding: .day, value: -FormModel.windowDays, to: now) ?? now
+        let sets = TwinInputs.sets(from: h.sessions).filter { $0.date >= cutoff && $0.date < now }
+        let loadEvents = QualityLoad.build(sessions: h.sessions, importedWorkouts: [], sportLogs: [],
+                                           now: now, calendar: calendar)
+        let strength = StrengthRateFit.fit(sets: sets, loadEvents: loadEvents, calendar: calendar)
+        return UserModelSnapshot(now: now, adherence: adherence, strength: strength)
+    }
+
     // MARK: - Helpers
 
     /// Memoized `TwinInputs.pattern(for:)`.

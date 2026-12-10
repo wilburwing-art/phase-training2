@@ -173,6 +173,10 @@ struct FleetTruth: Codable, Equatable {
     var overrunMinutes: Double
     var alwaysDroppedExercise: String?
     var habits: [String]
+    /// v2 only: the windows the simulator lowered attendance in.
+    var lifeEvents: [FleetLifeEvent]?
+    /// v2 only: the athlete's drawn parameters, e.g. `attendance.trend_per_26w`.
+    var params: [String: Double]?
 
     enum CodingKeys: String, CodingKey {
         case attendanceByWeekday = "attendance_by_weekday"
@@ -180,7 +184,17 @@ struct FleetTruth: Codable, Equatable {
         case overrunMinutes = "overrun_minutes"
         case alwaysDroppedExercise = "always_dropped_exercise"
         case habits
+        case lifeEvents = "life_events"
+        case params
     }
+}
+
+/// A v2 life event: trip, illness, injury, schedule-change or sport-block,
+/// inclusive YYYY-MM-DD bounds.
+struct FleetLifeEvent: Codable, Equatable {
+    var kind: String
+    var start: String
+    var end: String
 }
 
 struct FleetDay: Codable, Equatable {
