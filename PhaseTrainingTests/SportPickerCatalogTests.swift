@@ -322,6 +322,21 @@ final class SportPickerCatalogTests: XCTestCase {
             [462, 463, 541])
     }
 
+    /// Backlog 2026-11e 6.27: the team-rec-sports root inherits the shared
+    /// court and field set from `scripts/db/tag_family_children.py`: the team
+    /// off-season foundation (250) and vertical jump block (237), the lacrosse
+    /// explosive lower block (517, build) and the in-season maintenance (104).
+    /// The three prehab routines (100, 235, 238) are tagged but are not full
+    /// sessions.
+    func testTeamRecSportsRootInheritsTeamRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("team-rec-sports"))
+        XCTAssertTrue(SportCatalog.isPlannable("team-rec-sports"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "team-rec-sports", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [104, 237, 250, 517])
+    }
+
     /// Backlog 2026-11e 6.26: racquetball inherits the racquet rotational
     /// power block (216) from `scripts/db/tag_family_children.py`, next to the
     /// squash circuit (213) it already carried. The travel session (218) is

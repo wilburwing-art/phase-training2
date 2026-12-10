@@ -247,6 +247,20 @@ INHERITS = [
      "squash's demand, and the root carries the set squash has: the agility and conditioning circuit (213), the "
      "racquet rotational power block with lunging, split-squat and med ball throws (216) and the travel session "
      "(218). The over-50 pickleball joint health routine (217) is left off."),
+    ("team-rec-sports", (250, 237, 517, 104, 100, 238, 235), "6.27",
+     "Family root. Its largest children (basketball, soccer, volleyball, softball, flag football) are court and "
+     "field games of repeated sprints, jumps, decelerations and cuts, separated by walking or standing, and their "
+     "common injuries are the lateral ankle sprain, the non-contact ACL tear, patellar tendinopathy and, in the "
+     "kicking games, the adductor strain. The "
+     "routines that basketball, soccer and volleyball already share carry that demand: the team sport off-season "
+     "foundation with front squat, trap bar deadlift, presses and rows (250, off-season), the vertical jump block "
+     "of drop landings, squats and countermovement jumps (237, off-season), the in-season maintenance with split "
+     "squats and Nordic curls (104), the ACL prehab (100), the ankle and knee prehab (238) and the soccer ACL and "
+     "adductor prehab with the Copenhagen adductor lift (235). The lacrosse "
+     "explosive lower block of hang cleans, jump squats and broad jumps (517) fills the pre-season build phase "
+     "the shared set lacks. The sport-specific blocks (football, hockey, cricket, team handball, softball, the "
+     "shoulder and neck prehab for throwers and collision sports) stay with their sports; the 20-minute travel "
+     "session (251) and the pre-game warm-ups are left off."),
 ]
 
 
