@@ -161,7 +161,7 @@ struct WeeklyCheckInFlow: View {
             CheckInPatternsScreen(
                 suggestions: $suggestions,
                 onNext: advance,
-                onBack: planStore.pendingMissedWorkouts().isEmpty ? nil : back,
+                onBack: planStore.checkInMisses().isEmpty ? nil : back,
                 onClose: onDismiss
             )
         case .intent:
@@ -214,7 +214,7 @@ struct WeeklyCheckInFlow: View {
         // The missed step is a pre-step: enter on it when the finished week
         // left something unresolved, otherwise begin at .intent as before.
         suggestions = planStore.currentSuggestions()
-        if !planStore.pendingMissedWorkouts().isEmpty { step = .missed }
+        if !planStore.checkInMisses().isEmpty { step = .missed }
         else if !suggestions.isEmpty { step = .patterns }
         draft.unavailableDays = planStore.overrides.unavailableDays
         draft.events = planStore.overrides.events
@@ -233,7 +233,7 @@ struct WeeklyCheckInFlow: View {
         // once the user has resolved everything. Skip an empty one, and stay
         // put rather than showing a step with nothing on it.
         if prev == .patterns, suggestions.isEmpty { prev = prev.prev() ?? prev }
-        if prev == .missed, planStore.pendingMissedWorkouts().isEmpty { return }
+        if prev == .missed, planStore.checkInMisses().isEmpty { return }
         if prev == .patterns, suggestions.isEmpty { return }
         withMotion(.easeInOut(duration: 0.18), .fade) { step = prev }
     }

@@ -129,7 +129,8 @@ struct WeekScreen: View {
     /// viewport between header and the system tab bar — iPhone SE through
     /// 16 Pro Max.
     private func content(plan: WeekPlan) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let moves = planStore.autoMoves()
+        return VStack(alignment: .leading, spacing: 0) {
             header(plan: plan)
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -187,20 +188,60 @@ struct WeekScreen: View {
                 let rowH = max(48, (geo.size.height - spacing * 6) / 7)
                 VStack(spacing: spacing) {
                     ForEach(Array(plan.days.enumerated()), id: \.element.id) { idx, day in
-                        DraggableDayRow(
-                            day: day,
-                            isToday: isToday(day.date),
-                            onTap: { editingDate = day.date },
-                            draggingDate: $draggingDate
-                        )
+                        let move = moves[day.id]
+                        // The identifier stays on the row, not the HStack: a
+                        // container identifier would replace the Undo button's own.
+                        HStack(spacing: 6) {
+                            DraggableDayRow(
+                                day: day,
+                                isToday: isToday(day.date),
+                                onTap: { editingDate = day.date },
+                                draggingDate: $draggingDate,
+                                moveReason: move.map { "Moved from \(Self.weekdayName($0.from)), missed" }
+                            )
+                            .accessibilityIdentifier("week-day-row-\(idx)")
+                            if let move, move.canUndo {
+                                undoButton(move: move, day: day, idx: idx)
+                            }
+                        }
                         .frame(height: rowH)
-                        .accessibilityIdentifier("week-day-row-\(idx)")
                     }
                 }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
+    }
+
+    private static func weekdayName(_ date: Date) -> String {
+        WeekDateFormatters.weekdayFull.string(from: date)
+    }
+
+    /// Reverses an automatic missed-day move. No confirm dialog: the undo is
+    /// itself the reversal.
+    private func undoButton(move: PlanStore.AutoMove, day: DayPlan, idx: Int) -> some View {
+        Button {
+            if planStore.undoAutoReshuffle(entryId: move.entryId) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+        } label: {
+            Text("Undo")
+                .styled(.monoXS)
+                .foregroundStyle(Color.ink2)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color.surface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color.line, lineWidth: 0.5)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .frame(minWidth: 44, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Undo move, put \(day.title) back on \(Self.weekdayName(move.from))")
+        .accessibilityIdentifier("week-undo-move-\(idx)")
     }
 
     private func header(plan: WeekPlan) -> some View {
@@ -428,6 +469,12 @@ private enum WeekDateFormatters {
     /// ISO yyyy-MM-dd — sheet identity + drag payload encoding.
     static let isoDay: DateFormatter = DayKeyFormatter.iso
 
+    static let weekdayFull: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "EEEE"
+        return f
+    }()
+
     static let weekdayShort: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "EEE"
@@ -463,6 +510,7 @@ private struct DraggableDayRow: View {
     let onTap: () -> Void
     /// Date of the row being dragged, owned by WeekScreen — see note there.
     @Binding var draggingDate: Date?
+    var moveReason: String? = nil
 
     @EnvironmentObject private var planStore: PlanStore
     @EnvironmentObject private var memory: MemoryStore
@@ -489,14 +537,15 @@ private struct DraggableDayRow: View {
     var body: some View {
         Button(action: onTap) {
             DayRow(day: day, isToday: isToday, isTargeted: isTargeted, isSelfTarget: isSelfTarget,
-                   supportMagnitude: supportMagnitude)
+                   supportMagnitude: supportMagnitude, moveReason: moveReason)
         }
         .buttonStyle(.plain)
         .draggable(MovableDay(date: day.date)) {
             // Lightweight drag preview — same row but de-saturated. onAppear
             // doubles as the drag-start hook (SwiftUI exposes no other one)
             // to record which day is in flight.
-            DayRow(day: day, isToday: false, isTargeted: false, supportMagnitude: supportMagnitude)
+            DayRow(day: day, isToday: false, isTargeted: false, supportMagnitude: supportMagnitude,
+                   moveReason: moveReason)
                 .frame(maxWidth: 340)
                 .opacity(0.92)
                 .onAppear { draggingDate = day.date }
@@ -559,6 +608,9 @@ private struct DayRow: View {
     /// Non-nil when this is a declared support-sport day — renders the
     /// magnitude badge next to the SPORT kind badge.
     var supportMagnitude: SupportMagnitude? = nil
+    /// Set on a day an automatic missed-day move landed on; shown in place of
+    /// the usual reason line.
+    var moveReason: String? = nil
 
     var body: some View {
         HStack(spacing: 12) {
@@ -656,7 +708,7 @@ private struct DayRow: View {
         return isToday ? Color.accent : Color.line
     }
 
-    private var reason: String? { DayReason.line(for: day) }
+    private var reason: String? { moveReason ?? DayReason.line(for: day) }
 
     private var weekdayShort: String {
         WeekDateFormatters.weekdayShort.string(from: day.date).uppercased()

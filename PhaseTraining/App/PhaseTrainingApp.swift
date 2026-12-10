@@ -125,6 +125,12 @@ struct PhaseTrainingApp: App {
         if ProcessInfo.processInfo.arguments.contains("--seed-missed-consolidation-demo") {
             Self.seedMissedConsolidationDemo()
         }
+        //   --seed-missed-move-demo → a PAST missed push day in a 3-lift week
+        //     whose only valid rest target is +2, so the autopilot moves it on
+        //     launch and Week shows the reason line and the Undo button.
+        if ProcessInfo.processInfo.arguments.contains("--seed-missed-move-demo") {
+            Self.seedMissedMoveDemo()
+        }
         //   --seed-support-demo → ski-primary + climbing-support (Tue medium,
         //     Sat big) with a plan that has climbing .sport days on those
         //     weekdays, so the Week tab renders the SupportBadge. Pair with
@@ -723,6 +729,33 @@ struct PhaseTrainingApp: App {
         // 4 lift days (week-full) incl a past missed push; 3 future lifts w/ focus.
         let days = [lift(-2, .push), rest(-1), lift(0, .pull), rest(1),
                     lift(2, .legs), lift(3, .upper), rest(4)]
+        let plan = WeekPlan(days: days, generatedAt: Date(), inputsHash: "ui-test-seed")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        if let data = try? encoder.encode(plan) {
+            UserDefaults.standard.set(data, forKey: "pt_week_plan")
+        }
+    }
+
+    /// --seed-missed-move-demo: a past missed push day and 3 lift days in all,
+    /// so the drop rule stays quiet. Day +2 is the only rest day whose prior
+    /// day is also rest, so the autopilot moves the push there.
+    private static func seedMissedMoveDemo() {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        func date(_ o: Int) -> Date { cal.date(byAdding: .day, value: o, to: today) ?? today }
+        func lift(_ o: Int, _ focus: WorkoutFocus) -> DayPlan {
+            DayPlan(date: date(o), kind: .lift, title: focus.title,
+                    generatedWorkout: GeneratedWorkout(
+                        title: focus.title, summary: "", exercises: [],
+                        estimatedMinutes: 60, provenance: "seed", focus: focus),
+                    generatedReason: "seed")
+        }
+        func rest(_ o: Int) -> DayPlan {
+            DayPlan(date: date(o), kind: .rest, title: "Rest")
+        }
+        let days = [lift(-2, .push), rest(-1), lift(0, .pull), rest(1),
+                    rest(2), lift(3, .legs), rest(4)]
         let plan = WeekPlan(days: days, generatedAt: Date(), inputsHash: "ui-test-seed")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970

@@ -3,7 +3,7 @@
 // ActivityDetection.swift for the detection rules).
 //
 // One banner per detected outing; resolving it (confirm or skip) promotes
-// the next pending one, mirroring the MissedWorkoutBanner pattern. The
+// the next pending one. The
 // banner is intentionally two-tap-max: primary confirms with the
 // suggested intensity, Skip makes it go away forever. Fine-tuning the
 // entry (intensity, note) stays in the existing sport-log sheet.

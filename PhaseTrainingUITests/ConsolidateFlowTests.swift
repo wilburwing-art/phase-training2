@@ -1,12 +1,11 @@
 import XCTest
 
-/// D3 consolidate flow (end-to-end through the real UI).
+/// Missed lift day through the real UI, plus the convert-rest-day flow.
 ///
 /// Seeded via `--seed-missed-consolidation-demo`: a PAST missed Push day in a
-/// 4-lift week, so the missed-workout reshuffle drop-rule fires and the Today
-/// banner offers "Consolidate" instead of a reshuffle. Tapping it should run
-/// `PlanStore.consolidateWeek` — dropping one future lift day (4 → 3 lifts) and
-/// clearing the banner.
+/// 4-lift week, so the reshuffle drop rule fires. The foreground autopilot
+/// logs the miss as dropped on launch, the weekly check-in lists it read-only,
+/// and no lift day is removed or consolidated.
 final class ConsolidateFlowTests: XCTestCase {
 
     private func launch() -> XCUIApplication {
@@ -25,16 +24,7 @@ final class ConsolidateFlowTests: XCTestCase {
             NSPredicate(format: "label CONTAINS %@", "\(n) lift")).firstMatch
     }
 
-    // Per-button id now surfaces (the wrapper accessibilityIdentifier that used
-    // to clobber it was removed from TodayScreen — xcuitest-swiftui-gotchas #1).
-    private func consolidateButton(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons["missed-banner-consolidate"]
-    }
-
-    /// Build 122 moved missed-workout resolution off Today and into the
-    /// weekly check-in's first step, reached from the Week header. The
-    /// behaviour is unchanged; only the entry point moved, so this drives the
-    /// new path and still asserts the week actually consolidates.
+    /// The check-in opens from the Week header and starts on the missed step.
     private func openCheckIn(_ app: XCUIApplication) {
         let weekTab = app.tabBars.buttons["Week"]
         XCTAssertTrue(weekTab.waitForExistence(timeout: 10), "Week tab should exist")
@@ -45,7 +35,7 @@ final class ConsolidateFlowTests: XCTestCase {
         planNext.tap()
     }
 
-    func test_missedWorkout_offersConsolidateInCheckIn_andConsolidatesWeek() {
+    func test_missedWorkout_autoDropsAndCheckInListsItReadOnly() {
         let app = launch()
 
         // 1. Baseline: the week has 4 lift days.
@@ -55,31 +45,26 @@ final class ConsolidateFlowTests: XCTestCase {
         XCTAssertTrue(liftCountText(app, 4).waitForExistence(timeout: 5),
                       "baseline week should show 4 lift days")
 
-        // 2. The check-in opens on the missed step, which offers Consolidate
-        //    (reshuffle found no slot).
+        // 2. The check-in lists the autopilot's drop and offers no buttons.
         openCheckIn(app)
-        let consolidate = consolidateButton(app)
-        XCTAssertTrue(consolidate.waitForExistence(timeout: 10),
-                      "the check-in's missed step should offer a Consolidate button")
-        consolidate.tap()
+        let row = app.descendants(matching: .any)["checkin-missed-row-0"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10),
+                      "the check-in's missed step should list the missed day")
+        XCTAssertTrue(row.label.contains("stays skipped"),
+                      "the row should say the drop stays skipped, got: \(row.label)")
+        XCTAssertEqual(app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "missed-banner-")).count, 0,
+                       "the missed step is read-only")
 
         // 3. Leave the flow without planning a new week.
         let close = app.buttons["checkin-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5), "check-in should offer a close")
         close.tap()
 
-        // 4. The week dropped one lift day (4 → 3) — consolidateWeek ran.
+        // 4. Nothing was removed.
         weekTab.tap()
-        XCTAssertTrue(liftCountText(app, 3).waitForExistence(timeout: 5),
-                      "week should drop to 3 lift days after consolidating")
-        XCTAssertFalse(liftCountText(app, 4).exists,
-                       "the 4-lift baseline should be gone after consolidation")
-
-        // 5. The miss is resolved, so reopening the check-in skips the missed
-        //    step entirely rather than showing an empty one.
-        openCheckIn(app)
-        XCTAssertFalse(consolidateButton(app).waitForExistence(timeout: 3),
-                       "resolved miss should not reappear in the check-in")
+        XCTAssertTrue(liftCountText(app, 4).waitForExistence(timeout: 5),
+                      "week should still show 4 lift days")
     }
 
     /// PR 6 gap — convert a rest day into a lift via the Week-tab edit sheet.

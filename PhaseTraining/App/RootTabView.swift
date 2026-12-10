@@ -194,21 +194,31 @@ struct RootTabView: View {
                     planStore?.recordSessionPlace(point)
                 }
             }
-            // These injected stores feed derived view state — e.g. the Today
-            // missed-workout banner reads `sessionStore` via
-            // `pendingMissedWorkouts()` — but none is individually @Published, so
-            // wiring them here (in `.task`, AFTER first render) doesn't refresh
-            // observers. Without this nudge the cold-launch missed banner never
-            // appears until some unrelated @Published change forces a re-render
-            // (caught by ConsolidateFlowTests). Notify once, deps now wired.
+            // These injected stores feed derived view state (the check-in's
+            // missed step and the Week rows read state derived from
+            // `sessionStore`), but none is individually @Published, so wiring
+            // them here (in `.task`, AFTER first render) doesn't refresh
+            // observers. Without this nudge that state stays stale until some
+            // unrelated @Published change forces a re-render. Notify once,
+            // deps now wired.
             planStore.objectWillChange.send()
             // One-shot migration for users whose saved plan was composed by
             // the pre-build-36 routine picker. Detects the stale schema and
             // regenerates so they stop seeing bundled sport-themed routines
             // (Basketball, Wakeboard, etc.) that have nothing to do with
             // their actual selections.
-            guard memoryStore.isOnboarded else { return }
+            guard memoryStore.isOnboarded else {
+                // `--ui-test-onboarded` launches skip onboarding with
+                // `onboardedAt` still nil but carry a seeded plan. A real
+                // un-onboarded user has no plan, so this does nothing there.
+                planStore.autoApplyMissedReshuffles()
+                return
+            }
             planStore.migrateIfStale(memory: memoryStore.memory)
+            // Same order as the foreground hook: the moved day must be in place
+            // before recovery rebuilds future lift days. This covers the cold
+            // launch, where the scene hook can run before `sessionStore` is wired.
+            planStore.autoApplyMissedReshuffles()
             // A check-in from yesterday reaches today; one from two days ago
             // has expired. Either way the affected days rebuild here.
             planStore.applyRecovery(memory: memoryStore.memory)

@@ -347,6 +347,120 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertFalse(store.undoAutoReshuffle(entryId: UUID(), now: thu), "unknown entry id")
     }
 
+    // MARK: - 2.3 Read helpers
+
+    func test_autoMoves_mapsMovedDay_andFollowsUndoAndTargetPassing() {
+        let thu = day(3)
+        let store = freshStore(today: thu)
+        store.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
+        let liftId = dayOn(day(1), in: store)!.id
+        let entry = store.autoApplyMissedReshuffles(now: thu)[0]
+
+        let moves = store.autoMoves(now: thu)
+        XCTAssertEqual(moves.count, 1)
+        let move = moves[liftId]
+        XCTAssertEqual(move?.entryId, entry.id)
+        XCTAssertEqual(move?.movedDayId, liftId)
+        XCTAssertTrue(cal.isDate(move!.from, inSameDayAs: day(1)))
+        XCTAssertTrue(cal.isDate(move!.to, inSameDayAs: thu))
+        XCTAssertEqual(move?.canUndo, true)
+
+        XCTAssertEqual(store.autoMoves(now: day(4))[liftId]?.canUndo, false,
+                       "no undo once the target has passed")
+
+        XCTAssertTrue(store.undoAutoReshuffle(entryId: entry.id, now: thu))
+        XCTAssertTrue(store.autoMoves(now: thu).isEmpty)
+    }
+
+    func test_autoMoves_ignoresCheckInEntryAndAutoDrop() {
+        let thu = day(3)
+        let manualStore = freshStore(today: thu)
+        manualStore.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
+        let diff = manualStore.proposeMissedReshuffle(missedDate: day(1), now: thu)!
+        manualStore.applyMissedReshuffle(diff, missedDate: day(1), now: thu)
+        XCTAssertEqual(manualStore.missedWorkouts.count, 1)
+        XCTAssertTrue(manualStore.autoMoves(now: thu).isEmpty)
+
+        let dropStore = freshStore(today: thu)
+        dropStore.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
+        dropStore.midWeekReshuffleCount = PlanStore.weeklyReshuffleCap
+        XCTAssertEqual(dropStore.autoApplyMissedReshuffles(now: thu).count, 1)
+        XCTAssertTrue(dropStore.autoMoves(now: thu).isEmpty)
+    }
+
+    func test_checkInMisses_listsAutoEntriesInPlanWeek_oldestFirst() {
+        let fri = day(4)
+        let store = freshStore(today: fri)
+        store.setPlan(makePlan([.rest, .lift, .lift, .sport, .rest, .rest, .rest]))
+        let movedId = dayOn(day(1), in: store)!.id
+        func entry(_ offset: Int, _ resolution: MissResolution,
+                   auto: MissedWorkoutEntry.AutoResolution?) -> MissedWorkoutEntry {
+            MissedWorkoutEntry(date: day(offset), plannedKind: .lift, plannedTitle: "Push day",
+                               resolution: resolution, loggedAt: fri, auto: auto)
+        }
+        let drop = entry(2, .dropped, auto: .init(movedDayId: nil))
+        let undone = entry(1, .userDismissed,
+                           auto: .init(movedDayId: movedId, undoneAt: fri, movedTo: day(4)))
+        let moved = entry(0, .reshuffledTo(day(4)), auto: .init(movedDayId: UUID()))
+        let manual = entry(2, .dropped, auto: nil)
+        let before = entry(-3, .dropped, auto: .init(movedDayId: nil))
+        store.missedWorkouts = [drop, undone, moved, manual, before]
+
+        let misses = store.checkInMisses(now: fri)
+
+        XCTAssertEqual(misses.resolved.map(\.id), [moved.id, undone.id, drop.id],
+                       "auto entries inside the plan week, oldest first; the check-in entry and the earlier-week entry are left out")
+        XCTAssertEqual(misses.pending.map(\.kind), [.sport])
+        XCTAssertFalse(misses.isEmpty)
+    }
+
+    func test_canUndoAutoReshuffle_agreesWithUndoOnEachRefusal() {
+        let thu = day(3)
+
+        let passed = freshStore(today: thu)
+        passed.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
+        let passedEntry = passed.autoApplyMissedReshuffles(now: thu)[0]
+        XCTAssertTrue(passed.canUndoAutoReshuffle(entryId: passedEntry.id, now: thu))
+        XCTAssertFalse(passed.canUndoAutoReshuffle(entryId: passedEntry.id, now: day(4)))
+        XCTAssertFalse(passed.undoAutoReshuffle(entryId: passedEntry.id, now: day(4)))
+
+        let gone = freshStore(today: thu)
+        gone.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
+        let goneEntry = gone.autoApplyMissedReshuffles(now: thu)[0]
+        gone.setPlan(makePlan([.rest, .rest, .rest, .lift, .rest, .rest, .rest]))
+        XCTAssertFalse(gone.canUndoAutoReshuffle(entryId: goneEntry.id, now: thu))
+        XCTAssertFalse(gone.undoAutoReshuffle(entryId: goneEntry.id, now: thu))
+
+        let manual = freshStore(today: thu)
+        manual.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
+        let diff = manual.proposeMissedReshuffle(missedDate: day(1), now: thu)!
+        manual.applyMissedReshuffle(diff, missedDate: day(1), now: thu)
+        let manualId = manual.missedWorkouts[0].id
+        XCTAssertFalse(manual.canUndoAutoReshuffle(entryId: manualId, now: thu))
+        XCTAssertFalse(manual.undoAutoReshuffle(entryId: manualId, now: thu))
+
+        let drop = freshStore(today: thu)
+        drop.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
+        drop.midWeekReshuffleCount = PlanStore.weeklyReshuffleCap
+        let dropId = drop.autoApplyMissedReshuffles(now: thu)[0].id
+        XCTAssertFalse(drop.canUndoAutoReshuffle(entryId: dropId, now: thu))
+        XCTAssertFalse(drop.undoAutoReshuffle(entryId: dropId, now: thu))
+
+        let active = freshStore(today: thu)
+        active.setPlan(makePlan([.rest, .lift, .rest, .rest, .rest, .rest, .rest]))
+        let activeId = active.autoApplyMissedReshuffles(now: thu)[0].id
+        active.sessionStore?.active = ActiveSession(templateId: "t", name: "Lower A", category: "lift",
+                                                    startTime: thu, exercises: [])
+        XCTAssertFalse(active.canUndoAutoReshuffle(entryId: activeId, now: thu))
+        XCTAssertFalse(active.undoAutoReshuffle(entryId: activeId, now: thu))
+
+        XCTAssertFalse(passed.canUndoAutoReshuffle(entryId: UUID(), now: thu))
+        XCTAssertFalse(passed.undoAutoReshuffle(entryId: UUID(), now: thu))
+
+        XCTAssertTrue(passed.undoAutoReshuffle(entryId: passedEntry.id, now: thu))
+        XCTAssertFalse(passed.canUndoAutoReshuffle(entryId: passedEntry.id, now: thu), "already undone")
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no

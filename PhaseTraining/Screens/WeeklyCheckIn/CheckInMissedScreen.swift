@@ -1,108 +1,105 @@
-// CheckInMissedScreen.swift — pre-step: resolve what the finished week missed.
+// CheckInMissedScreen.swift — pre-step: read what changed after missed days.
 //
-// Build 122 moved this off Today. The banner used to interrupt a training day
-// to ask about a day that had already gone; the weekly check-in is already the
-// "look back, then plan forward" moment, so the misses get handled in one pass
-// here instead.
-//
-// This is NOT cosmetic relocation. MissedWorkoutBanner's buttons are the only
-// callers of applyMissedReshuffle / dismissMissed, which are the only writers
-// of `missedWorkouts`, which is the only thing pendingMissedWorkouts() filters
-// against. Without a resolve path a missed day stays pending forever. See
-// .claude/skills/phase-training-rootview-deferred-deps-need-notify.
-//
-// The three actions are unchanged and still decided by the existing API:
-// proposeMissedReshuffle returns nil when no valid target exists (which is the
-// normal case for a week that has ended), and shouldOfferConsolidation gates
-// the consolidate path. Opening the check-in mid-week therefore still offers a
-// real reshuffle; opening it on Sunday offers acknowledge.
+// This screen writes nothing. The foreground autopilot
+// (`PlanStore.autoApplyMissedReshuffles`, called from `PhaseTrainingApp` and
+// `RootTabView`) is the writer of lift misses; undo lives on the Week tab.
+// Pending sport misses are listed and not logged (as "Skip for now" did
+// before); detection reads only the current plan, so they leave the list when
+// the week rolls over.
 
 import SwiftUI
 
 struct CheckInMissedScreen: View {
     @EnvironmentObject private var planStore: PlanStore
-    @EnvironmentObject private var memoryStore: MemoryStore
 
     let onNext: () -> Void
     let onClose: () -> Void
 
-    @State private var consolidationDecline: PlanStore.ConsolidationDecline?
-    @State private var showConsolidationNoop = false
-
-    private var pending: [DayPlan] {
-        planStore.pendingMissedWorkouts()
-    }
-
     var body: some View {
+        let misses = planStore.checkInMisses()
+        let moves = planStore.autoMoves()
         CheckInScaffold(
             step: .missed,
             title: "Last week.",
-            subtitle: pending.count == 1
-                ? "One planned day went by. Clear it and we'll plan forward."
-                : "\(pending.count) planned days went by. Clear them and we'll plan forward.",
-            nextLabel: pending.isEmpty ? "Continue" : "Skip for now",
+            subtitle: "What changed after missed days.",
+            nextLabel: "Continue",
             nextEnabled: true,
             onNext: onNext,
             onBack: nil,
             onClose: onClose
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                ForEach(pending, id: \.id) { day in
-                    MissedWorkoutBanner(
-                        missedDay: day,
-                        proposedDiff: planStore.proposeMissedReshuffle(missedDate: day.date),
-                        onAccept: { accept(day) },
-                        onDismiss: { planStore.dismissMissed(date: day.date, asDropped: false) },
-                        onConsolidate: planStore.shouldOfferConsolidation(missedDate: day.date)
-                            ? { consolidate(day) } : nil
-                    )
+                ForEach(Array(misses.resolved.enumerated()), id: \.element.id) { n, entry in
+                    row(title: title(weekday: entry.date, plannedTitle: entry.plannedTitle, kind: entry.plannedKind),
+                        detail: detail(for: entry, moves: moves))
+                        .accessibilityIdentifier("checkin-missed-row-\(n)")
                 }
-                if pending.isEmpty {
+                ForEach(Array(misses.pending.enumerated()), id: \.element.id) { i, day in
+                    row(title: title(weekday: day.date, plannedTitle: day.title, kind: day.kind),
+                        detail: day.kind == .lift
+                            ? "Moves after your workout ends."
+                            : "Sport days stay where they are.")
+                        .accessibilityIdentifier("checkin-missed-row-\(misses.resolved.count + i)")
+                }
+                if misses.isEmpty {
                     Text("Nothing outstanding.")
                         .styled(.body)
                         .foregroundStyle(Color.ink3)
                 }
             }
         }
-        .alert("Nothing to consolidate", isPresented: $showConsolidationNoop) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(consolidationNoopMessage)
-        }
     }
 
-    private func accept(_ day: DayPlan) {
-        if let diff = planStore.proposeMissedReshuffle(missedDate: day.date) {
-            planStore.applyMissedReshuffle(diff, missedDate: day.date)
-        } else {
-            // Drop rule fired or no valid target. Log as dropped so the same
-            // date does not come back.
-            planStore.dismissMissed(date: day.date, asDropped: true)
+    private func row(title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "calendar.badge.exclamationmark")
+                .scaledSystemFont(14, weight: .semibold, within: 16)
+                .foregroundStyle(Color.accent)
+                .frame(width: 16, alignment: .center)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .styled(.body)
+                    .foregroundStyle(Color.ink)
+                Text(detail)
+                    .styled(.monoXS)
+                    .foregroundStyle(Color.ink2)
+            }
+            Spacer(minLength: 4)
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.line, lineWidth: 0.5)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
-    private func consolidate(_ day: DayPlan) {
-        // Logs .consolidated on success and .dropped with a reason on a
-        // decline, so the coach's history can tell the two apart.
-        let decline = planStore.consolidateMissed(date: day.date, memory: memoryStore.memory)
-        if let decline {
-            consolidationDecline = decline
-            showConsolidationNoop = true
-        }
+    private func title(weekday date: Date, plannedTitle: String?, kind: DayKind) -> String {
+        "Missed \(Self.weekdayFormatter.string(from: date))'s \(plannedTitle ?? kind.label)"
     }
 
-    private var consolidationNoopMessage: String {
-        let reason: String
-        switch consolidationDecline {
-        case .weeklyCapMet:
-            reason = "the weekly cap is already met"
-        case .notEnoughLiftDays:
-            reason = "not enough lift days left this week"
-        case .unrecoverableFocus:
-            reason = "the remaining workouts couldn't be merged"
-        case nil:
-            return "The week couldn't absorb the missed work, so the workout was skipped instead."
+    private func detail(for entry: MissedWorkoutEntry, moves: [UUID: PlanStore.AutoMove]) -> String {
+        guard let auto = entry.auto else { return "" }
+        if auto.movedDayId == nil {
+            return "Not moved this week, so it stays skipped."
         }
-        return "The week couldn't absorb the missed work: \(reason). The workout was skipped instead."
+        if auto.undoneAt != nil {
+            guard let moved = auto.movedTo else { return "Moved, then put back." }
+            return "Moved to \(Self.weekdayFormatter.string(from: moved)), then put back."
+        }
+        guard case .reshuffledTo(let to) = entry.resolution else { return "" }
+        let name = Self.weekdayFormatter.string(from: to)
+        let canUndo = moves.values.first(where: { $0.entryId == entry.id })?.canUndo ?? false
+        return canUndo ? "Moved to \(name). Undo on the Week tab." : "Moved to \(name)."
     }
+
+    private static let weekdayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "EEEE"
+        return f
+    }()
 }

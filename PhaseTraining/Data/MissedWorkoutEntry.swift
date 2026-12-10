@@ -71,6 +71,9 @@ struct MissedWorkoutEntry: Codable, Identifiable, Hashable {
         /// Set when the user undid the move. The entry's resolution then reads
         /// `.userDismissed`.
         var undoneAt: Date?
+        /// Where the move landed. Kept because undo rewrites the resolution to
+        /// `.userDismissed`, which drops the target the check-in still names.
+        var movedTo: Date?
     }
     var auto: AutoResolution?
 

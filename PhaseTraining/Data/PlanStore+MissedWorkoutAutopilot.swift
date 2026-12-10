@@ -9,9 +9,9 @@ import Foundation
 extension PlanStore {
     /// All planned-but-not-completed days in the current plan that
     /// haven't already been logged into `missedWorkouts`. The caller
-    /// (typically the Today screen) shows a banner per result; once
-    /// the user acts, `applyMissedReshuffle` / `dismissMissed`
-    /// records the entry so we don't re-banner the same date.
+    /// is the foreground autopilot (`autoApplyMissedReshuffles`), which
+    /// resolves lift days and logs an entry so the date does not come
+    /// back, and the check-in, which lists what is still pending.
     func pendingMissedWorkouts(now: Date = Date()) -> [DayPlan] {
         guard let plan, let sessions = sessionStore?.savedSessions else { return [] }
         let detected = MissedWorkoutAutopilot.detect(
@@ -109,6 +109,76 @@ extension PlanStore {
         return written
     }
 
+    /// An automatic move still standing in the plan (user model 2.3).
+    struct AutoMove: Equatable {
+        let entryId: UUID
+        let movedDayId: UUID
+        /// The missed date (entry.date).
+        let from: Date
+        /// Where the day sits now.
+        let to: Date
+        /// `canUndoAutoReshuffle(entryId:now:)`.
+        let canUndo: Bool
+    }
+
+    /// Keyed by the moved DayPlan's id. Only entries with `auto.movedDayId`,
+    /// `auto.undoneAt == nil`, resolution `.reshuffledTo(to)`, and a plan day
+    /// with that id on the same day as `to`.
+    func autoMoves(now: Date = Date()) -> [UUID: AutoMove] {
+        guard let plan else { return [:] }
+        let cal = Calendar.current
+        var moves: [UUID: AutoMove] = [:]
+        for entry in missedWorkouts {
+            guard let auto = entry.auto, let movedDayId = auto.movedDayId, auto.undoneAt == nil,
+                  case .reshuffledTo(let to) = entry.resolution,
+                  plan.days.contains(where: { $0.id == movedDayId && cal.isDate($0.date, inSameDayAs: to) })
+            else { continue }
+            moves[movedDayId] = AutoMove(
+                entryId: entry.id, movedDayId: movedDayId, from: entry.date, to: to,
+                canUndo: canUndoAutoReshuffle(entryId: entry.id, now: now))
+        }
+        return moves
+    }
+
+    /// The guard half of `undoAutoReshuffle`, shared so the Week button and
+    /// the action cannot disagree: the entry exists as an un-undone auto
+    /// move, no session is active, the moved day still sits on `to`, and `to`
+    /// is today or later.
+    func canUndoAutoReshuffle(entryId: UUID, now: Date = Date()) -> Bool {
+        let cal = Calendar.current
+        guard let entry = missedWorkouts.first(where: { $0.id == entryId }),
+              let auto = entry.auto, let movedDayId = auto.movedDayId, auto.undoneAt == nil,
+              case .reshuffledTo(let to) = entry.resolution else { return false }
+        guard sessionStore?.active == nil else { return false }
+        guard let plan,
+              plan.days.contains(where: { $0.id == movedDayId && cal.isDate($0.date, inSameDayAs: to) }),
+              cal.startOfDay(for: to) >= cal.startOfDay(for: now) else { return false }
+        return true
+    }
+
+    /// What the check-in's missed step lists (user model 2.3).
+    struct CheckInMisses {
+        /// Entries the autopilot wrote (`auto != nil`, moved, dropped or undone)
+        /// whose date falls inside the current plan's first..last day, oldest first.
+        var resolved: [MissedWorkoutEntry]
+        /// `pendingMissedWorkouts(now:)`: sport days, plus a lift day the
+        /// autopilot has not reached (active session).
+        var pending: [DayPlan]
+        var isEmpty: Bool { resolved.isEmpty && pending.isEmpty }
+    }
+
+    func checkInMisses(now: Date = Date()) -> CheckInMisses {
+        let cal = Calendar.current
+        var resolved: [MissedWorkoutEntry] = []
+        if let first = plan?.days.map(\.date).min(), let last = plan?.days.map(\.date).max() {
+            let lo = cal.startOfDay(for: first), hi = cal.startOfDay(for: last)
+            resolved = missedWorkouts
+                .filter { $0.auto != nil && cal.startOfDay(for: $0.date) >= lo && cal.startOfDay(for: $0.date) <= hi }
+                .sorted { $0.date < $1.date }
+        }
+        return CheckInMisses(resolved: resolved, pending: pendingMissedWorkouts(now: now))
+    }
+
     /// Put an auto-moved day back on its missed date and the rest day back on
     /// the target (user model 2.2). Refused, with nothing changed, unless the
     /// entry is an un-undone auto move, no session is active, the moved day
@@ -117,15 +187,10 @@ extension PlanStore {
     /// again; the reshuffle it used is refunded.
     @discardableResult
     func undoAutoReshuffle(entryId: UUID, now: Date = Date()) -> Bool {
-        let cal = Calendar.current
-        guard let idx = missedWorkouts.firstIndex(where: { $0.id == entryId }) else { return false }
+        guard canUndoAutoReshuffle(entryId: entryId, now: now),
+              let idx = missedWorkouts.firstIndex(where: { $0.id == entryId }),
+              let movedDayId = missedWorkouts[idx].auto?.movedDayId else { return false }
         let entry = missedWorkouts[idx]
-        guard let auto = entry.auto, let movedDayId = auto.movedDayId, auto.undoneAt == nil,
-              case .reshuffledTo(let to) = entry.resolution else { return false }
-        guard sessionStore?.active == nil else { return false }
-        guard let plan,
-              plan.days.contains(where: { $0.id == movedDayId && cal.isDate($0.date, inSameDayAs: to) }),
-              cal.startOfDay(for: to) >= cal.startOfDay(for: now) else { return false }
         guard let diff = propose([.move(dayId: movedDayId, toDate: entry.date)],
                                  reasoning: "Undo automatic move") else { return false }
         apply(diff)
@@ -164,7 +229,7 @@ extension PlanStore {
         let resolution: MissResolution = move.map { .reshuffledTo($0.toDate) } ?? .dropped
         let entry = recordMiss(date: day.date, kind: day.kind, title: day.title,
                                resolution: resolution, now: now,
-                               auto: auto ? MissedWorkoutEntry.AutoResolution(movedDayId: move?.id) : nil)
+                               auto: auto ? MissedWorkoutEntry.AutoResolution(movedDayId: move?.id, movedTo: move?.toDate) : nil)
         midWeekReshuffleCount += 1
         saveReshuffleCount(now: now)
         return entry
