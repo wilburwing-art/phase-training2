@@ -890,8 +890,11 @@ enum Planner {
 
     /// Build the workout of one lift day in a built week again, fitted to
     /// `minutes` (nil = the usual length), with the arguments the week was built
-    /// with. Not covered: changes a later pass made to the session itself
-    /// (support-sport lightening, the travel template).
+    /// with. `base` is a strategy the caller picked (the LLM refinement's);
+    /// the week's tone fills only what it leaves at the default. `hashSeed`
+    /// nil = the memory's plan hash, as the week build uses. Not covered:
+    /// changes a later pass made to the session itself (support-sport
+    /// lightening, the travel template).
     static func rebuildLift(_ day: DayPlan,
                             in plan: WeekPlan,
                             minutes: Int?,
@@ -899,7 +902,9 @@ enum Planner {
                             tone: WeekTone?,
                             deloadWeek: Bool,
                             recentlyPicked: Set<Int>,
-                            context: GeneratorContext) -> GeneratedWorkout? {
+                            context: GeneratorContext,
+                            base: GeneratorStrategy = .auto,
+                            hashSeed: String? = nil) -> GeneratedWorkout? {
         guard day.kind == .lift, let idx = plan.days.firstIndex(where: { $0.id == day.id }) else { return nil }
         let lifts = plan.days.filter { $0.kind == .lift }
         guard let liftIndex = day.liftIndex ?? lifts.firstIndex(where: { $0.id == day.id }) else { return nil }
@@ -915,10 +920,10 @@ enum Planner {
             totalLifts: max(liftIndex + 1, plan.deal?.liftCount ?? lifts.count),
             memory: memory,
             profile: DemographicProfile.from(memory),
-            hashSeed: memory.planInputsHash,
+            hashSeed: hashSeed ?? memory.planInputsHash,
             recentlyPicked: recentlyPicked,
             context: context,
-            strategy: applyWeekTone(base: .auto, tone: tone, sessionMinutes: memory.sessionMinutes),
+            strategy: applyWeekTone(base: base, tone: tone, sessionMinutes: memory.sessionMinutes),
             adjacentSportDay: nextToSport,
             date: day.date,
             dayMinutes: minutes

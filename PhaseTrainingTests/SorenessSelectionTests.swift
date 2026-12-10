@@ -251,6 +251,45 @@ final class SorenessSelectionTests: XCTestCase {
         XCTAssertEqual(store.plan?.days, after, "a second apply changed something")
     }
 
+    /// 2.25: a check-in in an arc deload week or an Easy week rebuilds the
+    /// window's lift days with the week's cut and tone, the same workout a
+    /// week planned with that check-in already saved shows.
+    func test_applyRecovery_inADeloadOrEasyWeek_keepsTheCutSetsAndTone() throws {
+        let cal = Calendar.current
+        var rebuilt = 0
+        for slug in ["alpine-skiing", "trail-running"] {
+            for lifts in [3, 4] {
+                for week in ["deload", "easy"] {
+                    var m = try memory(sport: slug, season: .offSeason, lifts: lifts)
+                    func fresh(_ memory: TrainingMemory) -> PlanStore {
+                        let store = freshStore()
+                        if week == "deload" { store.overrides.arcDeload = .applied } else { store.overrides.weekTone = .recovery }
+                        _ = store.generate(from: memory, today: monday())
+                        return store
+                    }
+                    let store = fresh(m)
+                    if week == "deload" { XCTAssertTrue(store.isArcDeloadWeek) }
+                    m.soreness = [entry(monday(), "high", ["quads"])]
+                    store.applyRecovery(memory: m, today: monday())
+                    let after = try XCTUnwrap(store.plan?.days)
+                    let planned = try XCTUnwrap(fresh(m).plan?.days)
+                    for (a, p) in zip(after, planned) where a.kind == .lift
+                        && cal.startOfDay(for: a.date) <= cal.startOfDay(for: day(1)) {
+                        let label = "\(slug) \(lifts) lifts \(week) \(a.date)"
+                        let got = try XCTUnwrap(a.generatedWorkout, label)
+                        let want = try XCTUnwrap(p.generatedWorkout, label)
+                        XCTAssertEqual(got.blockedAreas, ["quads"], label)
+                        XCTAssertEqual(got.exercises.map(\.exerciseId), want.exercises.map(\.exerciseId), label)
+                        XCTAssertEqual(got.exercises.map(\.sets), want.exercises.map(\.sets), label)
+                        XCTAssertEqual(got.exercises.map(\.rpe), want.exercises.map(\.rpe), label)
+                        rebuilt += 1
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(rebuilt, 0, "no lift day fell in the check-in window")
+    }
+
     func test_applyRecovery_undoesAnExpiredCheckIn() throws {
         var m = try memory(sport: "alpine-skiing", season: .offSeason)
         m.soreness = [entry(monday(), "mild", ["quads"])]

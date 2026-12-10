@@ -980,11 +980,10 @@ final class PlanStore: ObservableObject {
         let cal = Calendar.current
         let todayStart = cal.startOfDay(for: today)
         let liftIdx = plan.days.indices.filter { plan.days[$0].kind == .lift }
-        let profile = DemographicProfile.from(memory)
         let recentIds = recentPicks?.recentlyPickedIds() ?? []
         var context: GeneratorContext?
         var changed = false
-        for (n, idx) in liftIdx.enumerated() {
+        for idx in liftIdx {
             let day = plan.days[idx]
             guard cal.startOfDay(for: day.date) >= todayStart,
                   let existing = day.generatedWorkout,
@@ -1001,18 +1000,14 @@ final class PlanStore: ObservableObject {
                     || (existing.easedForLowEnergy ?? false) != wanted.lowEnergy
                     || existing.timeBudgetMinutes != wanted.timeBudget else { continue }
             // The day's own picks are not "recent" to itself, so only the
-            // unrecovered movements give way.
-            let workout = WorkoutGenerator.generateLift(
-                liftIndex: day.liftIndex ?? n,
-                totalLifts: liftIdx.count,
-                memory: memory,
-                profile: profile,
-                hashSeed: memory.planInputsHash,
+            // unrecovered movements give way. Built with the week's tone and
+            // deload answer, so a check-in keeps the arc's set cut.
+            guard let workout = Planner.rebuildLift(
+                day, in: plan, minutes: day.durationMinutes, memory: memory,
+                tone: overrides.weekTone, deloadWeek: isArcDeloadWeek,
                 recentlyPicked: recentIds.subtracting(existing.exercises.map(\.exerciseId)),
-                context: ctx,
-                date: day.date,
-                dayMinutes: day.durationMinutes
-            )
+                context: ctx
+            ) else { continue }
             plan.days[idx].generatedWorkout = workout
             plan.days[idx].title = workout.title
             changed = true

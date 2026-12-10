@@ -101,6 +101,42 @@ final class PlanStoreLLMRefinementTests: XCTestCase {
         }
     }
 
+    /// 2.25: a refined day in an arc deload week keeps the arc's set cut. Two
+    /// lift days, so the deload demotes none and both weeks hold the same
+    /// days; the deload week's refined sets are the normal week's at x0.7.
+    func testRefinedDayInADeloadWeekKeepsTheCutSets() async throws {
+        var m = memory()
+        m.liftDaysPerWeek = 2
+        let sport = try XCTUnwrap(Sport.resolve(slug: "alpine-skiing"))
+        m.sports = [sport]
+        m.primarySport = sport
+        m.seasonsBySport = [sport: .offSeason]
+        m.defaultSeason = .offSeason
+        func refined(deload: Bool) async throws -> WeekPlan {
+            let store = PlanStore(defaults: freshDefaults(), today: Date())
+            store.sessionStore = SessionStore(defaults: freshDefaults(), userDB: UserDatabase(path: ":memory:"))
+            store.overrides.arcDeload = deload ? .applied : .declined
+            _ = store.generate(from: m, today: Date())
+            XCTAssertEqual(store.isArcDeloadWeek, deload)
+            await store.refineCurrentPlanWithLLM(memory: m, stream: replying(with: buildWorkoutPayload()))
+            return try XCTUnwrap(store.plan)
+        }
+        let normal = try await refined(deload: false)
+        let deload = try await refined(deload: true)
+        XCTAssertEqual(liftIdx(deload), liftIdx(normal))
+        XCTAssertEqual(liftIdx(deload).count, 2)
+        for i in liftIdx(deload) {
+            let full = try XCTUnwrap(normal.days[i].generatedWorkout)
+            let cut = try XCTUnwrap(deload.days[i].generatedWorkout)
+            XCTAssertNotNil(cut.refinedByLLMAt, "day \(i) was not refined")
+            XCTAssertFalse(full.exercises.isEmpty, "day \(i) has no exercises")
+            XCTAssertEqual(cut.exercises.map(\.exerciseId), full.exercises.map(\.exerciseId), "day \(i)")
+            XCTAssertEqual(cut.exercises.map(\.sets),
+                           full.exercises.map { max(1, min(8, Int((Double($0.sets) * 0.7).rounded()))) },
+                           "day \(i)")
+        }
+    }
+
     // MARK: - Days the pass must not touch
 
     func testOverrideDayAndAlreadyRefinedDayAreNotSentToTheModel() async throws {

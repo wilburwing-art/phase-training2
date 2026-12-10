@@ -135,10 +135,6 @@ extension PlanStore {
         // accordingly. Defaulted in CoachContext.snapshot, so omitting
         // this would silently regress.
         let sportLogs = sportLogStore?.entries ?? []
-        // Resolved once here and threaded through the whole refinement pass
-        // (rather than rebuilt per day) — DemographicProfile.from is a pure
-        // derivation over memory, so one call is enough.
-        let profile = DemographicProfile.from(memory)
         // Phase 2 readiness — build a top-level snapshot context just to
         // get the score for the coach snapshot. We rebuild the per-day
         // context inside `refineSingleDay` against that day's date, but
@@ -167,6 +163,8 @@ extension PlanStore {
 
         let candidates = refinementCandidates(in: snapshotPlan)
         guard !candidates.isEmpty else { return }
+        let tone = overrides.weekTone
+        let deloadWeek = isArcDeloadWeek
 
         await withTaskGroup(of: (Int, GeneratedWorkout?).self) { group in
             for (idx, day) in candidates {
@@ -175,10 +173,11 @@ extension PlanStore {
                         day: day,
                         plan: snapshotPlan,
                         memory: memory,
-                        profile: profile,
                         sessions: sessions,
                         sportLogs: sportLogs,
                         snapshot: snapshot,
+                        tone: tone,
+                        deloadWeek: deloadWeek,
                         stream: stream
                     )
                     return (idx, refined)
@@ -201,10 +200,11 @@ extension PlanStore {
         day: DayPlan,
         plan: WeekPlan,
         memory: TrainingMemory,
-        profile: DemographicProfile,
         sessions: [SavedSession],
         sportLogs: [SportLogEntry],
         snapshot: String,
+        tone: WeekTone?,
+        deloadWeek: Bool,
         stream makeStream: RefinementStream
     ) async -> GeneratedWorkout? {
         guard let existing = day.generatedWorkout else { return nil }
@@ -266,22 +266,14 @@ extension PlanStore {
             now: day.date
         )
 
-        let workout: GeneratedWorkout
-        switch day.kind {
-        case .lift:
-            let liftDays = plan.days.filter { $0.kind == .lift }
-            let cal = Calendar.current
-            let liftIndex = liftDays.firstIndex(where: { cal.isDate($0.date, inSameDayAs: day.date) }) ?? 0
-            workout = WorkoutGenerator.generateLift(
-                liftIndex: liftIndex,
-                totalLifts: liftDays.count,
-                memory: memory, profile: profile, hashSeed: seed,
-                context: context, strategy: strategy,
-                dayMinutes: day.durationMinutes
-            )
-        default:
-            return nil
-        }
+        // The week's tone and deload answer apply on top of the LLM's
+        // strategy, so a refined day in a deload or Easy week keeps its cut.
+        guard day.kind == .lift,
+              let workout = Planner.rebuildLift(
+                day, in: plan, minutes: day.durationMinutes, memory: memory,
+                tone: tone, deloadWeek: deloadWeek, recentlyPicked: [],
+                context: context, base: strategy, hashSeed: seed
+              ) else { return nil }
 
         // Mark refined.
         var refined = workout
