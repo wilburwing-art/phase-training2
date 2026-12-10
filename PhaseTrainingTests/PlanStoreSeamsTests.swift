@@ -413,6 +413,41 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertTrue(store.overrides.dayOverrides.isEmpty)
     }
 
+    // MARK: - 2.19 A coach card applies to the week as it stands
+
+    /// The card is on screen while the user drags another day. The rebuild
+    /// gives every day a new id, so the edit has to be found by its date.
+    func test_acceptedProposal_keepsAChangeMadeWhileItWasPending() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        let proposal = CoachProposal(ops: [ProposalOp(op: "remove_session", date: DayKeyFormatter.iso.string(from: days[1].date))])
+
+        store.swap(sourceDate: days[2].date, targetDate: days[3].date, memory: memory, today: monday())
+        XCTAssertEqual(store.plan?.days.map(\.kind), [.sport, .lift, .sport, .rest, .rest, .lift, .rest])
+        XCTAssertNotNil(store.applyAccepted(proposal))
+
+        let want: [DayKind] = [.sport, .rest, .sport, .rest, .rest, .lift, .rest]
+        XCTAssertEqual(store.plan?.days.map(\.kind), want)
+        XCTAssertEqual(store.generate(from: memory, today: monday()).days.map(\.kind), want, "the rebuild keeps both changes")
+    }
+
+    /// The user already made the change by hand, or the week rolled over.
+    func test_acceptedProposal_withNothingLeftToChange_leavesTheWeekAlone() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        let remove = CoachProposal(ops: [ProposalOp(op: "remove_session", date: DayKeyFormatter.iso.string(from: days[1].date))])
+        XCTAssertNotNil(store.applyAccepted(remove))
+        let plan = store.plan
+        let overridden = Set(store.overrides.dayOverrides.keys)
+
+        XCTAssertNil(store.applyAccepted(remove))
+        XCTAssertNil(store.applyAccepted(CoachProposal(ops: [ProposalOp(op: "remove_session", date: "2026-05-04")])))
+        XCTAssertEqual(store.plan, plan)
+        XCTAssertEqual(Set(store.overrides.dayOverrides.keys), overridden)
+    }
+
     // MARK: - 2.18 Coach session details survive a rebuild
 
     /// A week holding a lift shortened to 30 minutes and a climb with a note.

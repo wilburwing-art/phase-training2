@@ -3,8 +3,8 @@
 // Renders below an assistant bubble whose CoachMessage carries a proposal.
 // Resolves the proposal into a [PlanEdit] against the current plan, computes
 // a PlanDiff via PlanStore.propose, shows the affected days before/after,
-// and routes Apply through PlanStore.applyAccepted(_:), which also
-// records the edits so a rebuild keeps them. Reject just records the status; no side effect.
+// and routes Apply through PlanStore.applyAccepted(_:), which proposes again
+// from the current plan and records the edits so a rebuild keeps them. Reject just records the status; no side effect.
 
 import SwiftUI
 
@@ -45,6 +45,7 @@ struct MiniPlanDiffCard: View {
             }
         }
         .onAppear(perform: resolve)
+        .onChange(of: planStore.plan) { resolve() }
     }
 
     // MARK: - Pieces
@@ -102,13 +103,18 @@ struct MiniPlanDiffCard: View {
         return !diff.isNoop
     }
 
-    /// Resolve once per view lifetime. `onAppear` fires every time the drawer
+    /// Resolve once per plan. `onAppear` fires every time the drawer
     /// re-renders (e.g. after setProposalStatus flips applied/rejected), and
     /// re-running this on every layout pass contributed to the build-60
-    /// watchdog timeout. Bail early if we've already computed the diff or
-    /// recorded a resolution failure.
+    /// watchdog timeout. A pending card resolves again only when the plan
+    /// changed under it; a settled card keeps what it showed.
     private func resolve() {
-        guard resolvedDiff == nil, resolutionNote == nil else { return }
+        if resolvedDiff != nil || resolutionNote != nil {
+            guard proposal.status == .pending, !isApplying else { return }
+        }
+        if let shown = resolvedDiff, shown.before == planStore.plan { return }
+        resolvedDiff = nil
+        resolutionNote = nil
         guard let plan = planStore.plan else {
             resolutionNote = "No active plan to edit."
             return
@@ -127,8 +133,12 @@ struct MiniPlanDiffCard: View {
         // the apply and haptic fire twice.
         guard !isApplying else { return }
         isApplying = true
-        guard let diff = resolvedDiff else { return }
-        planStore.applyAccepted(diff)
+        guard let applied = planStore.applyAccepted(proposal) else {
+            isApplying = false
+            resolve()
+            return
+        }
+        resolvedDiff = applied
         conv.setProposalStatus(messageId: messageId, .applied)
         let haptic = UIImpactFeedbackGenerator(style: .medium)
         haptic.impactOccurred()

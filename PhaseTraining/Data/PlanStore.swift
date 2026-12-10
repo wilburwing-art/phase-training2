@@ -610,6 +610,18 @@ final class PlanStore: ObservableObject {
         apply(diff)
     }
 
+    /// Commit a coach proposal to the week as it stands now. The card's own
+    /// diff dates from when it was drawn, and saving that one would undo any
+    /// change made since (user model 2.19). Nil when nothing would change.
+    @discardableResult
+    func applyAccepted(_ proposal: CoachProposal) -> PlanDiff? {
+        guard let plan else { return nil }
+        let edits = CoachToolDecoder.planEdits(for: proposal, in: plan)
+        guard let diff = propose(edits, reasoning: proposal.reasoning), !diff.isNoop else { return nil }
+        applyAccepted(diff)
+        return diff
+    }
+
     /// Phase 13d: swap in a new generated workout on the day matching
     /// `date`. Returns false if no plan or the day isn't found. Caller must
     /// pre-check SessionStore.active to avoid trampling logged sets.
