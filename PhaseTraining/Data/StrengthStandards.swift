@@ -22,7 +22,7 @@ enum StrengthStandards {
     /// The lifts we surface tier labels for. The "matches" function does a
     /// permissive name match so generated workouts (which sometimes title
     /// variations like "Back Squat" or "Pause Bench Press") still find a home.
-    enum CanonicalLift: String, CaseIterable, Hashable {
+    enum CanonicalLift: String, CaseIterable, Hashable, Codable, Sendable {
         case bench, squat, deadlift, ohp, pullup
 
         var label: String {

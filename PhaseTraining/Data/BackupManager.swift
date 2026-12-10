@@ -22,7 +22,11 @@ struct BackupEnvelope: Codable {
     /// makes an older build refuse a v3 file with `schemaUnsupported`; without
     /// it that build would drop the custom exercises and report success. v1
     /// and v2 files still restore, to an empty custom-exercise table.
-    static let currentSchemaVersion = 3
+    ///
+    /// v4 adds the user model (`UserModelStore`): fitted constants,
+    /// corrections, frozen lift-trend predictions and test results. v1 to v3
+    /// files restore with those cleared.
+    static let currentSchemaVersion = 4
     /// TrainingMemory's schema version in the running app. Pinned into each
     /// export (`memorySchemaVersion`) so a later restore can tell when a
     /// backup predates fields the current memory schema carries.
@@ -98,6 +102,13 @@ struct BackupEnvelope: Codable {
     /// at `-id` still resolve after a restore. Nil in v1 and v2 files.
     var userExercises: [UserExercise]?
 
+    // MARK: - v4 additions (user model 1.3)
+
+    var userModelFit: UserModelFit? = nil
+    var modelCorrections: [ModelCorrection] = []
+    var liftTrendPredictions: [FrozenLiftPrediction] = []
+    var testResults: [TestResult] = []
+
     /// True when the embedded memory predates the app's current
     /// TrainingMemory schema — fields added since were decoded as defaults,
     /// not real values. Informational only: stale backups still restore
@@ -144,6 +155,11 @@ struct BackupEnvelope: Codable {
         voiceSettings = try c.decodeIfPresent(VoiceSettings.self, forKey: .voiceSettings)
         // v3 — absent in every v1 and v2 backup.
         userExercises = try c.decodeIfPresent([UserExercise].self, forKey: .userExercises)
+        // v4 — absent in every v1 to v3 backup.
+        userModelFit = try c.decodeIfPresent(UserModelFit.self, forKey: .userModelFit)
+        modelCorrections = try c.decodeIfPresent([ModelCorrection].self, forKey: .modelCorrections) ?? []
+        liftTrendPredictions = try c.decodeIfPresent([FrozenLiftPrediction].self, forKey: .liftTrendPredictions) ?? []
+        testResults = try c.decodeIfPresent([TestResult].self, forKey: .testResults) ?? []
     }
 
     /// Memberwise init, restored because declaring `init(from:)` suppresses it.
@@ -172,7 +188,11 @@ struct BackupEnvelope: Codable {
          importedSets: [ImportedSet] = [],
          physiologyNights: [PhysiologyNight] = [],
          voiceSettings: VoiceSettings? = nil,
-         userExercises: [UserExercise]? = nil) {
+         userExercises: [UserExercise]? = nil,
+         userModelFit: UserModelFit? = nil,
+         modelCorrections: [ModelCorrection] = [],
+         liftTrendPredictions: [FrozenLiftPrediction] = [],
+         testResults: [TestResult] = []) {
         self.schemaVersion = schemaVersion
         self.memorySchemaVersion = memorySchemaVersion
         self.exportedAt = exportedAt
@@ -199,6 +219,10 @@ struct BackupEnvelope: Codable {
         self.physiologyNights = physiologyNights
         self.voiceSettings = voiceSettings
         self.userExercises = userExercises
+        self.userModelFit = userModelFit
+        self.modelCorrections = modelCorrections
+        self.liftTrendPredictions = liftTrendPredictions
+        self.testResults = testResults
     }
 }
 
@@ -273,6 +297,7 @@ enum BackupManager {
         let recentPicks: [String: Date] = decodeIfPresent(defaults: defaults, key: "pt_recent_exercise_picks") ?? [:]
         let physiologyNights: [PhysiologyNight] = decodeIfPresent(defaults: defaults, key: PhysiologyStore.nightsKey) ?? []
         let voiceSettings = VoiceSettings.isUnset(in: defaults) ? nil : VoiceSettings.load(from: defaults)
+        let userModel = UserModelStore(defaults: defaults)
         return BackupEnvelope(
             memorySchemaVersion: memory?.schemaVersion,
             exportedAt: exportedAt,
@@ -298,7 +323,11 @@ enum BackupManager {
             importedSets: userDB.allImportedSets(),
             physiologyNights: physiologyNights,
             voiceSettings: voiceSettings,
-            userExercises: userExercises
+            userExercises: userExercises,
+            userModelFit: userModel.fit,
+            modelCorrections: userModel.corrections,
+            liftTrendPredictions: userModel.predictions,
+            testResults: userModel.testResults
         )
     }
 
@@ -413,7 +442,7 @@ enum BackupManager {
                            PlanStore.pendingPlanKey, PlanStore.pendingOverridesKey,
                            PlanStore.lastDeloadWeekKey,
                            "pt_recent_exercise_picks", PhysiologyStore.nightsKey]
-            + VoiceSettings.keys
+            + VoiceSettings.keys + UserModelStore.keys
         var priorValues: [String: Any] = [:]
         for key in touchedKeys { priorValues[key] = defaults.object(forKey: key) }
         do {
@@ -443,6 +472,13 @@ enum BackupManager {
             } else {
                 for key in VoiceSettings.keys { defaults.removeObject(forKey: key) }
             }
+            try encodeAndWrite(envelope.userModelFit, defaults: defaults, key: UserModelStore.fitKey)
+            try encodeAndWrite(envelope.modelCorrections.isEmpty ? nil : envelope.modelCorrections,
+                               defaults: defaults, key: UserModelStore.correctionsKey)
+            try encodeAndWrite(envelope.liftTrendPredictions.isEmpty ? nil : envelope.liftTrendPredictions,
+                               defaults: defaults, key: UserModelStore.predictionsKey)
+            try encodeAndWrite(envelope.testResults.isEmpty ? nil : envelope.testResults,
+                               defaults: defaults, key: UserModelStore.testResultsKey)
             // Wipe legacy UserDefaults keys so a stale post-migration import
             // path can never resurrect them. Idempotent.
             defaults.removeObject(forKey: "pt_sessions")

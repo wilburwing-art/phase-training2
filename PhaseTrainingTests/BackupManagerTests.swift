@@ -517,7 +517,7 @@ final class BackupManagerTests: XCTestCase {
         XCTAssertEqual(src.listUserExercises().map(\.id).sorted(), [b.id, c.id], "fixture: a gap in the ids")
 
         let envelope = BackupManager.snapshot(defaults: freshDefaults("v3-src"), userDB: src)
-        XCTAssertEqual(envelope.schemaVersion, 3)
+        XCTAssertEqual(envelope.schemaVersion, BackupEnvelope.currentSchemaVersion)
         XCTAssertEqual(envelope.userExercises?.count, 2)
 
         let dst = UserDatabase(path: ":memory:")
@@ -547,13 +547,13 @@ final class BackupManagerTests: XCTestCase {
         XCTAssertTrue(db.listUserExercises().isEmpty)
     }
 
-    func test_decode_rejectsSchemaVersion4() {
-        let v4JSON = """
-        {"schemaVersion":4,"exportedAt":0,"savedSessions":[],"customRoutines":[],"reminderEnabled":false}
+    func test_decode_rejectsSchemaVersion5() {
+        let v5JSON = """
+        {"schemaVersion":5,"exportedAt":0,"savedSessions":[],"customRoutines":[],"reminderEnabled":false}
         """
-        XCTAssertThrowsError(try BackupManager.decode(Data(v4JSON.utf8))) { err in
-            guard case BackupError.schemaUnsupported(4) = err else {
-                return XCTFail("Expected schemaUnsupported(4), got \(err)")
+        XCTAssertThrowsError(try BackupManager.decode(Data(v5JSON.utf8))) { err in
+            guard case BackupError.schemaUnsupported(5) = err else {
+                return XCTFail("Expected schemaUnsupported(5), got \(err)")
             }
         }
     }
