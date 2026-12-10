@@ -4,6 +4,7 @@
 import XCTest
 @testable import PhaseTraining
 
+@MainActor
 final class StrengthFitRolloverTests: XCTestCase {
 
     private let day: TimeInterval = 86_400
@@ -55,23 +56,29 @@ final class StrengthFitRolloverTests: XCTestCase {
         return plan
     }
 
+    /// Starts the fit and waits for its main-actor write (1.13).
+    private func fit(_ plan: PlanStore, now: Date) async {
+        plan.refreshStrengthFit(now: now)
+        await plan.strengthFitTask?.value
+    }
+
     private func sessionStore(_ sessions: [SavedSession]) -> SessionStore {
         let store = SessionStore(defaults: freshDefaults(), userDB: UserDatabase(path: ":memory:"))
         store.savedSessions = sessions
         return store
     }
 
-    func test_nilSessionStore_writesNothing() {
+    func test_nilSessionStore_writesNothing() async {
         let defaults = freshDefaults()
-        wiredStore(defaults, sessions: nil).refreshStrengthFit(now: wednesday)
+        await fit(wiredStore(defaults, sessions: nil), now: wednesday)
         XCTAssertNil(defaults.data(forKey: UserModelStore.fitKey))
         XCTAssertNil(UserModelStore(defaults: defaults).fit)
     }
 
-    func test_wired_writesFitWithRangesContainingParams() throws {
+    func test_wired_writesFitWithRangesContainingParams() async throws {
         let defaults = freshDefaults()
         let now = wednesday
-        wiredStore(defaults, sessions: sessionStore(history(before: now))).refreshStrengthFit(now: now)
+        await fit(wiredStore(defaults, sessions: sessionStore(history(before: now))), now: now)
 
         let fit = try XCTUnwrap(UserModelStore(defaults: defaults).fit)
         XCTAssertEqual(fit.fittedAt.timeIntervalSince1970, now.timeIntervalSince1970, accuracy: 1)
@@ -85,10 +92,10 @@ final class StrengthFitRolloverTests: XCTestCase {
         XCTAssertTrue(StrengthRateFit.fatigueDaysBounds.contains(params.fatigueDays))
     }
 
-    func test_belowGate_stillWritesPrior() throws {
+    func test_belowGate_stillWritesPrior() async throws {
         let defaults = freshDefaults()
         let now = wednesday
-        wiredStore(defaults, sessions: sessionStore(history(before: now, weeks: 2))).refreshStrengthFit(now: now)
+        await fit(wiredStore(defaults, sessions: sessionStore(history(before: now, weeks: 2))), now: now)
 
         let fit = try XCTUnwrap(UserModelStore(defaults: defaults).fit)
         XCTAssertFalse(fit.strengthIsLearned)
@@ -97,23 +104,23 @@ final class StrengthFitRolloverTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(fit.strengthFatigueDaysRange).contains(FormParams.prior.fatigueDays))
     }
 
-    func test_secondCallSameWeek_doesNotRefit_nextWeekDoes() throws {
+    func test_secondCallSameWeek_doesNotRefit_nextWeekDoes() async throws {
         let defaults = freshDefaults()
         let now = wednesday
         let sessions = sessionStore(history(before: now, weeks: 2))
         let plan = wiredStore(defaults, sessions: sessions)
-        plan.refreshStrengthFit(now: now)
+        await fit(plan, now: now)
         let first = try XCTUnwrap(UserModelStore(defaults: defaults).fit)
         XCTAssertFalse(first.strengthIsLearned)
 
         // Enough history to clear the gate arrives later the same week.
         sessions.savedSessions = history(before: now)
         let thursday = now.addingTimeInterval(day)
-        plan.refreshStrengthFit(now: thursday)
+        await fit(plan, now: thursday)
         XCTAssertEqual(UserModelStore(defaults: defaults).fit, first, "same training week: no refit")
 
         let nextWeek = Calendar.current.date(byAdding: .day, value: 7, to: now)!
-        plan.refreshStrengthFit(now: nextWeek)
+        await fit(plan, now: nextWeek)
         let second = try XCTUnwrap(UserModelStore(defaults: defaults).fit)
         XCTAssertEqual(second.fittedAt.timeIntervalSince1970, nextWeek.timeIntervalSince1970, accuracy: 1)
         XCTAssertTrue(second.strengthIsLearned, "the next week's refit reads the added history")
@@ -121,7 +128,7 @@ final class StrengthFitRolloverTests: XCTestCase {
 
     /// Top sets older than the load window would be fitted against days with
     /// no load; the fit must read only sets inside `FormModel.windowDays`.
-    func test_setsOlderThanTheLoadWindow_doNotChangeTheFit() throws {
+    func test_setsOlderThanTheLoadWindow_doNotChangeTheFit() async throws {
         let now = wednesday
         let recent = history(before: now)
         let old = (0..<6).map { i in
@@ -129,17 +136,17 @@ final class StrengthFitRolloverTests: XCTestCase {
         }
 
         let baseDefaults = freshDefaults()
-        wiredStore(baseDefaults, sessions: sessionStore(recent)).refreshStrengthFit(now: now)
+        await fit(wiredStore(baseDefaults, sessions: sessionStore(recent)), now: now)
         let base = try XCTUnwrap(UserModelStore(defaults: baseDefaults).fit)
 
         let withOldDefaults = freshDefaults()
-        wiredStore(withOldDefaults, sessions: sessionStore(recent + old)).refreshStrengthFit(now: now)
+        await fit(wiredStore(withOldDefaults, sessions: sessionStore(recent + old)), now: now)
         let withOld = try XCTUnwrap(UserModelStore(defaults: withOldDefaults).fit)
 
         XCTAssertEqual(withOld, base)
     }
 
-    func test_refreshForCurrentWeek_writesFit() throws {
+    func test_refreshForCurrentWeek_writesFit() async throws {
         let defaults = freshDefaults()
         let today = Date()
         let plan = wiredStore(defaults, sessions: sessionStore(history(before: today)))
@@ -152,9 +159,62 @@ final class StrengthFitRolloverTests: XCTestCase {
         XCTAssertNil(UserModelStore(defaults: defaults).fit)
 
         plan.refreshForCurrentWeek(memory: memory, today: today)
+        await plan.strengthFitTask?.value
 
         let fit = try XCTUnwrap(UserModelStore(defaults: defaults).fit, "the rollover refresh writes the fit")
         XCTAssertEqual(fit.fittedAt.timeIntervalSince1970, today.timeIntervalSince1970, accuracy: 1)
         XCTAssertNotNil(fit.strengthFitnessDaysRange)
+    }
+
+    // MARK: - 1.13: the fit runs off the main thread
+
+    /// The task cannot write before this test yields the main actor, so the
+    /// erase below always lands while the fit is in flight.
+    func test_eraseWhileFitInFlight_writesNothing() async {
+        let defaults = freshDefaults()
+        let now = wednesday
+        let plan = wiredStore(defaults, sessions: sessionStore(history(before: now)))
+        plan.refreshStrengthFit(now: now)
+        let task = plan.strengthFitTask
+        XCTAssertNotNil(task, "the fit is in flight")
+
+        // Same order as `BackupCoordinator.eraseAllData`.
+        MemoryStore.wipeAllUserData(defaults: defaults, userDB: UserDatabase(path: ":memory:"))
+        plan.clear()
+        await task?.value
+
+        XCTAssertNil(defaults.data(forKey: UserModelStore.fitKey), "a cancelled fit writes nothing after erase")
+        XCTAssertNil(plan.strengthFitTask)
+    }
+
+    func test_restoreWhileFitInFlight_keepsRestoredFit() async throws {
+        let defaults = freshDefaults()
+        let now = wednesday
+        let plan = wiredStore(defaults, sessions: sessionStore(history(before: now)))
+        plan.refreshStrengthFit(now: now)
+        let task = plan.strengthFitTask
+        XCTAssertNotNil(task)
+
+        let restored = UserModelFit(fittedAt: now.addingTimeInterval(-30 * day), strength: .prior,
+                                    strengthIsLearned: false, strengthFitnessDaysRange: nil,
+                                    strengthFatigueDaysRange: nil)
+        UserModelStore(defaults: defaults).fit = restored
+        plan.reloadFromDefaults(today: now)
+        await task?.value
+
+        XCTAssertEqual(UserModelStore(defaults: defaults).fit, restored, "the in-flight fit does not overwrite a restore")
+    }
+
+    func test_secondCallWhileInFlight_startsNoSecondFit() async {
+        let defaults = freshDefaults()
+        let now = wednesday
+        let plan = wiredStore(defaults, sessions: sessionStore(history(before: now)))
+        plan.refreshStrengthFit(now: now)
+        let first = plan.strengthFitTask
+        plan.refreshStrengthFit(now: now)
+        XCTAssertTrue(first != nil && plan.strengthFitTask == first, "one fit at a time")
+        await first?.value
+        XCTAssertNil(plan.strengthFitTask)
+        XCTAssertNotNil(UserModelStore(defaults: defaults).fit)
     }
 }

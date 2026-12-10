@@ -235,6 +235,12 @@ final class PlanStore: ObservableObject {
     /// extension reads/writes it.
     var currentRefinementTask: Task<Void, Never>?
 
+    /// User model 1.13: the in-flight weekly strength fit (see
+    /// `PlanStore+StrengthFit.swift`). Cancelled by `clear()` and
+    /// `reloadFromDefaults()` so a fit started before an erase or a restore
+    /// cannot write its result afterwards.
+    var strengthFitTask: Task<Void, Never>?
+
     init(defaults: UserDefaults = .standard, today: Date = Date()) {
         self.defaults = defaults
 
@@ -374,6 +380,7 @@ final class PlanStore: ObservableObject {
     /// path in init for these two keys (history/missed logs aren't part of the
     /// backup envelope, so they're left untouched).
     func reloadFromDefaults(today: Date = Date()) {
+        cancelStrengthFit()
         if let data = defaults.data(forKey: Self.planKey),
            let p = try? Self.decoder().decode(WeekPlan.self, from: data) {
             plan = p
@@ -489,6 +496,7 @@ final class PlanStore: ObservableObject {
 
     /// Wipe everything — dev / "Start over" flows.
     func clear() {
+        cancelStrengthFit()
         plan = nil
         overrides = WeekOverrides(weekStart: Date().startOfTrainingWeek())
         pastPlans = []
