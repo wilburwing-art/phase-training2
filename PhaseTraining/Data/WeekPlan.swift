@@ -86,6 +86,33 @@ struct DayPlan: Codable, Identifiable, Hashable {
     /// session number, or the push/pull/legs slot). Moving the day keeps it.
     /// nil for non-lift days and for plans saved before it existed.
     var liftIndex: Int?
+    /// Planner rendered this day from an `.outOfTown` event. Snapshots keep
+    /// it, so a past week's trip days stay on record after the week's
+    /// overrides are gone (AdherenceModel reads it). False on plans saved
+    /// before it existed.
+    var travel: Bool = false
+}
+
+extension DayPlan {
+    /// Explicit so a plan or snapshot saved before `travel` existed still
+    /// decodes: the synthesized decoder ignores property defaults and would
+    /// throw `keyNotFound`. Declared in an extension to keep the memberwise init.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        date = try c.decode(Date.self, forKey: .date)
+        kind = try c.decode(DayKind.self, forKey: .kind)
+        title = try c.decode(String.self, forKey: .title)
+        routineId = try c.decodeIfPresent(Int.self, forKey: .routineId)
+        generatedWorkout = try c.decodeIfPresent(GeneratedWorkout.self, forKey: .generatedWorkout)
+        sport = try c.decodeIfPresent(Sport.self, forKey: .sport)
+        protected = try c.decode(Bool.self, forKey: .protected)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        durationMinutes = try c.decodeIfPresent(Int.self, forKey: .durationMinutes)
+        generatedReason = try c.decodeIfPresent(String.self, forKey: .generatedReason)
+        liftIndex = try c.decodeIfPresent(Int.self, forKey: .liftIndex)
+        travel = try c.decodeIfPresent(Bool.self, forKey: .travel) ?? false
+    }
 }
 
 // MARK: - GeneratedWorkout

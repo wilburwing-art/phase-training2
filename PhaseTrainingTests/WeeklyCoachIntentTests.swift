@@ -223,6 +223,8 @@ final class WeeklyCoachIntentTests: XCTestCase {
         let wedSlot = plan.days[2]
         XCTAssertEqual(wedSlot.kind, .lift, "out-of-town should render as .lift")
         XCTAssertTrue(wedSlot.protected, "event-driven days are protected")
+        XCTAssertTrue(wedSlot.travel, "the trip stays on the day for its snapshot (user model 1.17)")
+        XCTAssertEqual(plan.days.filter(\.travel).count, 1, "only the trip day is marked travel")
         XCTAssertNotNil(wedSlot.generatedWorkout)
         XCTAssertEqual(wedSlot.generatedWorkout?.exercises.count, 5,
                        "travel template should ship the 5 bodyweight exercises")

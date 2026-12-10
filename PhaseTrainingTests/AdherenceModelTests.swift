@@ -396,4 +396,35 @@ final class AdherenceModelTests: XCTestCase {
         let notTravel = model(strongBase, missed, travel: others, defaultMinutes: 90)
         XCTAssertEqual(notTravel, home)
     }
+
+    /// The app keeps only the current week's overrides, so past trips come
+    /// from the planner's `travel` mark on each snapshot day (1.17).
+    func test_tripDays_fromPastSnapshots_dropOutWithNoTravelEvents() throws {
+        let offsets = (0..<6).map { -4 - 7 * $0 }
+        let missed = offsets.map { miss($0) }
+        let snapshots = try offsets.map { offset -> WeekPlanSnapshot in
+            var snap = snapshot(dayOffset: offset, durationMinutes: 90, estimatedMinutes: nil)
+            var plan = snap.plan
+            plan.days[0].travel = true
+            snap = WeekPlanSnapshot(weekStart: snap.weekStart, plan: plan,
+                                    actualSessionIDs: [], capturedAt: snap.capturedAt)
+            // Read back the way PlanStore stores it.
+            let data = try PlanStore.encoder().encode(snap)
+            return try PlanStore.decoder().decode(WeekPlanSnapshot.self, from: data)
+        }
+
+        let home = model(strongBase, missed, defaultMinutes: 90)
+        XCTAssertEqual(home.weakSlots().map(\.slot), [slot(.thursday, .long)])
+
+        let away = model(strongBase, missed, snapshots: snapshots, defaultMinutes: 90)
+        XCTAssertTrue(away.weakSlots().isEmpty)
+        XCTAssertNil(away.weekdays[.thursday])
+        XCTAssertEqual(away.pooled.missed, 0)
+        XCTAssertEqual(away.pooled.happened, 21)
+
+        // The same snapshots without the mark keep the misses.
+        let unmarked = offsets.map { snapshot(dayOffset: $0, durationMinutes: 90, estimatedMinutes: nil) }
+        let atHome = model(strongBase, missed, snapshots: unmarked, defaultMinutes: 90)
+        XCTAssertEqual(atHome.weakSlots().map(\.slot), [slot(.thursday, .long)])
+    }
 }

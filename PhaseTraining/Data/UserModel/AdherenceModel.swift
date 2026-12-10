@@ -22,7 +22,9 @@
 //   6. A planned day on an `.outOfTown` event is no sample at all, kept or
 //      missed, and that includes the pooled rate: every rate here describes
 //      home days, so a trip cannot open a weak slot. The engine prices travel
-//      on its own factor (backlog 1.16).
+//      on its own factor (backlog 1.16). Trips come from the `travel` events
+//      and from snapshot days the planner marked `travel`, since the app keeps
+//      only the current week's overrides (backlog 1.17).
 // Every weak slot carries one plain-language reason.
 //
 // Pure and deterministic: every input, `now` and the calendar are passed in.
@@ -109,7 +111,15 @@ struct AdherenceModel: Equatable {
          params: SessionLikelihoodEngine.Params = .defaults) {
         let today = calendar.startOfDay(for: now)
         let windowStart = calendar.date(byAdding: .day, value: -SessionLikelihoodEngine.windowDays, to: today) ?? today
-        let tripDays = Set(travel.filter { $0.kind == .outOfTown }.map { calendar.startOfDay(for: $0.date) })
+        let weekSnapshots = PlanArc.bestByWeek(snapshots, calendar: calendar).values
+        // Trip days: the caller's `.outOfTown` events plus every snapshot day
+        // the planner rendered from one, so past weeks' trips count too.
+        var tripDays = Set(travel.filter { $0.kind == .outOfTown }.map { calendar.startOfDay(for: $0.date) })
+        for snap in weekSnapshots {
+            for day in snap.plan.days where day.travel {
+                tripDays.insert(calendar.startOfDay(for: day.date))
+            }
+        }
         func inWindow(_ d: Date) -> Bool { d >= windowStart && d < today && !tripDays.contains(d) }
         func isPlannedWorkout(_ k: DayKind) -> Bool { k == .lift || k == .sport }
 
@@ -133,7 +143,7 @@ struct AdherenceModel: Equatable {
 
         // Planned length per day from the week's snapshot, if it has one.
         var snapshotMinutes: [Date: Int] = [:]
-        for snap in PlanArc.bestByWeek(snapshots, calendar: calendar).values {
+        for snap in weekSnapshots {
             let weekStart = calendar.startOfDay(for: snap.weekStart)
             let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
             for day in snap.plan.days {

@@ -742,7 +742,8 @@ enum Planner {
                 title: title,
                 generatedWorkout: bodyweightTravelWorkout(title: title, date: date),
                 protected: true,
-                generatedReason: "You marked this day as out of town, so here is a bodyweight flow you can do anywhere"
+                generatedReason: "You marked this day as out of town, so here is a bodyweight flow you can do anywhere",
+                travel: true
             )
         }
     }

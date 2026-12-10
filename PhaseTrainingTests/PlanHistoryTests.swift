@@ -261,6 +261,35 @@ final class PlanHistoryTests: XCTestCase {
         XCTAssertEqual(reopened.pastPlans[0].plannedLiftDays, 4)
     }
 
+    /// A snapshot written before `DayPlan.travel` existed has no `travel`
+    /// key. It still decodes, as not travel (user model 1.17).
+    func test_snapshotSavedBeforeTravelField_decodesAsNotTravel() throws {
+        let old = """
+        {"weekStart":1791158400,"capturedAt":1791158400,"actualSessionIDs":[],
+         "plan":{"generatedAt":1791158400,"inputsHash":"old","days":[
+           {"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","date":1791158400,"kind":"lift",
+            "title":"Push","protected":false,"generatedReason":"test"}]}}
+        """
+        let snap = try PlanStore.decoder().decode(WeekPlanSnapshot.self, from: Data(old.utf8))
+        XCTAssertEqual(snap.plan.days.count, 1)
+        XCTAssertFalse(snap.plan.days[0].travel)
+        XCTAssertEqual(snap.plan.days[0].title, "Push")
+    }
+
+    func test_travelDay_survivesAFreshStore() {
+        let suite = "plan-history-travel-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let monday = Date().startOfTrainingWeek()
+        var plan = makePlan(weekStart: monday, liftDays: 3)
+        plan.days[1].travel = true
+        PlanStore(defaults: defaults).setPlan(plan)
+
+        let days = PlanStore(defaults: defaults).pastPlans.first?.plan.days ?? []
+        XCTAssertEqual(days.map(\.travel), [false, true, false, false, false, false, false])
+    }
+
     func test_clearWipesHistory() {
         let store = freshStore()
         store.setPlan(makePlan(weekStart: Date().startOfTrainingWeek()))
