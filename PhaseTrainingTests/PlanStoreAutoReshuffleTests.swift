@@ -558,6 +558,111 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(to, in: w.store)?.id, entry.auto?.movedDayId)
     }
 
+    // MARK: - 2.12 Dragging a moved lift
+
+    /// Lifts on `now` or later.
+    private func liftsAhead(_ store: PlanStore, _ now: Date) -> Int {
+        (store.plan?.days ?? []).filter { $0.kind == .lift && $0.date >= cal.startOfDay(for: now) }.count
+    }
+
+    func test_draggingAMovedLift_keepsTheMissedDayAtRest() throws {
+        var drags = 0
+        for slug in [nil, "alpine-skiing", "climbing", "trail-running"] {
+            for season in [SeasonPhase.offSeason, .preSeason, .inSeason] where slug != nil || season == .offSeason {
+                for liftCount in [2, 3] {
+                    var memory = rebuildMemory()
+                    memory.liftDaysPerWeek = liftCount
+                    if let slug {
+                        let sport = Sport.resolve(slug: slug)
+                        memory.primarySport = sport
+                        memory.sports = [sport]
+                        memory.seasonsBySport = [sport: season]
+                        memory.defaultSeason = season
+                    }
+                    // Each lift of the week missed in turn.
+                    for missed in 0..<7 {
+                        func moved() -> (store: PlanStore, now: Date, to: Date)? {
+                            let store = freshStore(today: monday())
+                            store.generate(from: memory, today: monday())
+                            guard dayOn(day(missed), in: store)?.kind == .lift else { return nil }
+                            // Earlier lifts count as resolved.
+                            store.missedWorkouts = (0..<missed).map {
+                                MissedWorkoutEntry(date: day($0), plannedKind: .lift, plannedTitle: "",
+                                                   resolution: .userDismissed)
+                            }
+                            let now = day(missed + 1)
+                            guard let entry = store.autoApplyMissedReshuffles(now: now).first,
+                                  case .reshuffledTo(let to) = entry.resolution else { return nil }
+                            return (store, now, to)
+                        }
+                        guard let first = moved() else { continue }
+                        let targets = (first.store.plan?.days ?? []).filter {
+                            $0.kind == .rest && $0.date >= first.now && !cal.isDate($0.date, inSameDayAs: first.to)
+                        }.map(\.date)
+                        for target in targets {
+                            let w = try XCTUnwrap(moved())
+                            let ahead = liftsAhead(w.store, w.now)
+                            w.store.swap(sourceDate: w.to, targetDate: target, memory: memory, today: w.now)
+                            drags += 1
+                            let l = "\(slug ?? "none") \(season) \(liftCount) lifts, missed \(missed), \(w.to) dragged to \(target): \(kinds(w.store))"
+                            XCTAssertEqual(dayOn(day(missed), in: w.store)?.kind, .rest, l)
+                            XCTAssertEqual(dayOn(target, in: w.store)?.kind, .lift, l)
+                            XCTAssertEqual(liftsAhead(w.store, w.now), ahead, l)
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(drags, 0, "no moved lift to drag")
+    }
+
+    func test_draggingALiftMovedTwice_keepsBothMissedDaysAtRest() throws {
+        let w = try movedWeek()
+        let later = cal.date(byAdding: .day, value: 1, to: w.to)!
+        let second = w.store.autoApplyMissedReshuffles(now: later)
+        let entry = try XCTUnwrap(second.first { cal.isDate($0.date, inSameDayAs: w.to) })
+        guard case .reshuffledTo(let to) = entry.resolution else {
+            return XCTFail("expected a second move, got \(entry.resolution)")
+        }
+        XCTAssertEqual(dayOn(w.entry.date, in: w.store)?.kind, .rest, "fixture")
+        let target = try XCTUnwrap(w.store.plan?.days.last {
+            $0.kind == .rest && $0.date >= later && !cal.isDate($0.date, inSameDayAs: to)
+        }).date
+
+        w.store.swap(sourceDate: to, targetDate: target, memory: w.memory, today: later)
+
+        XCTAssertEqual(dayOn(w.entry.date, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(target, in: w.store)?.kind, .lift, "\(kinds(w.store))")
+    }
+
+    /// The user dragged a lift onto a day, missed it there, and drags it
+    /// again after it moved by itself.
+    func test_draggingAMovedLift_theUserHadPinned_keepsTheMissedDayAtRest() throws {
+        let memory = rebuildMemory()
+        let store = freshStore(today: monday())
+        let week = store.generate(from: memory, today: monday())
+        let lift = try XCTUnwrap(week.days.first { $0.kind == .lift })
+        let rest = try XCTUnwrap(week.days.first { $0.kind == .rest && $0.date > lift.date })
+        store.swap(sourceDate: lift.date, targetDate: rest.date, memory: memory, today: monday())
+        XCTAssertEqual(store.overrides.override(on: rest.date)?.asKind, .lift, "fixture: pinned")
+        let now = cal.date(byAdding: .day, value: 1, to: rest.date)!
+        let written = store.autoApplyMissedReshuffles(now: now)
+        let entry = try XCTUnwrap(written.first { cal.isDate($0.date, inSameDayAs: rest.date) })
+        guard case .reshuffledTo(let to) = entry.resolution else {
+            return XCTFail("fixture: expected a move, got \(entry.resolution)")
+        }
+        let target = try XCTUnwrap(store.plan?.days.last {
+            $0.kind == .rest && $0.date >= now && !cal.isDate($0.date, inSameDayAs: to)
+                && store.overrides.override(on: $0.date) == nil
+        }).date
+
+        store.swap(sourceDate: to, targetDate: target, memory: memory, today: now)
+
+        XCTAssertEqual(dayOn(rest.date, in: store)?.kind, .rest, "\(kinds(store))")
+        XCTAssertEqual(dayOn(target, in: store)?.kind, .lift, "\(kinds(store))")
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no

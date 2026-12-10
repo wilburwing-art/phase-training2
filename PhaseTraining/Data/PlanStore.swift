@@ -738,16 +738,37 @@ final class PlanStore: ObservableObject {
             plan.days.first { cal.isDate($0.date, inSameDayAs: date) }
         }
         let dragged = [sourceDate, targetDate]
+        // A missed lift that moved by itself leaves its missed day at rest the
+        // same way (user model 2.12). A lift moved twice keeps one id, so both
+        // missed days match. A lift the user pinned on the missed day is the
+        // one that moved, so its pin gives way to rest.
+        let missedDays = missedWorkouts.filter { entry in
+            guard let auto = entry.auto, let movedDayId = auto.movedDayId, auto.undoneAt == nil,
+                  case .reshuffledTo = entry.resolution,
+                  [sourcePlan, targetPlan].contains(where: { $0.id == movedDayId && $0.kind == .lift }),
+                  !dragged.contains(where: { cal.isDate($0, inSameDayAs: entry.date) }),
+                  day(on: entry.date)?.kind == .rest else { return false }
+            var others = overrides
+            if others.override(on: entry.date, calendar: cal)?.asKind == .lift {
+                others.dayOverrides = others.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: entry.date) }
+            }
+            return !others.hasAnythingFor(date: entry.date, calendar: cal)
+        }.map(\.date)
         let weakDays = (plan.attendanceMoves ?? []).filter { move in
-            dragged.contains { cal.isDate($0, inSameDayAs: move.to) }
-                && !dragged.contains { cal.isDate($0, inSameDayAs: move.from) }
+            let leftByDrag = dragged.contains { cal.isDate($0, inSameDayAs: move.to) }
                 && day(on: move.to)?.kind == .lift
+            let leftByMiss = missedDays.contains { cal.isDate($0, inSameDayAs: move.to) }
+            return (leftByDrag || leftByMiss)
+                && !dragged.contains { cal.isDate($0, inSameDayAs: move.from) }
                 && day(on: move.from)?.kind == .rest
                 && !overrides.hasAnythingFor(date: move.from, calendar: cal)
         }.map(\.from)
 
         updateOverrides(memory: memory, today: today) { o in
-            for date in weakDays { o.dayOverrides[cal.startOfDay(for: date)] = .rest }
+            for date in weakDays + missedDays {
+                o.dayOverrides[cal.startOfDay(for: date)] = .rest
+                o.setKeptLiftIndex(nil, for: date, calendar: cal)
+            }
             o.dayOverrides[cal.startOfDay(for: sourceDate)] = targetOverride
             o.dayOverrides[cal.startOfDay(for: targetDate)] = sourceOverride
             // Each side keeps the session it carried; a day that is no longer
