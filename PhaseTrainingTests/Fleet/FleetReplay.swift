@@ -177,7 +177,8 @@ enum FleetReplay {
     /// `AdherenceModel` and `StrengthRateFit` as the app would build them the
     /// morning after the run ends. `keepDay` drops planned days from the
     /// adherence history (outcomes and missed entries on those days), for a
-    /// caller that scores only days the simulator left alone. No plan
+    /// caller that scores only days the simulator left alone. Travel days drop
+    /// out through the run's `.outOfTown` events (1.16). No plan
     /// snapshots: planned length falls back to the outcome's minutes, and
     /// every week reads as block week 1. Neither touches the weekday rates.
     static func userModel(_ h: FleetHistory, calendar: Calendar = FleetContract.calendar,
@@ -188,7 +189,8 @@ enum FleetReplay {
             outcomes: h.outcomes.filter { keepDay(calendar.startOfDay(for: $0.date)) },
             missed: h.missed.filter { keepDay(calendar.startOfDay(for: $0.date)) },
             sessionStarts: h.sessions.map(\.startTime))
-        let adherence = AdherenceModel(history: history, snapshots: [], sessions: h.sessions,
+        let adherence = AdherenceModel(history: history, travel: h.travelEvents,
+                                       snapshots: [], sessions: h.sessions,
                                        defaultMinutes: h.athlete.declaredSessionMinutes,
                                        now: now, calendar: calendar)
         // Same window rule as `PlanStore.refreshStrengthFit`.

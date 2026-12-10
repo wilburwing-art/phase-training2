@@ -19,6 +19,10 @@
 //      plus one, capped at 4 (the week PlanArc would deload).
 //   5. A weekday x length x kind slot is weak with 6+ samples and a shrunk
 //      rate 15+ points under the pooled rate (the gate in PLAN-user-model.md).
+//   6. A planned day on an `.outOfTown` event is no sample at all, kept or
+//      missed, and that includes the pooled rate: every rate here describes
+//      home days, so a trip cannot open a weak slot. The engine prices travel
+//      on its own factor (backlog 1.16).
 // Every weak slot carries one plain-language reason.
 //
 // Pure and deterministic: every input, `now` and the calendar are passed in.
@@ -96,6 +100,7 @@ struct AdherenceModel: Equatable {
     }
 
     init(history: SessionLikelihoodEngine.History,
+         travel: [WeekEvent] = [],
          snapshots: [WeekPlanSnapshot],
          sessions: [SavedSession],
          defaultMinutes: Int,
@@ -104,7 +109,8 @@ struct AdherenceModel: Equatable {
          params: SessionLikelihoodEngine.Params = .defaults) {
         let today = calendar.startOfDay(for: now)
         let windowStart = calendar.date(byAdding: .day, value: -SessionLikelihoodEngine.windowDays, to: today) ?? today
-        func inWindow(_ d: Date) -> Bool { d >= windowStart && d < today }
+        let tripDays = Set(travel.filter { $0.kind == .outOfTown }.map { calendar.startOfDay(for: $0.date) })
+        func inWindow(_ d: Date) -> Bool { d >= windowStart && d < today && !tripDays.contains(d) }
         func isPlannedWorkout(_ k: DayKind) -> Bool { k == .lift || k == .sport }
 
         // Happened: the earliest-recorded lift or sport outcome per day.

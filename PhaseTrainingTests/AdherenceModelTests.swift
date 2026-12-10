@@ -51,12 +51,12 @@ final class AdherenceModelTests: XCTestCase {
     }
 
     private func model(_ outcomes: [DayOutcome] = [], _ missed: [MissedWorkoutEntry] = [],
-                       snapshots: [WeekPlanSnapshot] = [], sessions: [SavedSession] = [],
+                       travel: [WeekEvent] = [], snapshots: [WeekPlanSnapshot] = [], sessions: [SavedSession] = [],
                        defaultMinutes: Int = 60, cal: Calendar? = nil,
                        params: E.Params = .defaults) -> AdherenceModel {
         let c = cal ?? denver
         return AdherenceModel(history: E.History(outcomes: outcomes, missed: missed, sessionStarts: []),
-                              snapshots: snapshots, sessions: sessions, defaultMinutes: defaultMinutes,
+                              travel: travel, snapshots: snapshots, sessions: sessions, defaultMinutes: defaultMinutes,
                               now: now(c), calendar: c, params: params)
     }
 
@@ -364,5 +364,36 @@ final class AdherenceModelTests: XCTestCase {
         XCTAssertEqual(weak[1].gap, weak[3].gap, accuracy: 1e-12)
         XCTAssertTrue(weak.allSatisfy { $0.rate.samples >= A.minSamples && $0.gap >= A.weakMargin })
         XCTAssertEqual(weak[2].reason, "Long sport days on Fri: 0 of 6 happened in the last 90 days, against 21 of 47 overall.")
+    }
+
+    // MARK: - 10. Trip days (1.16)
+
+    func test_tripDays_dropOutOfEveryRate_soATripOpensNoWeakSlot() throws {
+        // Six long Thursday lifts missed, each on a trip day, against the strong base.
+        let offsets = (0..<6).map { -4 - 7 * $0 }
+        let missed = offsets.map { miss($0) }
+        // Trip events land mid-day; the model matches by start of day.
+        let trips = offsets.map { WeekEvent(date: day($0).addingTimeInterval(9 * 3_600), title: "Trip", kind: .outOfTown) }
+
+        let home = model(strongBase, missed, defaultMinutes: 90)
+        XCTAssertEqual(home.weakSlots().map(\.slot), [slot(.thursday, .long)], "without travel the misses read as a weak slot")
+
+        let away = model(strongBase, missed, travel: trips, defaultMinutes: 90)
+        XCTAssertTrue(away.weakSlots().isEmpty)
+        XCTAssertNil(away.slots[slot(.thursday, .long)])
+        XCTAssertNil(away.weekdays[.thursday])
+        XCTAssertEqual(away.pooled.happened, 21)
+        XCTAssertEqual(away.pooled.missed, 0, "trip days leave the pooled rate too")
+        XCTAssertEqual(away.blockWeeks.values.reduce(0) { $0 + $1.samples }, 21)
+
+        // A kept lift on a trip day drops out as well.
+        let keptAway = model(strongBase + [outcome(-4, targetMinutes: 90)], travel: [trips[0]], defaultMinutes: 90)
+        XCTAssertEqual(keptAway.pooled.samples, 21)
+
+        // Only `.outOfTown` counts: a race or sport session on the day drops nothing.
+        let others = offsets.flatMap { [WeekEvent(date: day($0), title: "Race", kind: .race),
+                                         WeekEvent(date: day($0), title: "Climb", kind: .sportSession)] }
+        let notTravel = model(strongBase, missed, travel: others, defaultMinutes: 90)
+        XCTAssertEqual(notTravel, home)
     }
 }
