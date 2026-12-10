@@ -239,6 +239,14 @@ INHERITS = [
      "(463, maintenance). The F50 grinder strength block of presses, rows and dips (541, build) covers the pre-season "
      "phase the dinghy set lacks. The grinder anywhere circuit (542) and AMRAP blocks (543), with 100 to 150 "
      "repetition sets, stay with catamaran sailing. The paragliding landing prep (285) is already on the root."),
+    ("racquetball", (213, 216, 218), "6.26",
+     "Child of racquet-sports. Racquetball is played in a closed four-wall court with a short racquet and a "
+     "hollow rubber ball that rebounds off every wall and the ceiling. Rallies are short, intermittent and fast, "
+     "built from a low ready stance, lateral shuffles, crossover steps, pivots and lunges into sidearm forehand "
+     "and backhand drives, and the strokes load the shoulder, elbow, wrist and low back through rotation. That is "
+     "squash's demand, and the root carries the set squash has: the agility and conditioning circuit (213), the "
+     "racquet rotational power block with lunging, split-squat and med ball throws (216) and the travel session "
+     "(218). The over-50 pickleball joint health routine (217) is left off."),
 ]
 
 

@@ -322,6 +322,19 @@ final class SportPickerCatalogTests: XCTestCase {
             [462, 463, 541])
     }
 
+    /// Backlog 2026-11e 6.26: racquetball inherits the racquet rotational
+    /// power block (216) from `scripts/db/tag_family_children.py`, next to the
+    /// squash circuit (213) it already carried. The travel session (218) is
+    /// tagged but runs under 25 minutes, so it is not a full session.
+    func testRacquetballInheritsRacquetRoutines() {
+        XCTAssertTrue(Set(allSports.map(\.slug)).contains("racquetball"))
+        XCTAssertTrue(SportCatalog.isPlannable("racquetball"))
+        XCTAssertEqual(
+            Set(CoachDatabase.shared.authoredRoutineIds(
+                sportSlug: "racquetball", phaseLabels: AuthoredRoutineSelector.allPhaseLabels)),
+            [213, 216])
+    }
+
     /// Backlog 2026-11e 6.24: snowshoeing inherits the snow-sports set from
     /// `scripts/db/tag_family_children.py`. The knee prehab (71) and ACL prehab
     /// (100) are tagged but are not full sessions.
