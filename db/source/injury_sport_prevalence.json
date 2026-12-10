@@ -1528,5 +1528,47 @@
     "sport_id": 662,
     "prevalence": "occasional",
     "notes": "Grinders and bowmen are at greatest risk of injury in America's Cup big-boat racing, with repetitive grinding a contributing factor and tendinopathies among the most common injuries; helmsmen in offshore racing get mostly upper-limb overuse injuries from steering. The review names no shoulder diagnosis; the row sits on rotator cuff injury as our mapping of grinding overuse. Neville V, Folland JP. The epidemiology and aetiology of injuries in sailing. Sports Med 2009;39(2):129-145, doi 10.2165/00007256-200939020-00003."
+  },
+  {
+    "injury_id": 40,
+    "sport_id": 353,
+    "prevalence": "common",
+    "notes": "The ankle is the most injured site in elite English professionals (20.81% of all injuries, Horsley), 30.2% in Nigerian players (Talabi) and 26.7% in Malaysian players (Sankaravel); lower limb injuries are 32% to 76.48% of cases across the cohorts. The review gives sites, not diagnoses; mapping ankle injury to lateral ankle sprain is ours. McCartney RV, Fallon T, Heron N (School of Medicine, Dentistry and Biomedical Sciences and Centre for Public Health, Queen's University Belfast; Edinburgh Sports Medicine Research Network and UKCCIIS, University of Edinburgh; degrees not printed). Squash Under Strain: A Systematic Review and Meta-Analysis of Injuries and Illnesses in Squash Players. Sports 2026;14(2):79, doi 10.3390/sports14020079."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 353,
+    "prevalence": "common",
+    "notes": "Lower back pain is the most common injury type among Iranian players (36.5%), and the lower back is 31.7% of injuries in Indian and 13% in South African players; in elite players 46.07% of spinal injuries are lumbar. The catalog has no low-back-pain injury, so the row sits on lumbar strain, which is our mapping. McCartney RV, Fallon T, Heron N (School of Medicine, Dentistry and Biomedical Sciences and Centre for Public Health, Queen's University Belfast; Edinburgh Sports Medicine Research Network and UKCCIIS, University of Edinburgh; degrees not printed). Squash Under Strain: A Systematic Review and Meta-Analysis of Injuries and Illnesses in Squash Players. Sports 2026;14(2):79, doi 10.3390/sports14020079."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 353,
+    "prevalence": "occasional",
+    "notes": "Shoulder injury is reported by 50% of elite players (Horsley), 25% of Malaysian and 13% of adolescent players, but upper limb injuries are only 8.45% to 19.23% of cases and no shoulder diagnosis is named, so the row stays occasional and the rotator cuff mapping is ours. McCartney RV, Fallon T, Heron N (School of Medicine, Dentistry and Biomedical Sciences and Centre for Public Health, Queen's University Belfast; Edinburgh Sports Medicine Research Network and UKCCIIS, University of Edinburgh; degrees not printed). Squash Under Strain: A Systematic Review and Meta-Analysis of Injuries and Illnesses in Squash Players. Sports 2026;14(2):79, doi 10.3390/sports14020079."
+  },
+  {
+    "injury_id": 67,
+    "sport_id": 353,
+    "prevalence": "occasional",
+    "notes": "Female squash players commonly report calf strains, and muscle injuries (strains, cramps, soreness) are 37.50% of injuries in elite English players (Horsley). One cohort names the calf, so the row stays occasional; gastrocnemius over soleus is our mapping. McCartney RV, Fallon T, Heron N (School of Medicine, Dentistry and Biomedical Sciences and Centre for Public Health, Queen's University Belfast; Edinburgh Sports Medicine Research Network and UKCCIIS, University of Edinburgh; degrees not printed). Squash Under Strain: A Systematic Review and Meta-Analysis of Injuries and Illnesses in Squash Players. Sports 2026;14(2):79, doi 10.3390/sports14020079."
+  },
+  {
+    "injury_id": 40,
+    "sport_id": 354,
+    "prevalence": "common",
+    "notes": "No racquetball-only cohort was found; the review says only that most racquetball injuries are lower extremity injuries, and the row carries the squash data across because both are enclosed-court sports with the same lunge and turn. That carry-over is ours. Squash: ankle 20.81% of injuries in elite English professionals, 30.2% in Nigerian and 26.7% in Malaysian players; mapping ankle injury to lateral ankle sprain is ours. Shrestha M, Usmani A, Karlov S, Harris A, Patel DR (Western Michigan University Homer Stryker M.D. School of Medicine, Kalamazoo; degrees not printed). Racket Sports-Related Injuries in Youth Athletes: A Narrative Review. Int J Environ Res Public Health 2026;23(1):135, doi 10.3390/ijerph23010135. McCartney RV, Fallon T, Heron N (School of Medicine, Dentistry and Biomedical Sciences and Centre for Public Health, Queen's University Belfast; Edinburgh Sports Medicine Research Network and UKCCIIS, University of Edinburgh; degrees not printed). Squash Under Strain: A Systematic Review and Meta-Analysis of Injuries and Illnesses in Squash Players. Sports 2026;14(2):79, doi 10.3390/sports14020079."
+  },
+  {
+    "injury_id": 21,
+    "sport_id": 354,
+    "prevalence": "occasional",
+    "notes": "No racquetball-only cohort was found; the review says only that most racquetball injuries are lower extremity injuries, and the row carries the squash data across because both are enclosed-court sports with the same lunge and turn. That carry-over is ours. Squash: lower back pain 36.5% of injuries in Iranian players and 31.7% in Indian players. Held at occasional because the racquetball source names only the lower extremity; the lumbar strain mapping is ours. Shrestha M, Usmani A, Karlov S, Harris A, Patel DR (Western Michigan University Homer Stryker M.D. School of Medicine, Kalamazoo; degrees not printed). Racket Sports-Related Injuries in Youth Athletes: A Narrative Review. Int J Environ Res Public Health 2026;23(1):135, doi 10.3390/ijerph23010135. McCartney RV, Fallon T, Heron N (School of Medicine, Dentistry and Biomedical Sciences and Centre for Public Health, Queen's University Belfast; Edinburgh Sports Medicine Research Network and UKCCIIS, University of Edinburgh; degrees not printed). Squash Under Strain: A Systematic Review and Meta-Analysis of Injuries and Illnesses in Squash Players. Sports 2026;14(2):79, doi 10.3390/sports14020079."
+  },
+  {
+    "injury_id": 10,
+    "sport_id": 354,
+    "prevalence": "occasional",
+    "notes": "No racquetball-only cohort was found; the review says only that most racquetball injuries are lower extremity injuries, and the row carries the squash data across because both are enclosed-court sports with the same lunge and turn. That carry-over is ours. Squash: shoulder injury in 50% of elite players and 25% of Malaysian players, no diagnosis named; the rotator cuff mapping is ours. Shrestha M, Usmani A, Karlov S, Harris A, Patel DR (Western Michigan University Homer Stryker M.D. School of Medicine, Kalamazoo; degrees not printed). Racket Sports-Related Injuries in Youth Athletes: A Narrative Review. Int J Environ Res Public Health 2026;23(1):135, doi 10.3390/ijerph23010135. McCartney RV, Fallon T, Heron N (School of Medicine, Dentistry and Biomedical Sciences and Centre for Public Health, Queen's University Belfast; Edinburgh Sports Medicine Research Network and UKCCIIS, University of Edinburgh; degrees not printed). Squash Under Strain: A Systematic Review and Meta-Analysis of Injuries and Illnesses in Squash Players. Sports 2026;14(2):79, doi 10.3390/sports14020079."
   }
 ]
