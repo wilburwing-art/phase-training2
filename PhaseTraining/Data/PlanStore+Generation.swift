@@ -77,7 +77,8 @@ extension PlanStore {
             today: today,
             context: context,
             deloadWeek: arc.deloadWeek,
-            adherence: adherence
+            adherence: adherence,
+            heldMoves: plan?.attendanceMoves ?? []
         )
         // Build 105: apply CustomRoutine overrides AFTER Planner.generate()
         // so the user's "use my saved leg workout for Thursday" pick

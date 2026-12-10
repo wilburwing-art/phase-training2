@@ -62,7 +62,10 @@ enum Planner {
         // User model 2.1: which weekday x length slots this person keeps.
         // An authored lift session on a weak slot moves to a free day they
         // keep more often (`applyAttendancePlacement`). nil = no move.
-        adherence: AdherenceModel? = nil
+        adherence: AdherenceModel? = nil,
+        // User model 2.7: the outgoing plan's attendance moves, replayed so a
+        // rebuild later in the week keeps them.
+        heldMoves: [AttendanceMove] = []
     ) -> WeekPlan {
         let biased = applyRecentSignalBias(
             memory: memory,
@@ -170,7 +173,7 @@ enum Planner {
         // demotion and the week would be planned with one lift fewer.
         plan = applyAttendancePlacement(plan: plan, adherence: adherence, overrides: overrides,
                                         defaultMinutes: memory.sessionMinutes, today: today,
-                                        calendar: calendar)
+                                        heldMoves: heldMoves, calendar: calendar)
         // The arc's volume cut, on the week's final lift days.
         if deloadWeek {
             plan = scaleForDeload(plan: plan)
@@ -238,15 +241,24 @@ enum Planner {
     ///   the source's neighbouring lift days, outside the race and hard-event
     ///   buffers, whose slot rate beats the source's and is not weak itself.
     /// - A move that breaks the CNS budget is refused; the next target is tried.
+    ///
+    /// `heldMoves` (the moves an earlier build of this week made) are replayed
+    /// first, whatever `today` is, so a session does not return to its weak day
+    /// once that day arrives. The moves made or held go out on
+    /// `WeekPlan.attendanceMoves`.
     static func applyAttendancePlacement(plan: WeekPlan,
                                          adherence: AdherenceModel?,
                                          overrides: WeekOverrides?,
                                          defaultMinutes: Int,
                                          today: Date,
+                                         heldMoves: [AttendanceMove] = [],
                                          calendar: Calendar = .current) -> WeekPlan {
-        guard let adherence else { return plan }
-        let weak = adherence.weakSlots()
-        guard !weak.isEmpty else { return plan }
+        func index(of date: Date) -> Int? {
+            plan.days.firstIndex { calendar.isDate($0.date, inSameDayAs: date) }
+        }
+        var moves = heldMoves.filter { index(of: $0.from) != nil && index(of: $0.to) != nil }
+        let weak = adherence?.weakSlots() ?? []
+        guard !weak.isEmpty || !moves.isEmpty else { return plan }
         let weakBySlot = Dictionary(weak.map { ($0.slot, $0) }, uniquingKeysWith: { a, _ in a })
         let todayStart = calendar.startOfDay(for: today)
 
@@ -261,36 +273,78 @@ enum Planner {
         func hasCustomRoutine(_ d: Date) -> Bool { overrides?.customRoutineId(for: d, calendar: calendar) != nil }
         let opensForLift = freeDayRule(overrides: overrides, calendar: calendar)
 
-        let sources = plan.days.indices.filter { i in
-            let d = plan.days[i]
-            guard d.kind == .lift, !d.protected, d.generatedWorkout?.authoredRoutineId != nil,
+        var out = plan
+        var heldIds: Set<UUID> = []
+
+        /// Whether a date keeps the lift at `s` between its neighbouring lifts.
+        func keepsOrder(_ date: Date, movingFrom s: Int) -> Bool {
+            let sourceDay = day(out.days[s].date)
+            let others = out.days.indices.filter { $0 != s && out.days[$0].kind == .lift }.map { day(out.days[$0].date) }
+            return (others.filter { $0 < sourceDay }.max().map { date > $0 } ?? true)
+                && (others.filter { $0 > sourceDay }.min().map { date < $0 } ?? true)
+        }
+
+        /// The week with the lift at `s` on the rest day at `t`.
+        func moving(_ s: Int, to t: Int, reason: String) -> WeekPlan {
+            let source = out.days[s]
+            var trial = out
+            var moved = source
+            moved.date = out.days[t].date
+            let note = "Moved from \(weekday(source.date).short): \(reason)"
+            moved.generatedReason = source.generatedReason.map { $0 + " · " + note } ?? note
+            trial.days[t] = moved
+            let session = source.title.isEmpty ? "This session" : "Your \(source.title) session"
+            trial.days[s] = DayPlan(
+                date: source.date,
+                kind: .rest,
+                title: "Rest",
+                generatedReason: "Rest. \(session) moved to \(weekday(moved.date).short), a day you keep more often"
+            )
+            return trial
+        }
+
+        // Replay the week's earlier moves. A target already past takes the
+        // session back on any free rest day: refusing would leave it on an
+        // earlier past day, where it reads as missed.
+        for move in moves {
+            guard let s = index(of: move.from), let t = index(of: move.to) else { continue }
+            let source = out.days[s], target = out.days[t]
+            guard source.kind == .lift, !source.protected, !hasCustomRoutine(source.date),
+                  target.kind == .rest, !target.protected, !hasCustomRoutine(target.date) else { continue }
+            let trial = moving(s, to: t, reason: move.reason)
+            if day(target.date) >= todayStart {
+                guard opensForLift(target), keepsOrder(day(target.date), movingFrom: s),
+                      !CNSBudgetEngine.violates(trial) else { continue }
+            }
+            out = trial
+            heldIds.insert(source.id)
+        }
+
+        let sources = out.days.indices.filter { i in
+            let d = out.days[i]
+            guard d.kind == .lift, !d.protected, !heldIds.contains(d.id), d.generatedWorkout?.authoredRoutineId != nil,
                   day(d.date) > todayStart, !hasCustomRoutine(d.date) else { return false }
             return weakBySlot[slot(d.date, AdherenceModel.bucket(minutes: minutes(d)))] != nil
         }
         .sorted { a, b in
-            let ma = minutes(plan.days[a]), mb = minutes(plan.days[b])
+            let ma = minutes(out.days[a]), mb = minutes(out.days[b])
             if ma != mb { return ma > mb }
-            return plan.days[a].date < plan.days[b].date
+            return out.days[a].date < out.days[b].date
         }
 
-        var out = plan
         for s in sources {
             let source = out.days[s]
             let length = AdherenceModel.bucket(minutes: minutes(source))
             let sourceSlot = slot(source.date, length)
-            guard let weakSlot = weakBySlot[sourceSlot] else { continue }
+            guard let adherence, let weakSlot = weakBySlot[sourceSlot] else { continue }
             let sourceRate = adherence.rate(for: sourceSlot)
             let sourceDay = day(source.date)
-            let otherLifts = out.days.indices.filter { $0 != s && out.days[$0].kind == .lift }.map { day(out.days[$0].date) }
-            let previousLift = otherLifts.filter { $0 < sourceDay }.max()
-            let nextLift = otherLifts.filter { $0 > sourceDay }.min()
 
             let candidates: [(index: Int, rate: Double, distance: Double)] = out.days.indices.compactMap { t in
                 let d = out.days[t]
                 let date = day(d.date)
                 guard opensForLift(d), date > todayStart,
-                      previousLift.map({ date > $0 }) ?? true,
-                      nextLift.map({ date < $0 }) ?? true else { return nil }
+                      keepsOrder(date, movingFrom: s) else { return nil }
                 let targetSlot = slot(d.date, length)
                 let rate = adherence.rate(for: targetSlot)
                 guard rate > sourceRate, weakBySlot[targetSlot] == nil else { return nil }
@@ -303,27 +357,15 @@ enum Planner {
             }
 
             for candidate in candidates {
-                let t = candidate.index
-                var trial = out
-                var moved = source
-                moved.date = out.days[t].date
-                let from = weekday(source.date).short
-                let note = "Moved from \(from): \(weakSlot.reason)"
-                moved.generatedReason = source.generatedReason.map { $0 + " · " + note } ?? note
-                trial.days[t] = moved
-                let to = weekday(moved.date).short
-                let session = source.title.isEmpty ? "This session" : "Your \(source.title) session"
-                trial.days[s] = DayPlan(
-                    date: source.date,
-                    kind: .rest,
-                    title: "Rest",
-                    generatedReason: "Rest. \(session) moved to \(to), a day you keep more often"
-                )
+                let trial = moving(s, to: candidate.index, reason: weakSlot.reason)
                 guard !CNSBudgetEngine.violates(trial) else { continue }
+                moves.removeAll { calendar.isDate($0.from, inSameDayAs: source.date) }
+                moves.append(AttendanceMove(from: source.date, to: out.days[candidate.index].date, reason: weakSlot.reason))
                 out = trial
                 break
             }
         }
+        out.attendanceMoves = moves.isEmpty ? nil : moves
         return out
     }
 

@@ -338,6 +338,15 @@ extension GeneratedWorkout {
 
 // MARK: - WeekPlan
 
+/// A lift day the planner moved to a weekday the person keeps more often
+/// (`Planner.applyAttendancePlacement`).
+struct AttendanceMove: Codable, Hashable {
+    var from: Date
+    var to: Date
+    /// The weak slot's reason, repeated on the moved day after a rebuild.
+    var reason: String
+}
+
 struct WeekPlan: Codable, Hashable {
     /// Exactly 7 days, contiguous from `days.first.date`.
     var days: [DayPlan]
@@ -348,6 +357,10 @@ struct WeekPlan: Codable, Hashable {
     /// `Planner.version` of the code that built this plan. Nil on plans saved
     /// before the stamp existed, which `migrateIfStale` treats as stale.
     var plannerVersion: Int?
+    /// Attendance moves made this week. The next rebuild replays them, so a
+    /// moved session keeps its day after the source day arrives. Optional so
+    /// plans saved before the field decode.
+    var attendanceMoves: [AttendanceMove]?
 
     init(days: [DayPlan], generatedAt: Date, inputsHash: String,
          plannerVersion: Int? = Planner.version) {

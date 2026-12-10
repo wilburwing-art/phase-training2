@@ -27,6 +27,16 @@ enum AttendanceFixture {
 
     static func model(_ cells: [Weekday: [Sample]], weekMonday: Date, now: Date,
                       calendar: Calendar) -> AdherenceModel {
+        let h = history(cells, weekMonday: weekMonday, calendar: calendar)
+        return AdherenceModel(history: SessionLikelihoodEngine.History(outcomes: h.outcomes, missed: h.misses,
+                                                                       sessionStarts: []),
+                              snapshots: h.snapshots, sessions: [], defaultMinutes: 60,
+                              now: now, calendar: calendar)
+    }
+
+    /// The same samples as the records a PlanStore holds.
+    static func history(_ cells: [Weekday: [Sample]], weekMonday: Date, calendar: Calendar)
+        -> (outcomes: [DayOutcome], misses: [MissedWorkoutEntry], snapshots: [WeekPlanSnapshot]) {
         var outcomes: [DayOutcome] = []
         var misses: [MissedWorkoutEntry] = []
         for (weekday, samples) in cells {
@@ -65,10 +75,7 @@ enum AttendanceFixture {
                                             generatedAt: start, inputsHash: "adh"),
                              actualSessionIDs: [], capturedAt: start)
         }
-        return AdherenceModel(history: SessionLikelihoodEngine.History(outcomes: outcomes, missed: misses,
-                                                                       sessionStarts: []),
-                              snapshots: snapshots, sessions: [], defaultMinutes: 60,
-                              now: now, calendar: calendar)
+        return (outcomes, misses, snapshots)
     }
 }
 
@@ -120,9 +127,10 @@ final class PlannerAttendancePlacementTests: XCTestCase {
     }
 
     private func place(_ plan: WeekPlan, _ adherence: AdherenceModel?, overrides: WeekOverrides? = nil,
-                       today: Date? = nil) -> WeekPlan {
+                       today: Date? = nil, held: [AttendanceMove]? = nil) -> WeekPlan {
         Planner.applyAttendancePlacement(plan: plan, adherence: adherence, overrides: overrides,
-                                         defaultMinutes: 60, today: today ?? sundayBefore, calendar: cal)
+                                         defaultMinutes: 60, today: today ?? sundayBefore,
+                                         heldMoves: held ?? [], calendar: cal)
     }
 
     /// Long Monday lifts missed 6 of 6, long Tuesdays kept 6 of 6.
@@ -407,5 +415,149 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         }
         XCTAssertGreaterThan(authoredSeen, 0, "no authored lift after today in any week")
         XCTAssertGreaterThan(movedAny, 0, "no weak authored lift moved")
+    }
+
+    // MARK: - 9. A move holds for its week (2.7)
+
+    func test_heldMove_standsOnLaterRebuilds() {
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        let first = place(plan, weakLongMonday())
+        XCTAssertEqual(first.attendanceMoves?.map(\.from), [date(0)])
+        XCTAssertEqual(first.attendanceMoves?.map(\.to), [date(1)])
+        // Monday (the source), Tuesday (the target), and after both; with the
+        // slot still weak and with no adherence record at all.
+        for offset in [0, 1, 2, 6] {
+            for adherence in [weakLongMonday(), nil] {
+                let out = place(plan, adherence, today: date(offset).addingTimeInterval(8 * 3_600),
+                                held: first.attendanceMoves)
+                XCTAssertEqual(out.days.map(\.kind), first.days.map(\.kind), "day \(offset)")
+                XCTAssertEqual(out.days[1], first.days[1], "day \(offset)")
+                XCTAssertEqual(out.days[0].generatedReason, first.days[0].generatedReason)
+                XCTAssertEqual(out.attendanceMoves, first.attendanceMoves)
+            }
+        }
+        // Control: with nothing held, Monday's rebuild leaves the lift on Monday.
+        XCTAssertEqual(place(plan, weakLongMonday(), today: date(0)).days[0].kind, .lift)
+    }
+
+    func test_heldMove_twoMoves_replayInOrder() {
+        let cells: [Weekday: [F.Sample]] = [
+            .monday: F.missed(6, minutes: 60),
+            .thursday: F.missed(6, minutes: 80),
+            .wednesday: F.kept(6, minutes: 80) + F.kept(6, minutes: 60),
+        ]
+        let m = F.model(cells, weekMonday: monday, now: sundayBefore, calendar: cal)
+        let plan = week([.lift(60), .rest, .rest, .lift(80), .rest, .rest, .rest])
+        let first = place(plan, m)
+        XCTAssertEqual(first.attendanceMoves?.count, 2)
+        for offset in 0...6 {
+            let out = place(plan, m, today: date(offset), held: first.attendanceMoves)
+            XCTAssertEqual(out.days.map(\.kind), first.days.map(\.kind), "day \(offset)")
+            XCTAssertEqual(out.attendanceMoves, first.attendanceMoves, "day \(offset)")
+        }
+    }
+
+    func test_heldMove_yieldsToTheUser_andToAnotherWeek() {
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        let held = place(plan, weakLongMonday()).attendanceMoves
+        let tuesday = date(1).addingTimeInterval(8 * 3_600)
+
+        var off = WeekOverrides(weekStart: monday)
+        off.unavailableDays = [.tuesday]
+        XCTAssertEqual(place(plan, nil, overrides: off, today: tuesday, held: held).days, plan.days)
+
+        var pinned = plan
+        pinned.days[0].protected = true
+        XCTAssertEqual(place(pinned, nil, today: tuesday, held: held).days, pinned.days)
+
+        var custom = WeekOverrides(weekStart: monday)
+        custom.customRoutineByDate = [date(1): "saved"]
+        XCTAssertEqual(place(plan, nil, overrides: custom, today: date(3), held: held).days, plan.days)
+
+        let lastWeek = held!.map {
+            AttendanceMove(from: cal.date(byAdding: .day, value: -7, to: $0.from)!,
+                           to: cal.date(byAdding: .day, value: -7, to: $0.to)!, reason: $0.reason)
+        }
+        XCTAssertEqual(place(plan, nil, held: lastWeek), plan, "another week's move is dropped")
+    }
+
+    func test_heldMove_toAPastDay_ignoresALaterEvent() {
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        let held = place(plan, weakLongMonday()).attendanceMoves
+        // A hard race added for Thursday: Tuesday sits two days before it.
+        var o = WeekOverrides(weekStart: monday)
+        o.events = [WeekEvent(date: date(3), title: "10K", kind: .race, intensity: .hard)]
+        XCTAssertEqual(place(plan, nil, overrides: o, today: date(1), held: held).days[0].kind, .lift)
+        XCTAssertEqual(place(plan, nil, overrides: o, today: date(2), held: held).days[1].kind, .lift)
+    }
+
+    func test_attendanceMoves_roundTrip_andOldPlansDecode() throws {
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        let moved = place(plan, weakLongMonday())
+        XCTAssertNotNil(moved.attendanceMoves)
+        XCTAssertEqual(try JSONDecoder().decode(WeekPlan.self, from: JSONEncoder().encode(moved)), moved)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(moved)) as? [String: Any])
+        json.removeValue(forKey: "attendanceMoves")
+        let old = try JSONDecoder().decode(WeekPlan.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(old.attendanceMoves)
+        XCTAssertEqual(old.days, moved.days)
+    }
+
+    func test_planStore_midWeekRebuilds_keepTheMovedLift() {
+        let calendar = Calendar.current
+        let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
+        let weekMonday = calendar.startOfDay(for: today)
+        func store() -> PlanStore {
+            let suite = "attendance-hold-\(UUID().uuidString)"
+            let store = PlanStore(defaults: UserDefaults(suiteName: suite)!, today: today)
+            addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+            return store
+        }
+        var moves = 0
+        for slug in ["alpine-skiing", "climbing", "trail-running"] {
+            for season in [SeasonPhase.offSeason, .preSeason] {
+                let sport = Sport.resolve(slug: slug)
+                var memory = TrainingMemory()
+                memory.primarySport = sport
+                memory.sports = [sport]
+                memory.seasonsBySport = [sport: season]
+                memory.defaultSeason = season
+                memory.equipment = [.fullGym]
+                memory.experience = .intermediate
+                memory.sessionMinutes = 60
+                memory.liftDaysPerWeek = 4
+                memory.onboardedAt = weekMonday
+                memory.phaseStartedAt = weekMonday
+                let authored = store().generate(from: memory, today: today).days.filter {
+                    $0.kind == .lift && $0.generatedWorkout?.authoredRoutineId != nil
+                        && calendar.startOfDay(for: $0.date) > weekMonday
+                }
+                for day in authored {
+                    let weekday = Weekday.from(date: day.date, calendar: calendar)
+                    let minutes = day.durationMinutes ?? day.generatedWorkout?.estimatedMinutes ?? memory.sessionMinutes
+                    var cells: [Weekday: [F.Sample]] = [weekday: F.missed(6, minutes: minutes)]
+                    for other in Weekday.allCases where other != weekday { cells[other] = F.kept(6, minutes: minutes) }
+                    let h = F.history(cells, weekMonday: weekMonday, calendar: calendar)
+                    let planStore = store()
+                    planStore.dayOutcomes = h.outcomes
+                    planStore.missedWorkouts = h.misses
+                    planStore.pastPlans = h.snapshots
+                    let first = planStore.generate(from: memory, today: today)
+                    guard let landed = moved(first).first,
+                          let landedOffset = first.days.firstIndex(where: { $0.id == landed.id }) else { continue }
+                    moves += 1
+                    let sourceOffset = weekday.rawValue - 1
+                    for offset in [sourceOffset, landedOffset, 6] {
+                        let now = calendar.date(byAdding: .day, value: offset, to: today)!
+                        let rebuilt = planStore.generate(from: memory, today: now)
+                        let l = "\(slug) \(season) \(weekday), rebuilt on day \(offset)"
+                        XCTAssertEqual(rebuilt.days.map(\.kind), first.days.map(\.kind), l)
+                        XCTAssertEqual(rebuilt.days[landedOffset].liftIndex, landed.liftIndex, l)
+                        XCTAssertEqual(rebuilt.days[sourceOffset].kind, .rest, l)
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(moves, 0, "no weak authored lift moved")
     }
 }
