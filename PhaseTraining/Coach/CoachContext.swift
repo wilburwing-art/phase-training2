@@ -353,7 +353,7 @@ enum CoachContext {
             var lines: [String] = []
             for entry in recentMissed {
                 let title = entry.plannedTitle ?? entry.plannedKind.label.lowercased()
-                lines.append("- \(short(entry.date)) (\(weekday(entry.date))): \(title) — \(entry.resolution.summary)")
+                lines.append("- \(short(entry.date)) (\(weekday(entry.date))): \(title) — \(entry.coachSummary)")
             }
             blocks.append("MISSED WORKOUTS (last 14 days)\n" + lines.joined(separator: "\n"))
         }

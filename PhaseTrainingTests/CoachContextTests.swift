@@ -678,7 +678,57 @@ final class CoachContextTests: XCTestCase {
         XCTAssertTrue(snap.contains("- last week felt: too easy"), snap)
     }
 
+    // MARK: - Missed workouts
+
+    func test_snapshot_missedWorkout_autoMoveReadsAsAutomatic() {
+        let target = Date()
+        let line = missedLine(.reshuffledTo(target), auto: .init(movedDayId: UUID(), movedTo: target))
+        XCTAssertTrue(line.hasSuffix("— moved automatically to \(shortWeekday(target))"), line)
+    }
+
+    func test_snapshot_missedWorkout_autoDropReadsAsAutomatic() {
+        let line = missedLine(.dropped, auto: .init(movedDayId: nil))
+        XCTAssertTrue(line.hasSuffix("— dropped automatically"), line)
+    }
+
+    func test_snapshot_missedWorkout_undoneAutoMoveReadsAsUndo() {
+        let line = missedLine(.userDismissed,
+                              auto: .init(movedDayId: UUID(), undoneAt: Date(), movedTo: Date()))
+        XCTAssertTrue(line.hasSuffix("— auto move undone by user"), line)
+    }
+
+    func test_snapshot_missedWorkout_userResolvedLinesUnchanged() {
+        let target = Date()
+        XCTAssertTrue(missedLine(.reshuffledTo(target)).hasSuffix("— moved to \(shortWeekday(target))"))
+        XCTAssertTrue(missedLine(.dropped).hasSuffix("— dropped"))
+        XCTAssertTrue(missedLine(.userDismissed).hasSuffix("— dismissed by user"))
+    }
+
     // MARK: - Helpers
+
+    /// The one MISSED WORKOUTS line a snapshot renders for a single entry.
+    private func missedLine(_ resolution: MissResolution,
+                            auto: MissedWorkoutEntry.AutoResolution? = nil) -> String {
+        let now = Date()
+        let missed = Calendar.current.date(byAdding: .day, value: -2, to: now)!
+        let entry = MissedWorkoutEntry(date: missed, plannedKind: .lift, plannedTitle: "Push day",
+                                       resolution: resolution, loggedAt: now, auto: auto)
+        let snap = CoachContext.snapshot(
+            now: now, activeTab: .today, memory: TrainingMemory(), plan: nil,
+            recentSessions: [], recentFeedback: [], recentSoreness: [],
+            missedWorkouts: [entry]
+        )
+        let lines = snap.components(separatedBy: "\n")
+        guard let i = lines.firstIndex(where: { $0.hasPrefix("MISSED WORKOUTS") }),
+              lines.indices.contains(i + 1) else { return "no MISSED WORKOUTS block in:\n\(snap)" }
+        return lines[i + 1]
+    }
+
+    private func shortWeekday(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "EEE"
+        return f.string(from: date)
+    }
 
     private func savedSession(
         name: String,

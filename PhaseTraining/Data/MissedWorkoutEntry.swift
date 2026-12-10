@@ -41,13 +41,17 @@ extension MissResolution {
     var summary: String {
         switch self {
         case .reshuffledTo(let date):
-            let f = DateFormatter()
-            f.dateFormat = "EEE"
-            return "moved to \(f.string(from: date))"
+            return "moved to \(Self.shortWeekday(date))"
         case .dropped:        return "dropped"
         case .userDismissed:  return "dismissed by user"
         case .consolidated:   return "folded into the rest of the week"
         }
+    }
+
+    static func shortWeekday(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "EEE"
+        return f.string(from: date)
     }
 }
 
@@ -87,5 +91,24 @@ struct MissedWorkoutEntry: Codable, Identifiable, Hashable {
         self.resolution = resolution
         self.loggedAt = loggedAt
         self.auto = auto
+    }
+}
+
+extension MissedWorkoutEntry {
+    /// The coach's line for this miss. Names the app as the actor when the
+    /// autopilot resolved it (user model 2.5), so the coach does not credit the
+    /// user with a choice the app made. The undo check comes first: undo
+    /// rewrites `resolution` to `.userDismissed`.
+    var coachSummary: String {
+        guard let auto else { return resolution.summary }
+        if auto.undoneAt != nil { return "auto move undone by user" }
+        switch resolution {
+        case .reshuffledTo(let date):
+            return "moved automatically to \(MissResolution.shortWeekday(date))"
+        case .dropped:
+            return "dropped automatically"
+        case .userDismissed, .consolidated:
+            return resolution.summary
+        }
     }
 }
