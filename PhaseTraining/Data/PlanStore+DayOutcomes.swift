@@ -29,6 +29,7 @@ extension PlanStore {
         outcome.twin = TwinInputs.predict(session: session, plannedExercises: outcome.plannedExercises,
                                           history: history)
         insertOutcome(outcome, now: now)
+        refreshLiftTrendPredictions(now: now, freeze: false)
     }
 
     /// Insert, dedupe by session id, trim to the 90-day window, persist.

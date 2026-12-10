@@ -58,13 +58,17 @@ struct FrozenLiftPrediction: Codable, Equatable, Identifiable, Sendable {
     var high: Double
     /// The last logged e1RM at freeze time, the baseline the trend must beat.
     var lastValue: Double
+    /// The frozen line's slope in e1RM per day. Nil on payloads written
+    /// before 1.6, read as 0.
+    var slopePerDay: Double?
     /// The logged e1RM the prediction was scored against. Nil until scored.
     var actual: Double?
+    /// Date of the logged set the prediction was scored against. Nil until scored.
     var scoredAt: Date?
 
     init(id: UUID = UUID(), lift: StrengthStandards.CanonicalLift, frozenAt: Date,
          mid: Double, low: Double, high: Double, lastValue: Double,
-         actual: Double? = nil, scoredAt: Date? = nil) {
+         slopePerDay: Double? = nil, actual: Double? = nil, scoredAt: Date? = nil) {
         self.id = id
         self.lift = lift
         self.frozenAt = frozenAt
@@ -72,8 +76,15 @@ struct FrozenLiftPrediction: Codable, Equatable, Identifiable, Sendable {
         self.low = low
         self.high = high
         self.lastValue = lastValue
+        self.slopePerDay = slopePerDay
         self.actual = actual
         self.scoredAt = scoredAt
+    }
+
+    /// The frozen line read at `scoredAt`. Nil until scored.
+    var trendValue: Double? {
+        guard let scoredAt else { return nil }
+        return mid + (slopePerDay ?? 0) * scoredAt.timeIntervalSince(frozenAt) / 86_400
     }
 }
 

@@ -14,6 +14,8 @@ struct LiftTrendBand: Equatable, Sendable {
     let mid: Double
     let low: Double
     let high: Double
+    /// The fitted line's slope in e1RM per day.
+    let slopePerDay: Double
     /// Observations inside the window that fed the line.
     let points: Int
 }
@@ -96,6 +98,7 @@ struct LiftTrend: Sendable {
         return LiftTrendBand(mid: intercept,
                              low: max(0, intercept - halfWidth),
                              high: intercept + halfWidth,
+                             slopePerDay: slope,
                              points: points.count)
     }
 

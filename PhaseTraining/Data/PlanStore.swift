@@ -782,6 +782,7 @@ final class PlanStore: ObservableObject {
         guard memory.onboardedAt != nil else { return }
         guard sessionStore?.active == nil else { return }
         captureRolloverIfNeeded(today: today)
+        refreshLiftTrendPredictions(now: today, freeze: true)
         promotePendingIfDue(today: today)
         // A store that lived through the rollover still holds last week's
         // overrides. Start the new week clean, as init does on a relaunch.

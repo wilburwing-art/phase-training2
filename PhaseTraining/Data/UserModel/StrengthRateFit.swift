@@ -62,6 +62,11 @@ enum StrengthRateFit {
 
     // MARK: - Observations
 
+    /// The main lift an exercise name logs, if any.
+    static func mainLift(named name: String) -> StrengthStandards.CanonicalLift? {
+        mainLifts.first { $0.matches(name: name) }
+    }
+
     /// One observation per main lift per calendar week: the set with the
     /// highest e1RM, dated at that set. Sets on an excluded day, with weight
     /// 0, or on a name no main lift matches are skipped.
@@ -73,7 +78,7 @@ enum StrengthRateFit {
         struct Key: Hashable { let lift: StrengthStandards.CanonicalLift; let week: Date }
         var best: [Key: StrengthObservation] = [:]
         for set in sets where set.weight > 0 {
-            guard let lift = mainLifts.first(where: { $0.matches(name: set.exercise) }),
+            guard let lift = mainLift(named: set.exercise),
                   !isExcluded(set.date),
                   let week = calendar.dateInterval(of: .weekOfYear, for: set.date)?.start else { continue }
             let e1RM = set.e1RM
