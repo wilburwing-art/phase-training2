@@ -6,21 +6,19 @@
 // --mix population=1,near-overrun=1,near-drop=1,control-overrun=1,control-drop=1`
 // (parameters_sha256 82f5c07f…), one athlete per archetype.
 //
-// What is planted. `truth.attendance_by_weekday` is the day-0 rate. The
-// simulator (population.ts `weekdayRate`) adds `attendance.trend_per_26w`
-// x day / 182 and clamps to 0.02...0.99, then replaces or lowers it on trip,
-// illness, injury and sport-block days. So each weekday's planted rate is
-// the mean of base + trend over its clean planned days (no `travel`, outside
-// every `life_events` window) in the model's 90-day window, and the model is
-// built from those clean days only.
+// What is planted. `truth.attendance_p` holds each day's draw probability:
+// base + `attendance.trend_per_26w` x day / 182 clamped to 0.02...0.99, or
+// the burst chain's on or off rate for a bursty athlete, then replaced or
+// lowered on trip, illness, injury and sport-block days. So each weekday's
+// planted rate is the mean of `attendance_p` over its clean planned days (no
+// `travel`, outside every `life_events` window) in the model's 90-day
+// window, and the model is built from those clean days only. A bursty
+// athlete's `attendance_by_weekday` is a flat base no day was drawn at, so
+// it is not read here (backlog 1.15).
 //
 // Tolerance per weekday: the larger of 0.10 and 2 binomial standard errors at
 // the planted rate and that weekday's clean count. Weekdays with fewer than
 // 10 clean planned days are printed and not scored.
-//
-// Bursty athletes are printed and not scored: the simulator draws their days
-// from a burst on/off chain, and their truth file holds a flat `base` that
-// is not the rate any day was drawn at (backlog 1.15).
 
 import XCTest
 @testable import PhaseTraining
@@ -81,14 +79,13 @@ final class FleetAdherenceRecoveryTests: XCTestCase {
                                                           value: -SessionLikelihoodEngine.windowDays,
                                                           to: model.now))
 
-            if a.truth.habits.contains("bursty-attendance") {
-                print("[1.12] \(id) \(a.persona): bursty, weekday rates not scored (1.15)")
-                continue
-            }
-            print("[1.12] \(id) \(a.persona): trend \(fmt(trend))/26w, pooled \(fmt(model.adherence.pooled.rate))")
+            let pAttend = try XCTUnwrap(a.truth.attendanceP, "\(id): truth carries no attendance_p")
+            XCTAssertEqual(pAttend.count, h.dates.count, "\(id): one attendance_p per day")
+            let bursty = a.truth.habits.contains("bursty-attendance")
+            print("[1.12] \(id) \(a.persona): trend \(fmt(trend))/26w\(bursty ? ", bursty" : ""),"
+                  + " pooled \(fmt(model.adherence.pooled.rate))")
             for weekday in Weekday.allCases {
                 let key = Self.weekdayKeys[weekday]!
-                let base = try XCTUnwrap(a.truth.attendanceByWeekday[key])
                 let days = h.dates.filter { d in
                     guard d >= windowStart, d < model.now, clean.contains(d),
                           let kind = h.plannedByDate[d]?.kind, kind == .lift || kind == .sport
@@ -100,8 +97,8 @@ final class FleetAdherenceRecoveryTests: XCTestCase {
                     continue
                 }
                 let planted = days.map { d -> Double in
-                    let index = Double(calendar.dateComponents([.day], from: first, to: d).day ?? 0)
-                    return min(0.99, max(0.02, base + trend * index / 182))
+                    let index = calendar.dateComponents([.day], from: first, to: d).day ?? 0
+                    return pAttend[index]
                 }.reduce(0, +) / Double(days.count)
                 let tolerance = max(Self.toleranceFloor,
                                     2 * (planted * (1 - planted) / Double(days.count)).squareRoot())

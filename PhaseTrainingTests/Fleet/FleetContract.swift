@@ -177,6 +177,9 @@ struct FleetTruth: Codable, Equatable {
     var lifeEvents: [FleetLifeEvent]?
     /// v2 only: the athlete's drawn parameters, e.g. `attendance.trend_per_26w`.
     var params: [String: Double]?
+    /// v2 only: one entry per day, the probability that day's attendance was
+    /// drawn at (0 on rest days).
+    var attendanceP: [Double]?
 
     enum CodingKeys: String, CodingKey {
         case attendanceByWeekday = "attendance_by_weekday"
@@ -186,6 +189,7 @@ struct FleetTruth: Codable, Equatable {
         case habits
         case lifeEvents = "life_events"
         case params
+        case attendanceP = "attendance_p"
     }
 }
 
