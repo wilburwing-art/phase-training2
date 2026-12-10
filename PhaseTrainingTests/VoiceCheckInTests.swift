@@ -79,6 +79,16 @@ final class VoiceCheckInTests: XCTestCase {
         for _ in 0..<20 { await Task.yield() }
     }
 
+    /// Polls until `condition` holds or two seconds pass. A fixed count of
+    /// yields can end before the runner opens or consumes the stream on a
+    /// slow CI runner (main run 48468970072 read `spoken` as []).
+    private func waitUntil(_ condition: () -> Bool) async {
+        let deadline = Date().addingTimeInterval(2)
+        while !condition() && Date() < deadline {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+
     func test_spokenTurn_landsInTheThread_andIsSpokenSentenceBySentence() async {
         let conv = freshStore()
         let client = ManualCoachStream()
@@ -93,20 +103,20 @@ final class VoiceCheckInTests: XCTestCase {
         XCTAssertTrue(model.replying)
         XCTAssertEqual(conv.messages.first?.text, "How did my week go")
         XCTAssertEqual(conv.turnsToday, 1)
-        await settle()
+        await waitUntil { client.continuation != nil }
 
         client.continuation?.yield(.textDelta("Solid week. You hit"))
-        await settle()
+        await waitUntil { output.spoken.count >= 1 }
         XCTAssertEqual(output.spoken, ["Solid week."])
 
         client.continuation?.yield(.textDelta(" every lift. Rest tomorrow"))
-        await settle()
+        await waitUntil { output.spoken.count >= 2 }
         XCTAssertEqual(output.spoken, ["Solid week.", "You hit every lift."])
 
         client.continuation?.yield(.stopped(reason: "end_turn"))
         client.continuation?.finish()
         await runner.waitForCurrentTurn()
-        await settle()
+        await waitUntil { output.spoken.count >= 3 && !model.replying }
         XCTAssertEqual(output.spoken, ["Solid week.", "You hit every lift.", "Rest tomorrow"])
         XCTAssertEqual(conv.messages.last?.text, "Solid week. You hit every lift. Rest tomorrow")
         XCTAssertFalse(model.replying)
@@ -120,9 +130,9 @@ final class VoiceCheckInTests: XCTestCase {
         let model = VoiceCheckInModel(conv: conv, runner: runner, output: output, context: { "ctx" })
 
         model.send("Should I deload?")
-        await settle()
+        await waitUntil { client.continuation != nil }
         client.continuation?.yield(.textDelta("Not yet. Your bar speed"))
-        await settle()
+        await waitUntil { output.spoken.count >= 1 }
         XCTAssertEqual(output.spoken, ["Not yet."])
 
         model.stopSpeaking()
@@ -130,6 +140,7 @@ final class VoiceCheckInTests: XCTestCase {
         client.continuation?.yield(.textDelta(" held up. Keep going."))
         client.continuation?.finish()
         await runner.waitForCurrentTurn()
+        await waitUntil { !model.replying }
         await settle()
 
         XCTAssertEqual(output.spoken, ["Not yet."])
