@@ -172,6 +172,11 @@ final class PlanStore: ObservableObject {
     var importedSetsProvider: () -> [ImportedSet] = {
         UserDatabase.defaultStore().allImportedSets()
     }
+    /// 1.9: imported workouts (Apple Health) the strength fit counts as load.
+    /// Same default-store rule as `exploreSessionsSince`.
+    var importedWorkoutsProvider: () -> [ImportedWorkout] = {
+        UserDatabase.defaultStore().recentImportedWorkouts(within: FormModel.windowDays)
+    }
     /// PR 8 — count of mid-week reshuffles (missed + abandoned)
     /// applied in the current week. Resets on weekly rollover.
     /// Spec §3 rule 5 caps at 2/week.
@@ -783,6 +788,7 @@ final class PlanStore: ObservableObject {
         guard sessionStore?.active == nil else { return }
         captureRolloverIfNeeded(today: today)
         refreshLiftTrendPredictions(now: today, freeze: true)
+        refreshStrengthFit(now: today)
         promotePendingIfDue(today: today)
         // A store that lived through the rollover still holds last week's
         // overrides. Start the new week clean, as init does on a relaunch.

@@ -19,7 +19,9 @@ final class UserModelStoreTests: XCTestCase {
     private func fill(_ store: UserModelStore) {
         store.fit = UserModelFit(fittedAt: t0,
                                  strength: FormParams(fitnessDays: 30, fatigueDays: 5, gain: 2.5),
-                                 strengthIsLearned: true)
+                                 strengthIsLearned: true,
+                                 strengthFitnessDaysRange: 22...41,
+                                 strengthFatigueDaysRange: 3.5...7)
         store.corrections = [ModelCorrection(start: t0, end: t0.addingTimeInterval(6 * day), reason: .illness)]
         store.predictions = [FrozenLiftPrediction(lift: .squat, frozenAt: t0, mid: 140, low: 132,
                                                   high: 148, lastValue: 137.5)]
@@ -46,6 +48,25 @@ final class UserModelStoreTests: XCTestCase {
         reread.corrections = []
         XCTAssertNil(defaults.object(forKey: UserModelStore.correctionsKey),
                      "an emptied list removes its key")
+    }
+
+    func test_fit_rangesRoundTrip_andPre19PayloadDecodesWithNilRanges() throws {
+        let defaults = freshDefaults()
+        let store = UserModelStore(defaults: defaults)
+        fill(store)
+        XCTAssertEqual(UserModelStore(defaults: defaults).fit?.strengthFitnessDaysRange, 22...41)
+        XCTAssertEqual(UserModelStore(defaults: defaults).fit?.strengthFatigueDaysRange, 3.5...7)
+
+        let pre19 = """
+        {"fittedAt":1780000000,"strength":{"fitnessDays":30,"fatigueDays":5,"gain":2.5},
+         "strengthIsLearned":true}
+        """
+        defaults.set(Data(pre19.utf8), forKey: UserModelStore.fitKey)
+        let fit = try XCTUnwrap(UserModelStore(defaults: defaults).fit, "a pre-1.9 fit must still decode")
+        XCTAssertEqual(fit.strength?.fitnessDays, 30)
+        XCTAssertTrue(fit.strengthIsLearned)
+        XCTAssertNil(fit.strengthFitnessDaysRange)
+        XCTAssertNil(fit.strengthFatigueDaysRange)
     }
 
     func test_correction_coversWholeDaysAtBothEnds() {

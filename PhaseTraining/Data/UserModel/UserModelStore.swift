@@ -20,6 +20,12 @@ struct UserModelFit: Codable, Equatable, Sendable {
     /// True once the strength fit clears its data gate (8+ weeks at 2+
     /// sessions a week, 6+ main-lift e1RM points).
     var strengthIsLearned: Bool
+    /// 10th to 90th percentile of the fitted fitness days. Nil on payloads
+    /// written before user model 1.9.
+    var strengthFitnessDaysRange: ClosedRange<Double>? = nil
+    /// 10th to 90th percentile of the fitted fatigue days. Nil on payloads
+    /// written before user model 1.9.
+    var strengthFatigueDaysRange: ClosedRange<Double>? = nil
 }
 
 enum CorrectionReason: String, Codable, CaseIterable, Sendable {
