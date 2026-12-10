@@ -130,14 +130,8 @@ enum Planner {
         // vacated day from a demotion. The CNS budget reads the same landing
         // rules as attendance placement, plus the peak-date taper.
         let opensForLift = freeDayRule(overrides: overrides, calendar: calendar)
-        let peak = memory.seasonForPlanner == .eventPrep ? memory.peakDate : nil
-        func opensForRelocation(_ d: DayPlan) -> Bool {
-            let start = calendar.startOfDay(for: d.date)
-            let beforePeak = peak.flatMap {
-                calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: $0)).day
-            }
-            return opensForLift(d) && !(beforePeak.map { (1...2).contains($0) } ?? false)
-        }
+        let inPeakTaper = peakTaperRule(memory: memory, calendar: calendar)
+        func opensForRelocation(_ d: DayPlan) -> Bool { opensForLift(d) && !inPeakTaper(d.date) }
         var arcDemotion = deloadWeek
         var givenUp: [DayPlan] = []
         for attempt in 0...3 {
@@ -373,22 +367,38 @@ enum Planner {
     /// off the week's unavailable days, holding no saved workout, and outside
     /// the race and hard-event buffers.
     static func freeDayRule(overrides: WeekOverrides?, calendar: Calendar) -> (DayPlan) -> Bool {
-        let events = overrides?.events ?? []
-        func eventsOn(_ d: Date, offset: Int) -> [WeekEvent] {
-            guard let other = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: d)) else { return [] }
-            return events.filter { calendar.isDate($0.date, inSameDayAs: other) }
-        }
-        func inEventBuffer(_ d: Date) -> Bool {
-            eventsOn(d, offset: 1).contains { $0.kind == .race && $0.intensity != .light }
-                || eventsOn(d, offset: 2).contains { $0.kind == .race && $0.intensity == .hard }
-                || eventsOn(d, offset: -1).contains { $0.intensity == .hard }
-                || eventsOn(d, offset: 1).contains { $0.kind == .sportSession && $0.intensity == .hard }
-        }
+        let inEventBuffer = eventBufferRule(overrides: overrides, calendar: calendar)
         return { d in
             d.kind == .rest && !d.protected && isFreeRest(d)
                 && overrides?.unavailableDays.contains(Weekday.from(date: d.date, calendar: calendar)) != true
                 && overrides?.customRoutineId(for: d.date, calendar: calendar) == nil
                 && !inEventBuffer(d.date)
+        }
+    }
+
+    /// Whether a date sits in the taper or recovery around a race or a hard
+    /// event.
+    static func eventBufferRule(overrides: WeekOverrides?, calendar: Calendar) -> (Date) -> Bool {
+        let events = overrides?.events ?? []
+        func eventsOn(_ d: Date, offset: Int) -> [WeekEvent] {
+            guard let other = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: d)) else { return [] }
+            return events.filter { calendar.isDate($0.date, inSameDayAs: other) }
+        }
+        return { d in
+            eventsOn(d, offset: 1).contains { $0.kind == .race && $0.intensity != .light }
+                || eventsOn(d, offset: 2).contains { $0.kind == .race && $0.intensity == .hard }
+                || eventsOn(d, offset: -1).contains { $0.intensity == .hard }
+                || eventsOn(d, offset: 1).contains { $0.kind == .sportSession && $0.intensity == .hard }
+        }
+    }
+
+    /// Whether a date is one of the two taper days before the event-prep peak.
+    static func peakTaperRule(memory: TrainingMemory, calendar: Calendar) -> (Date) -> Bool {
+        guard memory.seasonForPlanner == .eventPrep, let peak = memory.peakDate else { return { _ in false } }
+        let peakStart = calendar.startOfDay(for: peak)
+        return { d in
+            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: d), to: peakStart).day
+            return days.map { (1...2).contains($0) } ?? false
         }
     }
 

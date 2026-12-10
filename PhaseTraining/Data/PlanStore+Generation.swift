@@ -85,7 +85,10 @@ extension PlanStore {
         // survives plan regens. Done as post-processing because the
         // Planner is stateless and doesn't know about CustomRoutineStore.
         let pWithCustoms = applyCustomRoutineOverrides(to: p, memory: memory, context: context)
-        self.plan = pWithCustoms
+        // User model 2.10: then this week's automatic missed-lift moves, so a
+        // saved workout the user missed moves with its day.
+        let built = replayAutoMoves(in: pWithCustoms, memory: memory, today: today)
+        self.plan = built
         savePlan()
         // PR 4: snapshot every generated plan into history (idempotent by
         // weekStart — a same-week regen replaces the prior entry).
@@ -108,7 +111,7 @@ extension PlanStore {
         // refinement task progressively replaces each lift/mobility day
         // with an LLM-personalized version. No-op without consent.
         kickOffLLMRefinementIfConsented(memory: memory)
-        return pWithCustoms
+        return built
     }
 
     /// Walk the plan and replace any day's generatedWorkout with one

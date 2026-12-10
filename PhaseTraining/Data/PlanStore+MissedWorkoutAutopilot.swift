@@ -99,6 +99,42 @@ extension PlanStore {
         return written
     }
 
+    /// Put this week's automatic moves back on a freshly built week (user
+    /// model 2.10). The planner builds from memory and overrides, so it sets
+    /// a moved lift on its missed day again, and that miss is already logged.
+    /// The moved day takes the entry's `movedDayId`, which `autoMoves` and
+    /// undo look it up by.
+    ///
+    /// The target must still be a rest day the user has not pinned or marked
+    /// off. A target today or later also yields to a taper or recovery day.
+    func replayAutoMoves(in plan: WeekPlan, memory: TrainingMemory, today: Date) -> WeekPlan {
+        let cal = Calendar.current
+        let todayStart = cal.startOfDay(for: today)
+        let inEventBuffer = Planner.eventBufferRule(overrides: overrides, calendar: cal)
+        let inPeakTaper = Planner.peakTaperRule(memory: memory, calendar: cal)
+        var out = plan
+        func index(of date: Date) -> Int? {
+            out.days.firstIndex { cal.isDate($0.date, inSameDayAs: date) }
+        }
+        // Logged order, so a lift that moved twice ends on its second target.
+        let logged = missedWorkouts.sorted { ($0.loggedAt, $0.date) < ($1.loggedAt, $1.date) }
+        for entry in logged {
+            guard let auto = entry.auto, let movedDayId = auto.movedDayId, auto.undoneAt == nil,
+                  case .reshuffledTo(let to) = entry.resolution,
+                  let s = index(of: entry.date), let t = index(of: to),
+                  out.days[s].kind == .lift else { continue }
+            let target = out.days[t]
+            guard target.kind == .rest, !target.protected,
+                  !overrides.unavailableDays.contains(Weekday.from(date: target.date, calendar: cal))
+            else { continue }
+            if cal.startOfDay(for: target.date) >= todayStart,
+               inEventBuffer(target.date) || inPeakTaper(target.date) { continue }
+            out.days[s].id = movedDayId
+            Self.applyEdit(.move(dayId: movedDayId, toDate: target.date), to: &out)
+        }
+        return out
+    }
+
     /// An automatic move still standing in the plan (user model 2.3).
     struct AutoMove: Equatable {
         let entryId: UUID

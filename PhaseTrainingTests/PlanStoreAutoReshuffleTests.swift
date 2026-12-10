@@ -461,6 +461,103 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertFalse(passed.canUndoAutoReshuffle(entryId: passedEntry.id, now: thu), "already undone")
     }
 
+    // MARK: - 2.10 A rebuild keeps the move
+
+    private func rebuildMemory() -> TrainingMemory {
+        var memory = TrainingMemory()
+        memory.equipment = [.fullGym]
+        memory.experience = .intermediate
+        memory.sessionMinutes = 60
+        memory.liftDaysPerWeek = 3
+        memory.onboardedAt = monday()
+        memory.phaseStartedAt = monday()
+        return memory
+    }
+
+    /// A generated week whose first lift was missed and moved the day after.
+    private func movedWeek() throws -> (store: PlanStore, memory: TrainingMemory, now: Date,
+                                        entry: MissedWorkoutEntry, to: Date) {
+        let memory = rebuildMemory()
+        let store = freshStore(today: monday())
+        let week = store.generate(from: memory, today: monday())
+        let lift = try XCTUnwrap(week.days.first { $0.kind == .lift })
+        let now = cal.date(byAdding: .day, value: 1, to: lift.date)!
+        let written = store.autoApplyMissedReshuffles(now: now)
+        XCTAssertEqual(written.count, 1)
+        let entry = try XCTUnwrap(written.first)
+        guard case .reshuffledTo(let to) = entry.resolution else {
+            throw NSError(domain: "fixture: expected a move, got \(entry.resolution)", code: 1)
+        }
+        return (store, memory, now, entry, to)
+    }
+
+    func test_rebuild_keepsTheMove_andUndoStillWorks() throws {
+        var w = try movedWeek()
+        let store = w.store
+        let before = kinds(store)
+        let liftIndex = dayOn(w.to, in: store)?.liftIndex
+
+        w.memory.sessionMinutes = 45
+        store.generate(from: w.memory, today: w.now)
+
+        XCTAssertEqual(kinds(store), before, "the rebuilt week keeps the move")
+        XCTAssertEqual(dayOn(w.to, in: store)?.kind, .lift)
+        XCTAssertEqual(dayOn(w.to, in: store)?.id, w.entry.auto?.movedDayId)
+        XCTAssertEqual(dayOn(w.to, in: store)?.liftIndex, liftIndex, "same session")
+        XCTAssertEqual(dayOn(w.entry.date, in: store)?.kind, .rest)
+        XCTAssertEqual(store.midWeekReshuffleCount, 1, "a replay uses no reshuffle")
+        XCTAssertEqual(store.autoMoves(now: w.now).values.first?.canUndo, true)
+
+        // Once the target has passed the lift stays there.
+        let later = cal.date(byAdding: .day, value: 1, to: w.to)!
+        store.generate(from: w.memory, today: later)
+        XCTAssertEqual(kinds(store), before)
+
+        XCTAssertTrue(store.undoAutoReshuffle(entryId: w.entry.id, now: w.now))
+        XCTAssertEqual(dayOn(w.entry.date, in: store)?.kind, .lift)
+        XCTAssertEqual(dayOn(w.to, in: store)?.kind, .rest)
+        store.generate(from: w.memory, today: w.now)
+        XCTAssertEqual(dayOn(w.entry.date, in: store)?.kind, .lift, "an undone move does not replay")
+        XCTAssertEqual(dayOn(w.to, in: store)?.kind, .rest)
+    }
+
+    func test_rebuild_moveYieldsToTheUsersTargetDay() throws {
+        let off = try movedWeek()
+        off.store.updateOverrides(memory: off.memory, today: off.now) {
+            $0.unavailableDays.insert(Weekday.from(date: off.to))
+        }
+        XCTAssertEqual(dayOn(off.to, in: off.store)?.kind, .rest, "a day marked off stays off")
+
+        let pinned = try movedWeek()
+        pinned.store.updateOverrides(memory: pinned.memory, today: pinned.now) {
+            $0.dayOverrides[self.cal.startOfDay(for: pinned.to)] = .rest
+        }
+        XCTAssertEqual(dayOn(pinned.to, in: pinned.store)?.kind, .rest, "a day set to rest stays rest")
+
+        let race = try movedWeek()
+        race.store.updateOverrides(memory: race.memory, today: race.now) {
+            $0.events.append(WeekEvent(date: self.cal.date(byAdding: .day, value: 1, to: race.to)!,
+                                       title: "Race", kind: .race, intensity: .hard))
+        }
+        XCTAssertEqual(dayOn(race.to, in: race.store)?.kind, .rest, "a race taper wins")
+    }
+
+    func test_rebuild_liftMovedTwice_endsOnItsSecondTarget() throws {
+        let w = try movedWeek()
+        let later = cal.date(byAdding: .day, value: 1, to: w.to)!
+        let second = w.store.autoApplyMissedReshuffles(now: later)
+        let entry = try XCTUnwrap(second.first { cal.isDate($0.date, inSameDayAs: w.to) })
+        guard case .reshuffledTo(let to) = entry.resolution else {
+            return XCTFail("expected a second move, got \(entry.resolution)")
+        }
+        let before = kinds(w.store)
+
+        w.store.generate(from: w.memory, today: later)
+
+        XCTAssertEqual(kinds(w.store), before)
+        XCTAssertEqual(dayOn(to, in: w.store)?.id, entry.auto?.movedDayId)
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no
