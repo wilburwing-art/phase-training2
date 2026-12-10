@@ -927,6 +927,71 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertEqual(store.overrides.override(on: first), .lift())
     }
 
+    // MARK: - Picking a focus (user model 2.20)
+
+    /// A focus on each lift, and a lift added on each rest day, deload weeks
+    /// included: no other day changes. Skips an added lift that leaves three
+    /// hard days in a row, which the CNS budget fixes.
+    func test_setLiftFocus_changesOnlyThatDay() throws {
+        var picks: [DayKind: Int] = [:]
+        var failures: [String] = []
+        for slug in ["trail-running", "alpine-skiing", "climbing"] {
+            for season in [SeasonPhase.offSeason, .preSeason, .inSeason] {
+                for lifts in 2...5 {
+                    for deload in [false, true] {
+                        let memory = try sportMemory(slug, season, lifts: lifts)
+                        func fresh() -> PlanStore {
+                            let store = makeStore()
+                            if deload { store.overrides.arcDeload = .applied }
+                            _ = store.generate(from: memory, today: monday())
+                            return store
+                        }
+                        let first = try XCTUnwrap(fresh().plan).days
+                        for i in first.indices where first[i].kind == .lift || first[i].kind == .rest {
+                            if first[i].kind == .rest {
+                                var added = try XCTUnwrap(fresh().plan)
+                                let lift = try XCTUnwrap(first.first { $0.kind == .lift })
+                                added.days[i] = lift
+                                added.days[i].date = first[i].date
+                                // The last rest day stays a rest day.
+                                guard !CNSBudgetEngine.violates(added),
+                                      added.days.contains(where: { $0.kind == .rest }) else { continue }
+                            }
+                            let store = fresh()
+                            store.setLiftFocus(.push, on: first[i].date, memory: memory, today: monday())
+                            picks[first[i].kind, default: 0] += 1
+                            let label = "\(slug) \(season) \(lifts) lifts deload \(deload) day \(i) \(first[i].kind)"
+                            for pass in ["pick", "rebuild"] {
+                                if pass == "rebuild" { _ = store.generate(from: memory, today: monday()) }
+                                let after = try XCTUnwrap(store.plan).days
+                                let diff = changed(first, after, except: [i])
+                                if !diff.isEmpty { failures.append("\(label) \(pass): \(diff)") }
+                                if after[i].kind != .lift { failures.append("\(label) \(pass): day is \(after[i].kind)") }
+                            }
+                            XCTAssertEqual(store.overrides.override(on: first[i].date), .lift(focus: .push), label)
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(picks[.lift] ?? 0, 100)
+        XCTAssertGreaterThan(picks[.rest] ?? 0, 20)
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) failures in \(picks):\n" + failures.prefix(30).joined(separator: "\n"))
+    }
+
+    /// The week measured in 2.17: Wednesday's lift set to Push moved three
+    /// other days.
+    func test_setLiftFocus_onAFreshSkiWeek_holdsTheWeek() throws {
+        let memory = skiMemory()
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        for lift in days where lift.kind == .lift {
+            store.setLiftFocus(.push, on: lift.date, memory: memory, today: monday())
+            XCTAssertEqual(store.plan?.days.map(\.kind), days.map(\.kind), "\(lift.date)")
+        }
+        XCTAssertEqual(store.overrides.dayOverrides.count, days.filter { $0.kind == .lift }.count)
+    }
+
     // MARK: - Custom-routine overrides (build 105 post-processing)
 
     func test_generate_customOverride_replacesLiftDayWorkout() throws {

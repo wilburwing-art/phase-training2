@@ -1,7 +1,8 @@
 // PlanStore+EditOverrides.swift
 //
 // Writes a plan edit into the week's overrides so a rebuild keeps it: the
-// Week-tab drag (`swap`) and the coach edits the user accepts.
+// Week-tab drag (`swap`), the coach edits the user accepts, and the focus picked
+// in the day sheet.
 
 import Foundation
 
@@ -50,6 +51,41 @@ extension PlanStore {
             Self.applyEdit(edit, to: &week)
         }
         if changed { o.hold(before, calendar: cal) }
+    }
+
+    /// The day sheet's focus pick: a lift day takes the focus, a rest day
+    /// becomes a lift with it. No other day changes (user model 2.20).
+    func setLiftFocus(_ focus: LiftFocus, on date: Date, memory: TrainingMemory, today: Date = Date()) {
+        let cal = Calendar.current
+        guard let plan, let day = plan.days.first(where: { cal.isDate($0.date, inSameDayAs: date) }) else { return }
+        updateOverrides(memory: memory, today: today) { o in
+            recordFocus(focus, on: day, in: plan, to: &o)
+            o.hold(plan)
+        }
+    }
+
+    private func recordFocus(_ focus: LiftFocus, on day: DayPlan, in plan: WeekPlan, to o: inout WeekOverrides) {
+        let cal = Calendar.current
+        let date = cal.startOfDay(for: day.date)
+        // A lift that moved by itself has its routine, saved workout and
+        // details on the missed day. They come to this one, because the pin
+        // stops the move from replaying.
+        let routineId = overrideDates(of: day, in: plan).compactMap { o.override(on: $0)?.routineId }.first
+        if day.kind == .lift {
+            let saved = savedDates(of: day, in: plan, overrides: o)
+            let savedWorkout = saved.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
+            let kept = details(of: day, in: plan, overrides: o)
+            restDaysLeft(by: [day], dates: [date], vacated: saved, in: plan, overrides: o)
+                .forEach { pinRest($0, to: &o) }
+            saved.forEach { o.setSavedWorkout(nil, for: $0, calendar: cal) }
+            if let savedWorkout { o.setSavedWorkout(savedWorkout, for: date, calendar: cal) }
+            clearDetails(of: day, in: plan, to: &o)
+            o.setDetails(kept, for: date, calendar: cal)
+        } else {
+            _ = recordKind(.lift, title: "", sport: nil, on: day, in: plan, to: &o)
+        }
+        o.dayOverrides = o.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: date) }
+        o.dayOverrides[date] = .lift(routineId: routineId, focus: focus)
     }
 
     /// A drag's overrides, for a move the user accepted. An event moves with

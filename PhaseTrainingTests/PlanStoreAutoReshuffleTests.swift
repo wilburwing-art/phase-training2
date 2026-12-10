@@ -778,6 +778,28 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .rest, "\(kinds(w.store))")
     }
 
+    // MARK: - 2.20 A focus on a moved lift
+
+    func test_focusOnAMovedLift_keepsTheMissedDayAtRest() throws {
+        let w = try movedWeek()
+        let before = kinds(w.store)
+
+        w.store.setLiftFocus(.push, on: w.to, memory: w.memory, today: w.now)
+
+        XCTAssertEqual(kinds(w.store), before)
+        XCTAssertEqual(w.store.overrides.override(on: w.to)?.liftFocus, .push)
+    }
+
+    func test_focusOnAMovedSavedWorkout_keepsItOnItsNewDay() throws {
+        let w = try movedSavedWeek()
+        let before = kinds(w.store)
+
+        w.store.setLiftFocus(.push, on: w.to, memory: rebuildMemory(), today: w.now)
+
+        XCTAssertEqual(kinds(w.store), before)
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.title, "Saved a")
+    }
+
     // MARK: - 2.16 Coach edits on a moved lift
 
     /// Removing a saved workout that had moved by itself must not bring it

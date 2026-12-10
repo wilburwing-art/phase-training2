@@ -282,8 +282,8 @@ struct WeekDayEditSheet: View {
             // PR 6 gap — turn a rest day into a training day. (The roadmap
             // proposed a long-press, but long-press is taken by drag-to-swap on
             // the Week tab, so this is a sheet action instead.) Reuses the
-            // LiftFocus picker; picking a focus calls setLiftFocus which writes
-            // a .lift override, converting the rest day to a lift.
+            // LiftFocus picker; PlanStore.setLiftFocus turns the rest day into
+            // a lift.
             if dayPlan?.kind == .rest {
                 ActionRow(
                     title: "Add lift workout",
@@ -449,24 +449,8 @@ struct WeekDayEditSheet: View {
         return nil
     }
 
-    /// Set (or update) the LiftFocus override for this date. Preserves any
-    /// routineId already set on the same date — focus + routine compose,
-    /// with routine winning at generation time per Planner.makeOverrideSlot.
     private func setLiftFocus(_ focus: LiftFocus) {
-        planStore.updateOverrides(memory: memory.memory) { o in
-            // Find existing override on this date to preserve routineId.
-            var existingRoutineId: Int? = nil
-            for (k, v) in o.dayOverrides
-            where Calendar.current.isDate(k, inSameDayAs: date) {
-                if case .lift(let rid, _) = v { existingRoutineId = rid }
-            }
-            // Remove any stale entry for this date (key equality is exact,
-            // so we have to walk and remove by predicate).
-            let stale = o.dayOverrides.keys.filter { Calendar.current.isDate($0, inSameDayAs: date) }
-            for k in stale { o.dayOverrides.removeValue(forKey: k) }
-            o.dayOverrides[Calendar.current.startOfDay(for: date)] =
-                .lift(routineId: existingRoutineId, focus: focus)
-        }
+        planStore.setLiftFocus(focus, on: date, memory: memory.memory)
     }
 
     /// Add a `.outOfTown` event for this date. Replaces any existing event

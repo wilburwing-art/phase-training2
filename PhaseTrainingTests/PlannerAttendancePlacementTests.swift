@@ -568,7 +568,7 @@ final class PlannerAttendancePlacementTests: XCTestCase {
 
     // MARK: - 10. Dragging a placed lift (2.11)
 
-    func test_planStore_draggingAPlacedLift_keepsTheWeakDayAtRest() {
+    func test_planStore_draggingOrFocusingAPlacedLift_keepsTheWeakDayAtRest() {
         let calendar = Calendar.current
         let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
         let weekMonday = calendar.startOfDay(for: today)
@@ -610,6 +610,11 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                               let from = first.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: move.from) }),
                               let to = first.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: move.to) })
                         else { continue }
+                        // A focus on the placed lift changes no day (2.20).
+                        let (focused, _) = placed()
+                        focused.setLiftFocus(.push, on: first.days[to].date, memory: memory, today: today)
+                        XCTAssertEqual(focused.plan?.days.map(\.kind), first.days.map(\.kind),
+                                       "\(slug) \(season) \(liftCount) lifts, \(weekday) weak, focus on the placed lift")
                         for target in first.days.indices where target > to && target != from && first.days[target].kind == .rest {
                             let (store, plan) = placed()
                             store.swap(sourceDate: plan.days[to].date, targetDate: plan.days[target].date,
