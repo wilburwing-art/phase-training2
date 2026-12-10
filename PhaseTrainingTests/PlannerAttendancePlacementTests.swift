@@ -1,0 +1,411 @@
+// PlannerAttendancePlacementTests.swift — user model 2.1: an authored lift
+// session on a weekday x length slot the person does not keep moves to a free
+// day they keep more often (Planner.applyAttendancePlacement).
+//
+// Direct WeekPlan fixtures on the week of Monday 2026-05-11, plus the pass
+// through Planner.generate with a real sport memory.
+
+import XCTest
+@testable import PhaseTraining
+
+/// Builds an AdherenceModel from chosen per-weekday samples, so a test picks
+/// which weekday x length slot is weak. Sample k of a weekday falls on that
+/// weekday k weeks before the fixture week.
+enum AttendanceFixture {
+
+    struct Sample {
+        var minutes: Int
+        var happened: Bool
+    }
+
+    static func kept(_ n: Int, minutes: Int) -> [Sample] {
+        Array(repeating: Sample(minutes: minutes, happened: true), count: n)
+    }
+    static func missed(_ n: Int, minutes: Int) -> [Sample] {
+        Array(repeating: Sample(minutes: minutes, happened: false), count: n)
+    }
+
+    static func model(_ cells: [Weekday: [Sample]], weekMonday: Date, now: Date,
+                      calendar: Calendar) -> AdherenceModel {
+        var outcomes: [DayOutcome] = []
+        var misses: [MissedWorkoutEntry] = []
+        for (weekday, samples) in cells {
+            for (k, s) in samples.enumerated() {
+                let d = calendar.date(byAdding: .day, value: -7 * (k + 1) + weekday.rawValue - 1, to: weekMonday)!
+                if s.happened {
+                    outcomes.append(DayOutcome(
+                        sessionId: Double(outcomes.count + 1), date: d.addingTimeInterval(18 * 3_600),
+                        kind: .asPlanned, plannedDayKind: .lift, plannedTitle: nil, plannedRoutineId: nil,
+                        plannedExercises: [], plannedWorkingSets: 0, plannedMinutes: s.minutes,
+                        targetMinutes: nil, loggedTemplateId: "", loggedTitle: "",
+                        loggedExercises: [], completedWorkingSets: 0, durationMinutes: 0, swaps: [],
+                        dropped: [], added: [], recordedAt: d.addingTimeInterval(20 * 3_600)))
+                } else {
+                    // A missed day reads its length from a snapshot or the
+                    // default; a one-day snapshot carries it.
+                    misses.append(MissedWorkoutEntry(date: d, plannedKind: .lift, plannedTitle: nil,
+                                                     resolution: .dropped,
+                                                     loggedAt: d.addingTimeInterval(30 * 3_600)))
+                }
+            }
+        }
+        // Snapshot lengths for missed days, one snapshot per training week.
+        var byWeek: [Date: [DayPlan]] = [:]
+        for (weekday, samples) in cells {
+            for (k, s) in samples.enumerated() where !s.happened {
+                let d = calendar.date(byAdding: .day, value: -7 * (k + 1) + weekday.rawValue - 1, to: weekMonday)!
+                var day = DayPlan(date: d, kind: .lift, title: "Lift")
+                day.durationMinutes = s.minutes
+                byWeek[d.startOfTrainingWeek(calendar: calendar), default: []].append(day)
+            }
+        }
+        let snapshots = byWeek.map { start, days in
+            WeekPlanSnapshot(weekStart: start,
+                             plan: WeekPlan(days: days.sorted { $0.date < $1.date },
+                                            generatedAt: start, inputsHash: "adh"),
+                             actualSessionIDs: [], capturedAt: start)
+        }
+        return AdherenceModel(history: SessionLikelihoodEngine.History(outcomes: outcomes, missed: misses,
+                                                                       sessionStarts: []),
+                              snapshots: snapshots, sessions: [], defaultMinutes: 60,
+                              now: now, calendar: calendar)
+    }
+}
+
+final class PlannerAttendancePlacementTests: XCTestCase {
+
+    private typealias F = AttendanceFixture
+
+    private let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "America/Denver")!
+        c.firstWeekday = 2
+        return c
+    }()
+
+    /// Monday 2026-05-11.
+    private var monday: Date { cal.date(from: DateComponents(year: 2026, month: 5, day: 11))! }
+    private func date(_ offset: Int) -> Date { cal.date(byAdding: .day, value: offset, to: monday)! }
+    /// Sunday 2026-05-10 08:00: every day of the fixture week is after today.
+    private var sundayBefore: Date { date(-1).addingTimeInterval(8 * 3_600) }
+
+    private enum K { case lift(Int), plain(Int), rest, reasonedRest(String), sport }
+
+    /// Mon...Sun. `lift(m)` is an authored lift of m minutes, `plain(m)` a
+    /// season-engine lift (no authored routine).
+    private func week(_ kinds: [K]) -> WeekPlan {
+        var liftIndex = 0
+        let days = kinds.enumerated().map { i, k -> DayPlan in
+            switch k {
+            case .lift(let m), .plain(let m):
+                var authored: Int? = nil
+                if case .lift = k { authored = 100 + i }
+                let w = GeneratedWorkout(title: "Session \(liftIndex + 1)", summary: "", exercises: [],
+                                         estimatedMinutes: m, provenance: "authored",
+                                         authoredRoutineId: authored)
+                var d = DayPlan(date: date(i), kind: .lift, title: w.title, generatedWorkout: w,
+                                generatedReason: "authored")
+                d.liftIndex = liftIndex
+                liftIndex += 1
+                return d
+            case .rest:
+                return DayPlan(date: date(i), kind: .rest, title: "Rest")
+            case .reasonedRest(let r):
+                return DayPlan(date: date(i), kind: .rest, title: "Rest", generatedReason: r)
+            case .sport:
+                return DayPlan(date: date(i), kind: .sport, title: "Climbing session")
+            }
+        }
+        return WeekPlan(days: days, generatedAt: monday, inputsHash: "placement")
+    }
+
+    private func place(_ plan: WeekPlan, _ adherence: AdherenceModel?, overrides: WeekOverrides? = nil,
+                       today: Date? = nil) -> WeekPlan {
+        Planner.applyAttendancePlacement(plan: plan, adherence: adherence, overrides: overrides,
+                                         defaultMinutes: 60, today: today ?? sundayBefore, calendar: cal)
+    }
+
+    /// Long Monday lifts missed 6 of 6, long Tuesdays kept 6 of 6.
+    private func weakLongMonday(extra: [Weekday: [F.Sample]] = [:]) -> AdherenceModel {
+        var cells: [Weekday: [F.Sample]] = [.monday: F.missed(6, minutes: 80),
+                                            .tuesday: F.kept(6, minutes: 80)]
+        cells.merge(extra) { _, new in new }
+        let m = F.model(cells, weekMonday: monday, now: sundayBefore, calendar: cal)
+        XCTAssertEqual(m.weakSlots().map(\.slot),
+                       [AdherenceModel.Slot(weekday: .monday, length: .long, kind: .lift)])
+        return m
+    }
+
+    private func lifts(_ p: WeekPlan) -> [DayPlan] { p.days.filter { $0.kind == .lift } }
+
+    private func assertDatesAscend(_ p: WeekPlan, file: StaticString = #filePath, line: UInt = #line) {
+        for i in 1..<p.days.count {
+            XCTAssertEqual(cal.dateComponents([.day], from: p.days[i - 1].date, to: p.days[i].date).day, 1,
+                           "day \(i) out of date order", file: file, line: line)
+        }
+    }
+
+    private func moved(_ p: WeekPlan) -> [DayPlan] {
+        p.days.filter { $0.generatedReason?.contains("Moved from") ?? false }
+    }
+
+    // MARK: - 1. No adherence, no weak slot
+
+    func test_nilAdherence_andNoWeakSlot_areStrictNoOps() {
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        XCTAssertEqual(place(plan, nil), plan)
+        let allKept = F.model([.monday: F.kept(6, minutes: 80), .tuesday: F.kept(6, minutes: 80)],
+                              weekMonday: monday, now: sundayBefore, calendar: cal)
+        XCTAssertTrue(allKept.weakSlots().isEmpty)
+        XCTAssertEqual(place(plan, allKept), plan)
+    }
+
+    // MARK: - 2. The move
+
+    func test_weakLongMonday_movesToTheFreeTuesday() {
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        let out = place(plan, weakLongMonday())
+        let source = plan.days[0]
+
+        XCTAssertEqual(out.days[1].kind, .lift)
+        XCTAssertEqual(out.days[1].id, source.id)
+        XCTAssertEqual(out.days[1].liftIndex, source.liftIndex)
+        XCTAssertEqual(out.days[1].generatedWorkout, source.generatedWorkout)
+        XCTAssertEqual(out.days[1].title, source.title)
+        XCTAssertEqual(out.days[1].date, plan.days[1].date)
+        XCTAssertTrue(out.days[1].generatedReason?.hasPrefix("authored · Moved from Mon: ") ?? false,
+                      out.days[1].generatedReason ?? "nil")
+
+        XCTAssertEqual(out.days[0].kind, .rest)
+        XCTAssertEqual(out.days[0].date, source.date)
+        XCTAssertNil(out.days[0].generatedWorkout)
+        XCTAssertEqual(out.days[0].generatedReason,
+                       "Rest. Your Session 1 session moved to Tue, a day you keep more often")
+
+        XCTAssertEqual(lifts(out).count, lifts(plan).count)
+        XCTAssertEqual(lifts(out).map(\.liftIndex), lifts(plan).map(\.liftIndex), "written order kept")
+        assertDatesAscend(out)
+        XCTAssertFalse(CNSBudgetEngine.violates(out))
+        XCTAssertEqual(Array(out.days[2...]), Array(plan.days[2...]))
+    }
+
+    // MARK: - 3. Days that never move
+
+    func test_protected_nonAuthored_andTodaysLift_stayPut() {
+        let adherence = weakLongMonday()
+
+        var protectedPlan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        protectedPlan.days[0].protected = true
+        XCTAssertEqual(place(protectedPlan, adherence), protectedPlan)
+
+        let engine = week([.plain(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        XCTAssertEqual(place(engine, adherence), engine)
+
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        XCTAssertEqual(place(plan, adherence, today: monday.addingTimeInterval(6 * 3_600)), plan)
+        // Control: the same week moves with today before it.
+        XCTAssertEqual(moved(place(plan, adherence)).count, 1)
+    }
+
+    // MARK: - 4. Targets refused
+
+    func test_reasonedRest_isNoTarget() {
+        let plan = week([.lift(80), .reasonedRest("Tapering before 10K"), .lift(60), .rest, .lift(60), .rest, .rest])
+        XCTAssertEqual(place(plan, weakLongMonday()), plan)
+        // The shape's own rest is free.
+        let shape = week([.lift(80), .reasonedRest(Planner.shapeRestReasonPrefix + "4-day plan"),
+                          .lift(60), .rest, .lift(60), .rest, .rest])
+        XCTAssertEqual(moved(place(shape, weakLongMonday())).count, 1)
+    }
+
+    func test_unavailableWeekday_isNoTarget() {
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        var o = WeekOverrides(weekStart: monday)
+        o.unavailableDays = [.tuesday]
+        XCTAssertEqual(place(plan, weakLongMonday(), overrides: o), plan)
+    }
+
+    func test_pastDay_isNoTarget() {
+        // Weak long Friday; today is Wednesday, so Mon to Wed are past or
+        // today and Thursday carries a reason. Nothing is free.
+        let fridayWeak = F.model([.friday: F.missed(6, minutes: 80), .tuesday: F.kept(6, minutes: 80),
+                                  .saturday: F.kept(6, minutes: 80)],
+                                 weekMonday: monday, now: sundayBefore, calendar: cal)
+        let plan = week([.rest, .rest, .rest, .reasonedRest("Recovering from 10K"), .lift(80), .lift(60), .rest])
+        XCTAssertEqual(place(plan, fridayWeak, today: date(2).addingTimeInterval(8 * 3_600)), plan)
+        // Control: from the Sunday before, Tuesday (the kept day) takes it.
+        let out = place(plan, fridayWeak)
+        XCTAssertEqual(out.days[1].id, plan.days[4].id)
+    }
+
+    func test_dayBeyondTheNextLift_isNoTarget() {
+        // Monday's next lift is Tuesday, so Wednesday would reorder sessions.
+        let plan = week([.lift(80), .lift(60), .rest, .rest, .lift(60), .rest, .rest])
+        let adherence = weakLongMonday(extra: [.wednesday: F.kept(6, minutes: 80)])
+        XCTAssertEqual(place(plan, adherence), plan)
+    }
+
+    func test_dayBeforeAHardSportSession_isNoTarget() {
+        let plan = week([.lift(80), .rest, .sport, .lift(60), .rest, .rest, .rest])
+        var o = WeekOverrides(weekStart: monday)
+        o.events = [WeekEvent(date: date(2), title: "Climbing", kind: .sportSession, intensity: .hard)]
+        XCTAssertEqual(place(plan, weakLongMonday(), overrides: o), plan)
+        // Control: a moderate session leaves Tuesday free.
+        o.events[0].intensity = .moderate
+        XCTAssertEqual(place(plan, weakLongMonday(), overrides: o).days[1].id, plan.days[0].id)
+    }
+
+    func test_raceBuffers_refuseTheTarget() {
+        let plan = week([.lift(80), .rest, .rest, .rest, .lift(60), .rest, .rest])
+        let adherence = weakLongMonday()
+        // A moderate race Wednesday: Tuesday is its eve. Thursday is still
+        // free, so the session goes there instead of Tuesday.
+        var o = WeekOverrides(weekStart: monday)
+        o.events = [WeekEvent(date: date(2), title: "10K", kind: .race, intensity: .moderate)]
+        var out = place(plan, adherence, overrides: o)
+        XCTAssertNotEqual(out.days[1].kind, .lift)
+        // A hard race Thursday: Tuesday is two days out, Wednesday is its eve.
+        o.events = [WeekEvent(date: date(3), title: "10K", kind: .race, intensity: .hard)]
+        out = place(plan, adherence, overrides: o)
+        XCTAssertNotEqual(out.days[1].kind, .lift)
+        XCTAssertNotEqual(out.days[2].kind, .lift)
+        // A hard event Tuesday (Tuesday off): Wednesday follows it, so the
+        // session goes to Thursday.
+        o.events = [WeekEvent(date: date(1), title: "Hike", kind: .sportSession, intensity: .hard)]
+        o.unavailableDays = [.tuesday]
+        out = place(plan, adherence, overrides: o)
+        XCTAssertNotEqual(out.days[2].kind, .lift, "Wednesday follows a hard event")
+        XCTAssertEqual(out.days[3].id, plan.days[0].id)
+        // Control: with no event, Wednesday (nearer) takes it.
+        o.events = []
+        XCTAssertEqual(place(plan, adherence, overrides: o).days[2].id, plan.days[0].id)
+    }
+
+    func test_weakTarget_isNoTarget_evenAboveTheSource() {
+        // Tuesday kept 1 of 7: above Monday's 0 of 6, but weak itself.
+        let cells: [Weekday: [F.Sample]] = [
+            .monday: F.missed(6, minutes: 80),
+            .tuesday: F.kept(1, minutes: 80) + F.missed(6, minutes: 80),
+            .saturday: F.kept(10, minutes: 80),
+        ]
+        let m = F.model(cells, weekMonday: monday, now: sundayBefore, calendar: cal)
+        let mon = AdherenceModel.Slot(weekday: .monday, length: .long, kind: .lift)
+        let tue = AdherenceModel.Slot(weekday: .tuesday, length: .long, kind: .lift)
+        XCTAssertGreaterThan(m.rate(for: tue), m.rate(for: mon))
+        XCTAssertTrue(m.weakSlots().contains { $0.slot == tue })
+        let plan = week([.lift(80), .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        XCTAssertEqual(place(plan, m), plan)
+    }
+
+    // MARK: - 5. CNS budget
+
+    func test_moveMakingThreeHighCNSDaysInARow_isRefused() {
+        // Tuesday would join Wednesday and Thursday's lifts.
+        let plan = week([.lift(80), .rest, .lift(60), .lift(60), .rest, .rest, .rest])
+        XCTAssertFalse(CNSBudgetEngine.violates(plan))
+        XCTAssertEqual(place(plan, weakLongMonday()), plan)
+    }
+
+    // MARK: - 6. Sport days
+
+    func test_sportDays_neverMove_andAreNeverTargets() {
+        let adherence = weakLongMonday()
+        // Monday is a sport day on the weak weekday: not a source.
+        let sportMonday = week([.sport, .rest, .lift(60), .rest, .lift(60), .rest, .rest])
+        XCTAssertEqual(place(sportMonday, adherence), sportMonday)
+        // Tuesday is a sport day: not a target, and nothing else is free in order.
+        let sportTuesday = week([.lift(80), .sport, .lift(60), .rest, .lift(60), .rest, .rest])
+        XCTAssertEqual(place(sportTuesday, adherence), sportTuesday)
+    }
+
+    // MARK: - 7. Two sources
+
+    func test_twoWeakSources_longestFirstTakesTheBetterTarget() {
+        // Mid-length Mondays and long Thursdays missed; Wednesdays kept at
+        // both lengths; Tuesdays and the weekend have no record.
+        let cells: [Weekday: [F.Sample]] = [
+            .monday: F.missed(6, minutes: 60),
+            .thursday: F.missed(6, minutes: 80),
+            .wednesday: F.kept(6, minutes: 80) + F.kept(6, minutes: 60),
+        ]
+        let m = F.model(cells, weekMonday: monday, now: sundayBefore, calendar: cal)
+        XCTAssertEqual(Set(m.weakSlots().map(\.slot)), [
+            AdherenceModel.Slot(weekday: .monday, length: .medium, kind: .lift),
+            AdherenceModel.Slot(weekday: .thursday, length: .long, kind: .lift),
+        ])
+        let plan = week([.lift(60), .rest, .rest, .lift(80), .rest, .rest, .rest])
+        let out = place(plan, m)
+        XCTAssertEqual(out.days[2].id, plan.days[3].id, "the long Thursday takes Wednesday")
+        XCTAssertEqual(out.days[1].id, plan.days[0].id, "Monday then takes Tuesday, before Wednesday")
+        XCTAssertEqual(lifts(out).map(\.liftIndex), [0, 1])
+        XCTAssertEqual(moved(out).count, 2)
+        assertDatesAscend(out)
+    }
+
+    // MARK: - 8. Through Planner.generate
+
+    /// Day content without the per-build random `id`.
+    private func content(_ days: [DayPlan]) -> [DayPlan] {
+        days.map { var d = $0; d.id = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!; return d }
+    }
+
+    func test_generate_movesAWeakAuthoredLift_andKeepsTheLiftCount() {
+        let calendar = Calendar.current
+        let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
+        let weekMonday = calendar.startOfDay(for: today)
+        let routines = CoachDatabase.shared.listRoutines()
+        var authoredSeen = 0
+        var movedAny = 0
+        for slug in ["alpine-skiing", "climbing", "trail-running"] {
+            for season in [SeasonPhase.offSeason, .preSeason] {
+                let sport = Sport.resolve(slug: slug)
+                var memory = TrainingMemory()
+                memory.primarySport = sport
+                memory.sports = [sport]
+                memory.seasonsBySport = [sport: season]
+                memory.defaultSeason = season
+                memory.equipment = [.fullGym]
+                memory.experience = .intermediate
+                memory.sessionMinutes = 60
+                memory.liftDaysPerWeek = 4
+                memory.onboardedAt = weekMonday
+                memory.phaseStartedAt = weekMonday
+                let label = "\(slug) \(season)"
+
+                let normal = Planner.generate(memory: memory, routines: routines, today: today, calendar: calendar)
+                let withNil = Planner.generate(memory: memory, routines: routines, today: today,
+                                               calendar: calendar, adherence: nil)
+                XCTAssertEqual(content(withNil.days), content(normal.days), label)
+
+                let authored = normal.days.filter {
+                    $0.kind == .lift && $0.generatedWorkout?.authoredRoutineId != nil
+                        && calendar.startOfDay(for: $0.date) > weekMonday
+                }
+                authoredSeen += authored.count
+                for day in authored {
+                    let weekday = Weekday.from(date: day.date, calendar: calendar)
+                    let minutes = day.durationMinutes ?? day.generatedWorkout?.estimatedMinutes ?? memory.sessionMinutes
+                    var cells: [Weekday: [F.Sample]] = [weekday: F.missed(6, minutes: minutes)]
+                    for other in Weekday.allCases where other != weekday { cells[other] = F.kept(6, minutes: minutes) }
+                    let adherence = F.model(cells, weekMonday: weekMonday, now: today, calendar: calendar)
+                    let plan = Planner.generate(memory: memory, routines: routines, today: today,
+                                                calendar: calendar, adherence: adherence)
+                    let l = "\(label) \(weekday)"
+                    XCTAssertEqual(lifts(plan).count, lifts(normal).count, l)
+                    XCTAssertEqual(lifts(plan).map(\.liftIndex), lifts(normal).map(\.liftIndex), l)
+                    XCTAssertEqual(plan.days.map(\.date), normal.days.map(\.date), l)
+                    XCTAssertFalse(CNSBudgetEngine.violates(plan), l)
+                    XCTAssertEqual(plan.days.filter { $0.kind == .sport }.map(\.date),
+                                   normal.days.filter { $0.kind == .sport }.map(\.date), "\(l): sport days stay")
+                    guard let landed = moved(plan).first else { continue }
+                    movedAny += 1
+                    XCTAssertEqual(landed.liftIndex, day.liftIndex, l)
+                    XCTAssertEqual(landed.generatedWorkout, day.generatedWorkout, l)
+                    XCTAssertEqual(plan.days.first { calendar.isDate($0.date, inSameDayAs: day.date) }?.kind, .rest, l)
+                }
+            }
+        }
+        XCTAssertGreaterThan(authoredSeen, 0, "no authored lift after today in any week")
+        XCTAssertGreaterThan(movedAny, 0, "no weak authored lift moved")
+    }
+}

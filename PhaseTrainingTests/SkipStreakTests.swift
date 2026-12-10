@@ -3,11 +3,6 @@
 // Coverage:
 //   - detect(): 3+ misses on a weekday = streak; 2 = not; window
 //     filtering; multiple streaks ranked by count.
-//   - worstStreakWeekday: highest-count weekday or nil.
-//   - Planner.applySkipStreakBias: converts the streak weekday's lift
-//     to rest, never drops below 2 lifts, no-op when no lift on that
-//     weekday.
-//   - CoachContext surface: skip-streak block appears with the day name.
 
 import XCTest
 @testable import PhaseTraining
@@ -73,59 +68,6 @@ final class SkipStreakTests: XCTestCase {
         XCTAssertEqual(streaks.count, 2)
         XCTAssertEqual(streaks.first?.weekday, .thursday)
         XCTAssertEqual(streaks.first?.missCount, 4)
-    }
-
-    func test_worstStreakWeekday_nilWithoutStreak() {
-        XCTAssertNil(SkipStreakDetector.worstStreakWeekday(
-            missedWorkouts: [miss(weeksAgo: 1)], now: monday()))
-        XCTAssertEqual(SkipStreakDetector.worstStreakWeekday(
-            missedWorkouts: [miss(weeksAgo: 1), miss(weeksAgo: 2), miss(weeksAgo: 3)],
-            now: monday()), .tuesday)
-    }
-
-    // MARK: - Planner bias
-
-    private func planWithLifts(on offsets: [Int]) -> WeekPlan {
-        var kinds = Array(repeating: DayKind.rest, count: 7)
-        for i in offsets { kinds[i] = .lift }
-        let days = kinds.enumerated().map { i, k in
-            DayPlan(
-                date: cal.date(byAdding: .day, value: i, to: monday())!,
-                kind: k, title: k == .lift ? "Push day" : "Rest",
-                routineId: nil, generatedWorkout: nil
-            )
-        }
-        return WeekPlan(days: days, generatedAt: monday(), inputsHash: "streak")
-    }
-
-    func test_bias_convertsStreakWeekdayLiftToRest() {
-        // Lifts on Tue(1), Wed(2), Fri(4) — Tuesday is de-emphasized.
-        let out = Planner.applySkipStreakBias(
-            plan: planWithLifts(on: [1, 2, 4]),
-            weekdays: [.tuesday], calendar: cal
-        )
-        XCTAssertEqual(out.days[1].kind, .rest)
-        XCTAssertEqual(out.days.filter { $0.kind == .lift }.count, 2)
-    }
-
-    func test_bias_neverDropsBelowTwoLifts() {
-        // Exactly 2 lifts, one on the streak day → converting would
-        // leave 1, so the bias no-ops.
-        let out = Planner.applySkipStreakBias(
-            plan: planWithLifts(on: [1, 3]),
-            weekdays: [.tuesday], calendar: cal
-        )
-        XCTAssertEqual(out.days[1].kind, .lift)
-        XCTAssertEqual(out.days.filter { $0.kind == .lift }.count, 2)
-    }
-
-    func test_bias_noopWhenNoLiftOnStreakWeekday() {
-        let out = Planner.applySkipStreakBias(
-            plan: planWithLifts(on: [0, 2, 4]),
-            weekdays: [.tuesday], calendar: cal
-        )
-        XCTAssertEqual(out.days.filter { $0.kind == .lift }.count, 3)
-        XCTAssertEqual(out.days.map(\.kind), planWithLifts(on: [0, 2, 4]).days.map(\.kind))
     }
 
     // MARK: - MissedWorkoutEntry fixture sanity

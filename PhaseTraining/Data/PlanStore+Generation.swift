@@ -53,12 +53,12 @@ extension PlanStore {
             saveOverrides()
         }
         let arc = PlanArc.resolve(choice: overrides.arcDeload, tone: overrides.weekTone)
-        // PR 10D — skip-streak: de-emphasize the weekday the user has
-        // missed 3+ times. Computed from the same log the missed-workout
-        // autopilot reads.
-        let skipStreakWeekday = SkipStreakDetector.worstStreakWeekday(
-            missedWorkouts: missedWorkouts, now: today
-        )
+        // User model 2.1: the slots this person keeps, for the placement
+        // pass. Built fresh on every generate; it is not a plan input, so it
+        // stays out of planInputsHash and never triggers a regen by itself.
+        let adherence = AdherenceModel(history: sessionLikelihoodHistory(), travel: overrides.events,
+                                       snapshots: pastPlans, sessions: sessionStore?.savedSessions ?? [],
+                                       defaultMinutes: memory.sessionMinutes, now: today)
         let p = Planner.generate(
             memory: memory,
             overrides: overrides,
@@ -77,7 +77,7 @@ extension PlanStore {
             today: today,
             context: context,
             deloadWeek: arc.deloadWeek,
-            deEmphasizedWeekdays: skipStreakWeekday.map { [$0] } ?? []
+            adherence: adherence
         )
         // Build 105: apply CustomRoutine overrides AFTER Planner.generate()
         // so the user's "use my saved leg workout for Thursday" pick

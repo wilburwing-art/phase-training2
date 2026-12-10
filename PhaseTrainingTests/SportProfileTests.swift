@@ -268,10 +268,6 @@ final class SportProfileTests: XCTestCase {
         }
     }
 
-    private func liftWeekdays(_ plan: WeekPlan) -> [Weekday] {
-        plan.days.filter { $0.kind == .lift }.map { Weekday.from(date: $0.date) }
-    }
-
     func test_arcDeload_rebuildKeepsEveryRole() {
         let routines = CoachDatabase.shared.listRoutines()
         var demoted = 0
@@ -294,27 +290,44 @@ final class SportProfileTests: XCTestCase {
         XCTAssertGreaterThan(demoted, 10)
     }
 
-    func test_skipStreak_rebuildKeepsEveryRole() {
+    /// Each lift weekday of the normal week in turn is a slot the person does
+    /// not keep (missed 6 of 6, every other weekday kept). An authored session
+    /// there moves to a free day; the week keeps its lift count and every
+    /// rebuild keeps its role.
+    func test_attendancePlacement_rebuildKeepsEveryRole() {
         let routines = CoachDatabase.shared.listRoutines()
-        var demoted = 0
+        let cal = Calendar.current
+        var moved = 0
         for slug in ["alpine-skiing", "climbing", "trail-running"] {
             for season in [SeasonPhase.offSeason, .preSeason, .inSeason] {
                 for days in [3, 4, 5] {
                     let m = memory(slug, season, days: days)
                     let normal = Planner.generate(memory: m, routines: routines, today: Self.monday)
-                    for weekday in Set(liftWeekdays(normal)) {
-                        let plan = Planner.generate(memory: m, routines: routines, today: Self.monday,
-                                                    deEmphasizedWeekdays: [weekday])
-                        let label = "streak \(slug) \(season) \(days)d \(weekday)"
-                        if plan.days.contains(where: { $0.generatedReason?.contains("hasn't been working") ?? false }) {
-                            demoted += 1
+                    for day in normal.days where day.kind == .lift {
+                        let weekday = Weekday.from(date: day.date)
+                        let minutes = day.durationMinutes ?? day.generatedWorkout?.estimatedMinutes ?? m.sessionMinutes
+                        var cells: [Weekday: [AttendanceFixture.Sample]] =
+                            [weekday: AttendanceFixture.missed(6, minutes: minutes)]
+                        for other in Weekday.allCases where other != weekday {
+                            cells[other] = AttendanceFixture.kept(6, minutes: minutes)
                         }
+                        let adherence = AttendanceFixture.model(cells, weekMonday: Self.monday,
+                                                                now: Self.monday, calendar: cal)
+                        let plan = Planner.generate(memory: m, routines: routines, today: Self.monday,
+                                                    adherence: adherence)
+                        let label = "placement \(slug) \(season) \(days)d \(weekday)"
+                        if plan.days.contains(where: { $0.generatedReason?.contains("Moved from") ?? false }) {
+                            moved += 1
+                        }
+                        XCTAssertEqual(plan.days.filter { $0.kind == .lift }.count,
+                                       normal.days.filter { $0.kind == .lift }.count, label)
                         assertRebuildKeepsRoles(plan, m, label)
                     }
                 }
             }
         }
-        XCTAssertGreaterThan(demoted, 10)
+        print("[2.1] attendance moves \(moved)")
+        XCTAssertGreaterThan(moved, 0)
     }
 
     /// Two light races beside the lift days build the 3+ high-CNS runs the

@@ -52,14 +52,10 @@ enum Planner {
         // (when there are 3+ lifts, keeping ≥2). Computed by the caller
         // via PlanArc.signal — the planner stays pure and stateless.
         deloadWeek: Bool = false,
-        // PR 10D — skip-streak de-emphasis. When the user has missed the
-        // same weekday 3+ times in the window, the planner biases THIS
-        // regen away from scheduling heavy work there. The caller
-        // (PlanStore.generate) computes the weekday from the missed-
-        // workout log; defaulted so existing callers/tests are unchanged.
-        // Soft bias: at most one lift slot on that weekday converts to
-        // rest, and only when ≥2 lifts remain (spec §6.4).
-        deEmphasizedWeekdays: Set<Weekday> = []
+        // User model 2.1: which weekday x length slots this person keeps.
+        // An authored lift session on a weak slot moves to a free day they
+        // keep more often (`applyAttendancePlacement`). nil = no move.
+        adherence: AdherenceModel? = nil
     ) -> WeekPlan {
         let biased = applyRecentSignalBias(
             memory: memory,
@@ -106,11 +102,10 @@ enum Planner {
                 base = fewer
             }
         }
-        // Four passes give a lift day up after placement: the arc deload
+        // Three passes give a lift day up after placement: the arc deload
         // (PR 10A), the CNS budget (PR 10C, no 3+ consecutive high-CNS days),
-        // the skip-streak de-emphasis (PR 10D), and the rest-day guard for a
-        // week the retry above could not free (sport and event days fill it
-        // at any lift count). Each one picks its day on
+        // and the rest-day guard for a week the retry above could not free
+        // (sport and event days fill it at any lift count). Each one picks its day on
         // the finished week, as before. The week is then planned again with
         // those days off and that many lift days fewer, the way the rest-day
         // reserve does above, so every lift day's index and session count
@@ -126,9 +121,6 @@ enum Planner {
             var passed = plan
             if arcDemotion { passed = demoteForDeload(plan: passed, calendar: calendar) }
             passed = CNSBudgetEngine.balance(plan: passed)
-            if !deEmphasizedWeekdays.isEmpty {
-                passed = applySkipStreakBias(plan: passed, weekdays: deEmphasizedWeekdays, calendar: calendar)
-            }
             passed = reserveRestDay(plan: passed)
             let demoted = passed.days.filter { d in
                 d.kind == .rest && plan.days.contains {
@@ -148,6 +140,12 @@ enum Planner {
                 plan.days[i] = day
             }
         }
+        // Attendance placement moves a lift day and keeps the lift count, so
+        // it runs after the loop: inside it, the vacated day would read as a
+        // demotion and the week would be planned with one lift fewer.
+        plan = applyAttendancePlacement(plan: plan, adherence: adherence, overrides: overrides,
+                                        defaultMinutes: memory.sessionMinutes, today: today,
+                                        calendar: calendar)
         // The arc's volume cut, on the week's final lift days.
         if deloadWeek {
             plan = scaleForDeload(plan: plan)
@@ -197,32 +195,133 @@ enum Planner {
             + (dropped.title.isEmpty ? "this session" : "your \(dropped.title) session") + " became a rest day"
     }
 
-    /// PR 10D — soften the rotation on skip-streak weekdays: convert at
-    /// most ONE lift slot per de-emphasized weekday to rest, only while
-    /// ≥2 lifts remain in the week. The lift with the WORST recent
-    /// history is targeted first (its misses are why we're here).
-    static func applySkipStreakBias(plan: WeekPlan,
-                                    weekdays: Set<Weekday>,
-                                    calendar: Calendar = .current) -> WeekPlan {
-        var out = plan
-        let liftCount = out.days.filter { $0.kind == .lift }.count
-        // Never drop below 2 lifts: converting requires >2 in the week.
-        guard liftCount > 2 else { return out }
-        let candidates = out.days.indices.filter { idx in
-            let d = out.days[idx]
-            guard d.kind == .lift else { return false }
-            let wd = Weekday.from(date: d.date, calendar: calendar)
-            return weekdays.contains(wd)
+    /// Reason on a rest day the week's shape placed.
+    static let shapeRestReasonPrefix = "Rest slot from "
+    /// Reason on a rest day left over when the shape queue ran out.
+    static let noShapeSlotReason = "No more shape slots"
+
+    /// User model 2.1 (PLAN-user-model.md part 6): move an authored lift
+    /// session off a weekday x length slot this person does not keep
+    /// (`AdherenceModel.weakSlots()`) onto a free rest day they keep more
+    /// often. The lift count, the written session order and the content of
+    /// the session stay; only its date changes.
+    ///
+    /// - Sources: unprotected authored lift days after today on a weak slot,
+    ///   longest first, then earliest.
+    /// - Targets: unprotected free rest days after today (no reason, or the
+    ///   shape's own rest), off the week's unavailable days, strictly between
+    ///   the source's neighbouring lift days, outside the race and hard-event
+    ///   buffers, whose slot rate beats the source's and is not weak itself.
+    /// - A move that breaks the CNS budget is refused; the next target is tried.
+    static func applyAttendancePlacement(plan: WeekPlan,
+                                         adherence: AdherenceModel?,
+                                         overrides: WeekOverrides?,
+                                         defaultMinutes: Int,
+                                         today: Date,
+                                         calendar: Calendar = .current) -> WeekPlan {
+        guard let adherence else { return plan }
+        let weak = adherence.weakSlots()
+        guard !weak.isEmpty else { return plan }
+        let weakBySlot = Dictionary(weak.map { ($0.slot, $0) }, uniquingKeysWith: { a, _ in a })
+        let todayStart = calendar.startOfDay(for: today)
+        let events = overrides?.events ?? []
+        let unavailable = overrides?.unavailableDays ?? []
+
+        func day(_ d: Date) -> Date { calendar.startOfDay(for: d) }
+        func minutes(_ d: DayPlan) -> Int {
+            d.durationMinutes ?? d.generatedWorkout?.estimatedMinutes ?? defaultMinutes
         }
-        // One demotion per call — the de-emphasis is a bias, not a purge.
-        guard let target = candidates.first else { return out }
-        out.days[target] = DayPlan(
-            date: out.days[target].date,
-            kind: .rest,
-            title: "Rest",
-            generatedReason: "Rest. This day hasn't been working for you lately"
-        )
+        func weekday(_ d: Date) -> Weekday { Weekday.from(date: d, calendar: calendar) }
+        func slot(_ d: Date, _ length: AdherenceModel.LengthBucket) -> AdherenceModel.Slot {
+            AdherenceModel.Slot(weekday: weekday(d), length: length, kind: .lift)
+        }
+        func hasCustomRoutine(_ d: Date) -> Bool { overrides?.customRoutineId(for: d) != nil }
+        func eventsOn(_ d: Date, offset: Int) -> [WeekEvent] {
+            guard let other = calendar.date(byAdding: .day, value: offset, to: day(d)) else { return [] }
+            return events.filter { calendar.isDate($0.date, inSameDayAs: other) }
+        }
+        func inEventBuffer(_ d: Date) -> Bool {
+            eventsOn(d, offset: 1).contains { $0.kind == .race && $0.intensity != .light }
+                || eventsOn(d, offset: 2).contains { $0.kind == .race && $0.intensity == .hard }
+                || eventsOn(d, offset: -1).contains { $0.intensity == .hard }
+                || eventsOn(d, offset: 1).contains { $0.kind == .sportSession && $0.intensity == .hard }
+        }
+
+        let sources = plan.days.indices.filter { i in
+            let d = plan.days[i]
+            guard d.kind == .lift, !d.protected, d.generatedWorkout?.authoredRoutineId != nil,
+                  day(d.date) > todayStart, !hasCustomRoutine(d.date) else { return false }
+            return weakBySlot[slot(d.date, AdherenceModel.bucket(minutes: minutes(d)))] != nil
+        }
+        .sorted { a, b in
+            let ma = minutes(plan.days[a]), mb = minutes(plan.days[b])
+            if ma != mb { return ma > mb }
+            return plan.days[a].date < plan.days[b].date
+        }
+
+        var out = plan
+        for s in sources {
+            let source = out.days[s]
+            let length = AdherenceModel.bucket(minutes: minutes(source))
+            let sourceSlot = slot(source.date, length)
+            guard let weakSlot = weakBySlot[sourceSlot] else { continue }
+            let sourceRate = adherence.rate(for: sourceSlot)
+            let sourceDay = day(source.date)
+            let otherLifts = out.days.indices.filter { $0 != s && out.days[$0].kind == .lift }.map { day(out.days[$0].date) }
+            let previousLift = otherLifts.filter { $0 < sourceDay }.max()
+            let nextLift = otherLifts.filter { $0 > sourceDay }.min()
+
+            let candidates: [(index: Int, rate: Double, distance: Double)] = out.days.indices.compactMap { t in
+                let d = out.days[t]
+                let date = day(d.date)
+                guard d.kind == .rest, !d.protected, isFreeRest(d), date > todayStart,
+                      !unavailable.contains(weekday(d.date)), !hasCustomRoutine(d.date),
+                      previousLift.map({ date > $0 }) ?? true,
+                      nextLift.map({ date < $0 }) ?? true,
+                      !inEventBuffer(d.date) else { return nil }
+                let targetSlot = slot(d.date, length)
+                let rate = adherence.rate(for: targetSlot)
+                guard rate > sourceRate, weakBySlot[targetSlot] == nil else { return nil }
+                return (t, rate, abs(date.timeIntervalSince(sourceDay)))
+            }
+            .sorted { a, b in
+                if a.rate != b.rate { return a.rate > b.rate }
+                if a.distance != b.distance { return a.distance < b.distance }
+                return out.days[a.index].date < out.days[b.index].date
+            }
+
+            for candidate in candidates {
+                let t = candidate.index
+                var trial = out
+                var moved = source
+                moved.date = out.days[t].date
+                let from = weekday(source.date).short
+                let note = "Moved from \(from): \(weakSlot.reason)"
+                moved.generatedReason = source.generatedReason.map { $0 + " · " + note } ?? note
+                trial.days[t] = moved
+                let to = weekday(moved.date).short
+                let session = source.title.isEmpty ? "This session" : "Your \(source.title) session"
+                trial.days[s] = DayPlan(
+                    date: source.date,
+                    kind: .rest,
+                    title: "Rest",
+                    generatedReason: "Rest. \(session) moved to \(to), a day you keep more often"
+                )
+                guard !CNSBudgetEngine.violates(trial) else { continue }
+                out = trial
+                break
+            }
+        }
         return out
+    }
+
+    /// A rest day no rule claimed: no reason, or only the shape's own rest.
+    /// Taper, recovery, unavailable and the rest-day reserve carry a reason
+    /// of their own.
+    static func isFreeRest(_ day: DayPlan) -> Bool {
+        guard let reason = day.generatedReason else { return true }
+        return reason == noShapeSlotReason
+            || (reason.hasPrefix(shapeRestReasonPrefix) && !reason.contains(" · "))
     }
 
     /// PR 10A, the arc deload's day off: one lift day becomes a recovery
@@ -517,7 +616,7 @@ enum Planner {
                     date: date,
                     kind: .rest,
                     title: "Rest",
-                    generatedReason: "No more shape slots"
+                    generatedReason: noShapeSlotReason
                 )
                 continue
             }
@@ -841,7 +940,7 @@ enum Planner {
                 date: date,
                 kind: .rest,
                 title: "Rest",
-                generatedReason: "Rest slot from \(shapeDescription)"
+                generatedReason: shapeRestReasonPrefix + shapeDescription
             )
         case .event:
             return DayPlan(

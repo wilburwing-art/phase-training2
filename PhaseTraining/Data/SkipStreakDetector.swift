@@ -7,9 +7,10 @@
 // nothing computed it.
 //
 // This detector reads the missed-workout log (PR 8) and reports weekdays
-// whose misses have stacked up. The caller (Planner.generate) softens
-// the rotation on those days; the coach context surfaces the pattern so
-// the chat can ask "want me to drop Thursday from rotation?".
+// whose misses have stacked up. The coach context surfaces the pattern so
+// the chat can ask "want me to drop Thursday from rotation?", and
+// SessionLikelihoodEngine reads it as a reason. The planner moves sessions
+// off days the person does not keep from AdherenceModel (user model 2.1).
 //
 // Pure logic — no persistence. The PlanStore-owned missedWorkouts log
 // (rolling 90-day window) is the input.
@@ -66,13 +67,5 @@ enum SkipStreakDetector {
                 )
             }
             .sorted { $0.missCount > $1.missCount }
-    }
-
-    /// The weekday with the worst streak, for the planner's de-emphasis
-    /// bias. nil when no streak exists.
-    static func worstStreakWeekday(missedWorkouts: [MissedWorkoutEntry],
-                                   now: Date = Date(),
-                                   calendar: Calendar = .current) -> Weekday? {
-        detect(missedWorkouts: missedWorkouts, now: now, calendar: calendar).first?.weekday
     }
 }
