@@ -775,18 +775,25 @@ final class PlanStore: ObservableObject {
             // a lift drops any index it held.
             o.setKeptLiftIndex(keptIndex(targetPlan), for: sourceDate, calendar: cal)
             o.setKeptLiftIndex(keptIndex(sourcePlan), for: targetDate, calendar: cal)
+            // Every day nobody dragged keeps its kind (user model 2.14).
+            o.heldDeal = plan.deal.map { deal in
+                var held = deal
+                held.liftCount = o.liftCount(with: deal, on: plan.days.map(\.date), calendar: cal)
+                return held
+            }
         }
         lastMove = MoveReceipt(title: sourcePlan.title, from: sourceDate, to: targetDate)
     }
 
     /// "Re-plan week" from the move banner: keep the moved days' kinds but let
-    /// the planner choose their sessions again, as a kind-only swap would.
+    /// the planner choose their sessions, and the other days, again.
     func replanAfterMove(memory: TrainingMemory, today: Date = Date()) {
         guard let move = lastMove else { return }
         lastMove = nil
         updateOverrides(memory: memory, today: today) { o in
             o.setKeptLiftIndex(nil, for: move.from)
             o.setKeptLiftIndex(nil, for: move.to)
+            o.heldDeal = nil
         }
     }
 

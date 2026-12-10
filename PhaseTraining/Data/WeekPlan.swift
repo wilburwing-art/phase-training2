@@ -347,6 +347,36 @@ struct AttendanceMove: Codable, Hashable {
     var reason: String
 }
 
+/// The day kinds the planner dealt to a week (user model 2.14). A Week-tab
+/// drag holds it (`WeekOverrides.heldDeal`) so the rebuild keeps every day
+/// nobody dragged.
+struct WeekDeal: Codable, Hashable {
+    struct Day: Codable, Hashable {
+        var date: Date
+        var kind: DayKind
+    }
+    /// Days no event, override or day off booked, with the kind they got
+    /// before the planner's later passes (which run again on every build).
+    var days: [Day] = []
+    /// Rest days the planner made out of lift days, kept whole for their reason.
+    var givenUp: [DayPlan] = []
+    /// `liftDaysPerWeek` of the build that dealt these days.
+    var liftDaysPerWeek: Int
+    /// Lift days the planner should place, booked ones included.
+    var liftCount: Int
+    var deload = false
+    /// `planInputsHash` of the profile. Another profile deals again.
+    var inputsHash = ""
+
+    func kind(on date: Date, calendar: Calendar) -> DayKind? {
+        days.first { calendar.isDate($0.date, inSameDayAs: date) }?.kind
+    }
+
+    func gaveUp(_ date: Date, calendar: Calendar) -> Bool {
+        givenUp.contains { calendar.isDate($0.date, inSameDayAs: date) }
+    }
+}
+
 struct WeekPlan: Codable, Hashable {
     /// Exactly 7 days, contiguous from `days.first.date`.
     var days: [DayPlan]
@@ -361,6 +391,8 @@ struct WeekPlan: Codable, Hashable {
     /// moved session keeps its day after the source day arrives. Optional so
     /// plans saved before the field decode.
     var attendanceMoves: [AttendanceMove]?
+    /// The kinds behind this week. Nil on plans saved before the field.
+    var deal: WeekDeal?
 
     init(days: [DayPlan], generatedAt: Date, inputsHash: String,
          plannerVersion: Int? = Planner.version) {

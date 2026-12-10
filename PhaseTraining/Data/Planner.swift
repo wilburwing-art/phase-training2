@@ -83,14 +83,36 @@ enum Planner {
         // with) the existing feedback / sport-log trim.
         // No phase cap on lift days: SessionMix limits only the SPORT
         // sessions to the phase's dose, and the rest become complement days.
-        let readinessCapped = applyReadinessLiftDayFloor(memory: biased, context: context)
-        func build(_ m: TrainingMemory, _ o: WeekOverrides? = overrides) -> WeekPlan {
-            generateUnbiased(memory: m, overrides: o, routines: routines,
-                             recentlyPicked: recentlyPicked, today: today, calendar: calendar,
-                             context: context, strategy: strategy)
+        var base = applyReadinessLiftDayFloor(memory: biased, context: context)
+        // User model 2.14: after a drag the week keeps the kinds it had. The
+        // held lift target is the one the earlier build ended on, and the days
+        // that build gave up stay given up.
+        let held = heldDeal(overrides: overrides, memory: memory, deloadWeek: deloadWeek,
+                            today: today, calendar: calendar)
+        if let held { base.liftDaysPerWeek = held.liftDaysPerWeek }
+        let firstTarget = base.liftDaysPerWeek
+        let heldGivenUp = (held?.givenUp ?? []).filter { overrides?.booksKind(on: $0.date, calendar: calendar) != true }
+        func dayOff(_ days: [DayPlan]) -> WeekOverrides? {
+            guard !days.isEmpty else { return overrides }
+            var off = overrides ?? WeekOverrides(weekStart: days[0].date)
+            off.unavailableDays.formUnion(days.map { Weekday.from(date: $0.date, calendar: calendar) })
+            return off
         }
-        var base = readinessCapped
-        var plan = build(base)
+        /// The week planned with `givenUp` as rest days.
+        func build(_ m: TrainingMemory, givenUp: [DayPlan]) -> WeekPlan {
+            var deal = held
+            deal?.liftCount -= firstTarget - m.liftDaysPerWeek
+            var built = generateUnbiased(memory: m, overrides: dayOff(givenUp), routines: routines,
+                                         recentlyPicked: recentlyPicked, today: today, calendar: calendar,
+                                         context: context, strategy: strategy, held: deal)
+            for day in givenUp {
+                guard let i = built.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: day.date) }) else { continue }
+                built.days[i] = day
+            }
+            return built
+        }
+        var plan = build(base, givenUp: heldGivenUp)
+        var reserved: [DayPlan] = []
         // Every week keeps a rest day (finding 8). A week the lift and sport
         // days fill is planned again with one lift day fewer, so placement
         // picks the free day and every lift day's index and session count
@@ -101,12 +123,13 @@ enum Planner {
         if !plan.days.contains(where: { $0.kind == .rest }), base.liftDaysPerWeek > 1 {
             var fewer = base
             fewer.liftDaysPerWeek -= 1
-            var retry = build(fewer)
+            var retry = build(fewer, givenUp: heldGivenUp)
             if retry.days.contains(where: { $0.kind == .rest }) {
                 for i in retry.days.indices where retry.days[i].kind == .rest {
                     guard let was = plan.days.first(where: { calendar.isDate($0.date, inSameDayAs: retry.days[i].date) }),
                           was.kind == .lift else { continue }
                     retry.days[i].generatedReason = restReason(was)
+                    reserved.append(retry.days[i])
                 }
                 plan = retry
                 base = fewer
@@ -132,7 +155,8 @@ enum Planner {
         let opensForLift = freeDayRule(overrides: overrides, calendar: calendar)
         let inPeakTaper = peakTaperRule(memory: memory, calendar: calendar)
         func opensForRelocation(_ d: DayPlan) -> Bool { opensForLift(d) && !inPeakTaper(d.date) }
-        var arcDemotion = deloadWeek
+        // A held deal already gave the deload's day up.
+        var arcDemotion = deloadWeek && held == nil
         var givenUp: [DayPlan] = []
         for attempt in 0...3 {
             var passed = plan
@@ -149,19 +173,22 @@ enum Planner {
                         && !keptLifts.contains($0.id)
                 }
             }
-            guard !demoted.isEmpty, attempt < 3 else { plan = passed; break }
+            guard !demoted.isEmpty, attempt < 3 else {
+                passed.deal = recordingRelocations(from: plan, to: passed, calendar: calendar)
+                plan = passed
+                break
+            }
             givenUp += demoted
             arcDemotion = false
             var fewer = base
             fewer.liftDaysPerWeek = max(0, base.liftDaysPerWeek - givenUp.count)
-            var off = overrides ?? WeekOverrides(weekStart: plan.days.first?.date ?? today)
-            off.unavailableDays.formUnion(givenUp.map { Weekday.from(date: $0.date, calendar: calendar) })
-            plan = build(fewer, off)
-            for day in givenUp {
-                guard let i = plan.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: day.date) }) else { continue }
-                plan.days[i] = day
-            }
+            plan = build(fewer, givenUp: heldGivenUp + givenUp)
         }
+        // A build in the loop can place a lift on the reserved day again.
+        let stillReserved = reserved.filter { day in plan.days.contains { $0.id == day.id } }
+        plan.deal?.givenUp = heldGivenUp + stillReserved + givenUp
+        plan.deal?.deload = deloadWeek
+        plan.deal?.inputsHash = memory.planInputsHash
         // Attendance placement moves a lift day and keeps the lift count, so
         // it runs after the loop: inside it, the vacated day would read as a
         // demotion and the week would be planned with one lift fewer.
@@ -173,6 +200,37 @@ enum Planner {
             plan = scaleForDeload(plan: plan)
         }
         return plan
+    }
+
+    /// The held deal, when it still fits: same profile, same deload answer, and
+    /// a kind for every day the user has not booked. A day the user freed
+    /// since (a reset, a removed event) has none, so the week is dealt again.
+    static func heldDeal(overrides: WeekOverrides?, memory: TrainingMemory, deloadWeek: Bool,
+                         today: Date, calendar: Calendar) -> WeekDeal? {
+        guard let overrides, let deal = overrides.heldDeal,
+              deal.inputsHash == memory.planInputsHash, deal.deload == deloadWeek else { return nil }
+        let start = today.startOfTrainingWeek(calendar: calendar)
+        let dates = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+        let fits = dates.allSatisfy {
+            overrides.booksKind(on: $0, calendar: calendar) || deal.gaveUp($0, calendar: calendar)
+                || deal.kind(on: $0, calendar: calendar) != nil
+        }
+        return fits ? deal : nil
+    }
+
+    /// The deal with each lift the CNS budget moved recorded on its new day.
+    private static func recordingRelocations(from plan: WeekPlan, to passed: WeekPlan,
+                                             calendar: Calendar) -> WeekDeal? {
+        guard var deal = passed.deal else { return nil }
+        for lift in plan.days where lift.kind == .lift {
+            guard let moved = passed.days.first(where: { $0.id == lift.id }),
+                  !calendar.isDate(moved.date, inSameDayAs: lift.date),
+                  let a = deal.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: lift.date) }),
+                  let b = deal.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: moved.date) })
+            else { continue }
+            (deal.days[a].kind, deal.days[b].kind) = (deal.days[b].kind, deal.days[a].kind)
+        }
+        return deal
     }
 
     /// Every week keeps at least one rest day: lift plus sport days top out at
@@ -591,7 +649,8 @@ enum Planner {
         today: Date,
         calendar: Calendar,
         context: GeneratorContext = .empty,
-        strategy: GeneratorStrategy = .auto
+        strategy: GeneratorStrategy = .auto,
+        held: WeekDeal? = nil
     ) -> WeekPlan {
         // PR 5 (weekly-coach roadmap) — apply week-level intent dial.
         // `WeekTone` biases intensity and (for `.busy`) compresses session
@@ -688,8 +747,11 @@ enum Planner {
         // spacing from existing lifts when adding.
         let placedLifts = slots.compactMap { $0 }.filter { $0.kind == .lift }.count
         let emptyCount = slots.filter { $0 == nil }.count
-        let usedQueue = Array(queue.prefix(emptyCount))
-        let liftBudget = max(0, min(memory.liftDaysPerWeek - placedLifts, emptyCount))
+        let emptyDates = dates.indices.filter { slots[$0] == nil }.map { dates[$0] }
+        let heldKinds = held.map { deal in emptyDates.compactMap { deal.kind(on: $0, calendar: calendar) } }
+        let usedQueue = heldKinds ?? Array(queue.prefix(emptyCount))
+        let liftTarget = held?.liftCount ?? memory.liftDaysPerWeek
+        let liftBudget = max(0, min(liftTarget - placedLifts, emptyCount))
         let adjustedQueue = adjustForLiftBudget(usedQueue, target: liftBudget)
 
         // Step 6 — walk adjusted queue, fill empty slots.
@@ -810,11 +872,18 @@ enum Planner {
         applyPeakDateTaper(&slots, dates: dates, memory: memory, calendar: calendar)
 
         let days = slots.compactMap { $0 }
-        return WeekPlan(
+        var plan = WeekPlan(
             days: days,
             generatedAt: Date(),
             inputsHash: memory.planInputsHash
         )
+        let dealt = pendingKinds.map(\.kind)
+        plan.deal = WeekDeal(
+            days: emptyDates.enumerated().map { WeekDeal.Day(date: $1, kind: $0 < dealt.count ? dealt[$0] : .rest) },
+            liftDaysPerWeek: memory.liftDaysPerWeek,
+            liftCount: totalLifts
+        )
+        return plan
     }
 
     // MARK: - Day-override slot
@@ -1209,6 +1278,9 @@ enum Planner {
         let alreadyBooked: Set<String> = Set(
             (overrides?.events ?? [])
                 .compactMap { $0.sport?.slug }
+        ).union(
+            // A promoted day the user dragged is pinned, not an event.
+            slots.compactMap { $0 }.filter { $0.protected && $0.kind == .sport }.compactMap { $0.sport?.slug }
         )
 
         for (sport, _) in candidates {

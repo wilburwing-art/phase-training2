@@ -216,6 +216,130 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertEqual(store.plan?.days.map(\.title), kindOnly.plan?.days.map(\.title))
     }
 
+    private func sportMemory(_ slug: String, _ season: SeasonPhase, lifts: Int) throws -> TrainingMemory {
+        let sport = try XCTUnwrap(Sport.resolve(slug: slug))
+        var m = gymMemory()
+        m.primarySport = sport
+        m.sports = [sport]
+        m.seasonsBySport = [sport: season]
+        m.defaultSeason = season
+        m.liftDaysPerWeek = lifts
+        m.onboardedAt = monday()
+        m.phaseStartedAt = monday()
+        return m
+    }
+
+    /// Days outside `dragged` whose kind differs, as "0 lift->rest".
+    private func changed(_ before: [DayPlan], _ after: [DayPlan], except dragged: Set<Int>) -> [String] {
+        before.indices.filter { !dragged.contains($0) && before[$0].kind != after[$0].kind }
+            .map { "\($0) \(before[$0].kind)->\(after[$0].kind)" }
+    }
+
+    /// User model 2.14: the week found in 2.11. The rebuild dealt the shape
+    /// again over the undragged days, so Thursday's sport moved to the weekend.
+    func test_swap_leavesUndraggedSportDaysAlone() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        XCTAssertEqual(days.map(\.kind), [.sport, .lift, .rest, .sport, .rest, .lift, .rest])
+
+        store.swap(sourceDate: days[1].date, targetDate: days[4].date, memory: memory, today: monday())
+
+        let want: [DayKind] = [.sport, .rest, .rest, .sport, .lift, .lift, .rest]
+        XCTAssertEqual(store.plan?.days.map(\.kind), want)
+        _ = store.generate(from: memory, today: monday())
+        XCTAssertEqual(store.plan?.days.map(\.kind), want, "the next rebuild dealt the week again")
+    }
+
+    /// Every lift dragged onto every rest day, deload weeks included, then a
+    /// second drag: no other day changes and the lift count holds. Skips a
+    /// drag that leaves three hard days in a row, which the CNS budget fixes.
+    func test_swap_changesOnlyTheDraggedDays() throws {
+        var drags = 0
+        var failures: [String] = []
+        for slug in ["trail-running", "alpine-skiing", "climbing"] {
+            for season in [SeasonPhase.offSeason, .preSeason, .inSeason] {
+                for lifts in 2...5 {
+                    for deload in [false, true] {
+                        let memory = try sportMemory(slug, season, lifts: lifts)
+                        func fresh() -> PlanStore {
+                            let store = makeStore()
+                            if deload { store.overrides.arcDeload = .applied }
+                            _ = store.generate(from: memory, today: monday())
+                            return store
+                        }
+                        let first = try XCTUnwrap(fresh().plan).days
+                        for s in first.indices where first[s].kind == .lift {
+                            for t in first.indices where first[t].kind == .rest {
+                                var dropped = try XCTUnwrap(fresh().plan)
+                                dropped.days.swapAt(s, t)
+                                (dropped.days[s].date, dropped.days[t].date) = (first[s].date, first[t].date)
+                                guard !CNSBudgetEngine.violates(dropped) else { continue }
+                                let store = fresh()
+                                store.swap(sourceDate: first[s].date, targetDate: first[t].date, memory: memory, today: monday())
+                                drags += 1
+                                let label = "\(slug) \(season) \(lifts) lifts deload \(deload) \(s)->\(t)"
+                                let after = try XCTUnwrap(store.plan).days
+                                let diff = changed(first, after, except: [s, t])
+                                if !diff.isEmpty { failures.append("\(label): \(diff)") }
+                                if after[s].kind != .rest || after[t].kind != .lift { failures.append("\(label): drag lost") }
+
+                                // Back again: the week it started as.
+                                store.swap(sourceDate: first[t].date, targetDate: first[s].date, memory: memory, today: monday())
+                                let back = changed(first, try XCTUnwrap(store.plan).days, except: [])
+                                if !back.isEmpty { failures.append("\(label), back: \(back)") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(drags, 100)
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) of \(drags) drags:\n" + failures.prefix(20).joined(separator: "\n"))
+    }
+
+    /// A profile edit still plans a new week around the dragged days, and a
+    /// reset day is dealt again.
+    func test_swap_heldWeekYieldsToAProfileEditAndAReset() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        let days = store.generate(from: memory, today: monday()).days
+        store.swap(sourceDate: days[1].date, targetDate: days[4].date, memory: memory, today: monday())
+
+        var more = memory
+        more.liftDaysPerWeek = 3
+        XCTAssertEqual(store.generate(from: more, today: monday()).days.filter { $0.kind == .lift }.count, 3)
+
+        store.updateOverrides(memory: memory, today: monday()) { o in
+            o.clearDate(days[1].date)
+            o.clearDate(days[4].date)
+        }
+        XCTAssertEqual(store.plan?.days.map(\.kind), days.map(\.kind))
+    }
+
+    /// Overrides and plans saved before 2.14 decode without the new fields.
+    func test_heldDeal_legacyPayloadsDecode() throws {
+        let memory = skiMemory()
+        let store = makeStore()
+        _ = store.generate(from: memory, today: monday())
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .secondsSince1970
+        func without(_ key: String, _ data: Data) throws -> Data {
+            var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            json.removeValue(forKey: key)
+            return try JSONSerialization.data(withJSONObject: json)
+        }
+        let plan = try dec.decode(WeekPlan.self, from: without("deal", planEncoder().encode(XCTUnwrap(store.plan))))
+        XCTAssertNil(plan.deal)
+        XCTAssertEqual(plan.days.count, 7)
+        var o = store.overrides
+        o.heldDeal = store.plan?.deal
+        o.weekTone = .busy
+        let old = try dec.decode(WeekOverrides.self, from: without("heldDeal", planEncoder().encode(o)))
+        XCTAssertNil(old.heldDeal)
+        XCTAssertEqual(old.weekTone, .busy)
+    }
+
     /// 2026-11c 5.4: the `--seed-missed-consolidation-demo` week (persisted
     /// plan, lift days titled by focus, no lift index), then a lift moved onto
     /// a rest day. The move regenerates the week, so with no primary sport

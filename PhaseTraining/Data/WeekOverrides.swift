@@ -286,6 +286,11 @@ struct WeekOverrides: Codable {
     /// week rollover replaces the whole struct, which is the reset it needs.
     /// MUST stay Optional (weekTone pattern), see displacedPlanByDate.
     var arcDeload: ArcDeloadChoice?
+    /// The week's day kinds when the user last dragged a day (user model
+    /// 2.14). The Planner deals them again instead of a new week, and ignores
+    /// them when the profile changed or a day has no kind here.
+    /// MUST stay Optional (weekTone pattern), see displacedPlanByDate.
+    var heldDeal: WeekDeal?
 
     init(weekStart: Date) {
         self.weekStart = weekStart
@@ -308,6 +313,26 @@ extension WeekOverrides {
             return true
         }
         return customRoutineByDate.keys.contains(where: { calendar.isDate($0, inSameDayAs: date) })
+    }
+
+    /// Whether an event, a day off or a day override decides `date`'s kind,
+    /// so the planner's deal does not.
+    func booksKind(on date: Date, calendar: Calendar = .current) -> Bool {
+        unavailableDays.contains(Weekday.from(date: date, calendar: calendar))
+            || !events(on: date, calendar: calendar).isEmpty
+            || override(on: date, calendar: calendar) != nil
+    }
+
+    /// Lift days a week with these overrides holds when the other days keep
+    /// `deal`'s kinds. Reads a day in the planner's order: event, day off,
+    /// override, deal.
+    func liftCount(with deal: WeekDeal, on dates: [Date], calendar: Calendar = .current) -> Int {
+        dates.filter { date in
+            if let event = events(on: date, calendar: calendar).first { return event.kind == .outOfTown }
+            if unavailableDays.contains(Weekday.from(date: date, calendar: calendar)) { return false }
+            if let override = override(on: date, calendar: calendar) { return override.asKind == .lift }
+            return !deal.gaveUp(date, calendar: calendar) && deal.kind(on: date, calendar: calendar) == .lift
+        }.count
     }
 
     /// CustomRoutine.id selected for `date`, if any.
