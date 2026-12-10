@@ -265,8 +265,7 @@ final class AdherenceModelTests: XCTestCase {
 
     // MARK: - 7. Block week
 
-    /// PlanArc.bestByWeek keys snapshots by `Calendar.current` (PlanArc.swift:170),
-    /// so the streak lookup only lines up when the passed calendar shares its zone.
+    /// Monday-first Gregorian in the local zone.
     private let local: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone.current

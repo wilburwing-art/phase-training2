@@ -163,7 +163,8 @@ struct WeekShape: Hashable {
 
     init(snapshot: WeekPlanSnapshot,
          sessions: [SavedSession],
-         calendar: Calendar = .current) {
+         calendar: Calendar = .current,
+         now: Date = Date()) {
         self.weekStart = snapshot.weekStart
         self.plannedLiftDays = snapshot.plannedLiftDays
         self.plannedSportDays = snapshot.plannedSportDays
@@ -188,7 +189,7 @@ struct WeekShape: Hashable {
                 case .sport: sportDone += 1
                 default:     break
                 }
-            } else if d <= calendar.startOfDay(for: Date()) {
+            } else if d <= calendar.startOfDay(for: now) {
                 missed.append(d)
             }
         }

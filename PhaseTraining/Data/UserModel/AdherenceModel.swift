@@ -127,7 +127,7 @@ struct AdherenceModel: Equatable {
 
         // Planned length per day from the week's snapshot, if it has one.
         var snapshotMinutes: [Date: Int] = [:]
-        for snap in PlanArc.bestByWeek(snapshots).values {
+        for snap in PlanArc.bestByWeek(snapshots, calendar: calendar).values {
             let weekStart = calendar.startOfDay(for: snap.weekStart)
             let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
             for day in snap.plan.days {

@@ -22,7 +22,8 @@ final class PlanArcTests: XCTestCase {
     private var cal: Calendar { Calendar.current.mondayFirst }
 
     /// Monday 2026-05-11 00:00 local.
-    private func monday(_ weekOffset: Int = 0) -> Date {
+    private func monday(_ weekOffset: Int = 0, in cal: Calendar? = nil) -> Date {
+        let cal = cal ?? self.cal
         var c = DateComponents()
         c.year = 2026; c.month = 5; c.day = 11
         let base = cal.date(from: c)!
@@ -31,7 +32,9 @@ final class PlanArcTests: XCTestCase {
 
     /// A plan snapshot for a week: `lifts` planned lift days, sessions
     /// recorded for `done` distinct days.
-    private func snapshot(weekStart: Date, lifts: Int, done: Int) -> (WeekPlanSnapshot, [SavedSession]) {
+    private func snapshot(weekStart: Date, lifts: Int, done: Int,
+                          in cal: Calendar? = nil) -> (WeekPlanSnapshot, [SavedSession]) {
+        let cal = cal ?? self.cal
         precondition(lifts <= 7)
         var kinds: [DayKind] = Array(repeating: .lift, count: lifts)
         kinds += Array(repeating: .rest, count: 7 - lifts)
@@ -161,6 +164,32 @@ final class PlanArcTests: XCTestCase {
                                           currentWeekStart: monday(0),
                                           calendar: cal),
             1)
+    }
+
+    /// Snapshots keyed in one time zone and looked up in another never match.
+    /// Asia/Kathmandu's +5:45 offset keeps its midnights off every whole-hour
+    /// zone the test host might run in.
+    func test_consecutiveBuildWeeks_usesTheCallersTimeZone() {
+        let zone = TimeZone.current.identifier == "Asia/Kathmandu" ? "Pacific/Honolulu" : "Asia/Kathmandu"
+        var other = Calendar(identifier: .gregorian)
+        other.timeZone = TimeZone(identifier: zone)!
+        other.firstWeekday = 2
+        var snapshots: [WeekPlanSnapshot] = []
+        var sessions: [SavedSession] = []
+        for w in [-3, -2, -1] {
+            let (s, ss) = snapshot(weekStart: monday(w, in: other), lifts: 4, done: 4, in: other)
+            snapshots.append(s)
+            sessions += ss
+        }
+        XCTAssertEqual(
+            PlanArc.consecutiveBuildWeeks(snapshots: snapshots,
+                                          sessions: sessions,
+                                          currentWeekStart: monday(0, in: other),
+                                          calendar: other),
+            3)
+        XCTAssertEqual(PlanArc.signal(snapshots: snapshots, sessions: sessions,
+                                      currentWeekStart: monday(0, in: other), calendar: other),
+                       .deload)
     }
 
     // MARK: - Deload decision

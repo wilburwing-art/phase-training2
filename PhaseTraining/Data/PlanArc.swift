@@ -110,7 +110,7 @@ enum PlanArc {
                                       currentWeekStart: Date,
                                       calendar: Calendar = .current) -> Int {
         let mondayCal = calendar.mondayFirst
-        let byWeek = Self.bestByWeek(snapshots)
+        let byWeek = Self.bestByWeek(snapshots, calendar: mondayCal)
         // Most recent snapshot strictly before the current week.
         var cursor = previousWeekStart(currentWeekStart, calendar: mondayCal)
         var streak = 0
@@ -142,7 +142,7 @@ enum PlanArc {
         // Condition 3 — need at least the deload candidate + its 3 build
         // weeks... realistically: fewer than 3 snapshots can't produce a
         // 3-streak anyway, but state the guard so the intent is explicit.
-        guard Self.bestByWeek(snapshots).count >= buildWeeksBeforeDeload else {
+        guard Self.bestByWeek(snapshots, calendar: mondayCal).count >= buildWeeksBeforeDeload else {
             return .none
         }
         // Condition 2 — cooldown.
@@ -163,11 +163,13 @@ enum PlanArc {
     // MARK: - Helpers
 
     /// Dedupe snapshots by weekStart (latest capturedAt wins), keyed by
-    /// weekStart normalized to start-of-day.
-    static func bestByWeek(_ snapshots: [WeekPlanSnapshot]) -> [Date: WeekPlanSnapshot] {
+    /// weekStart normalized to start-of-day in `calendar`, the same calendar
+    /// the caller looks the keys up with.
+    static func bestByWeek(_ snapshots: [WeekPlanSnapshot],
+                           calendar: Calendar) -> [Date: WeekPlanSnapshot] {
         var out: [Date: WeekPlanSnapshot] = [:]
         for snap in snapshots {
-            let key = Calendar.current.startOfDay(for: snap.weekStart)
+            let key = calendar.startOfDay(for: snap.weekStart)
             if let existing = out[key], existing.capturedAt >= snap.capturedAt { continue }
             out[key] = snap
         }
