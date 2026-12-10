@@ -622,6 +622,19 @@ final class PlanStore: ObservableObject {
         return diff
     }
 
+    /// Commit a coach workout card to its day's workout as it stands now, for
+    /// the same reason as the week card above (user model 2.23). Returns the
+    /// diff that was saved. Nil when the day has no workout or nothing would
+    /// change.
+    @discardableResult
+    func applyAccepted(_ proposal: CoachWorkoutProposal) -> WorkoutDiff? {
+        guard let date = DayKeyFormatter.iso.date(from: proposal.dateString),
+              let workout = plan?.days.first(where: { Calendar.current.isDate($0.date, inSameDayAs: date) })?
+                  .generatedWorkout else { return nil }
+        let diff = WorkoutDiffBuilder.diff(for: proposal, workout: workout)
+        return applyWorkoutDiff(diff, on: date) ? diff : nil
+    }
+
     /// Phase 13d: swap in a new generated workout on the day matching
     /// `date`. Returns false if no plan or the day isn't found. Caller must
     /// pre-check SessionStore.active to avoid trampling logged sets.

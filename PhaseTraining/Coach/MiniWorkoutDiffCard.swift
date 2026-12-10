@@ -3,7 +3,8 @@
 // Sibling to MiniPlanDiffCard. Renders below the assistant bubble that
 // produced a propose_workout_changes call. Resolves the proposal against
 // today's DayPlan.generatedWorkout, shows changed exercises before/after,
-// and routes Apply through PlanStore.applyWorkoutDiff.
+// and routes Apply through PlanStore.applyAccepted(_:), which builds the diff
+// again from the workout as it stands.
 //
 // Refuses to apply when SessionStore has an active session — the user is
 // already logging and we'd lose their sets.
@@ -54,6 +55,7 @@ struct MiniWorkoutDiffCard: View {
             }
         }
         .onAppear(perform: resolve)
+        .onChange(of: planStore.plan) { resolve() }
     }
 
     // MARK: - Pieces
@@ -113,24 +115,28 @@ struct MiniWorkoutDiffCard: View {
         return true
     }
 
-    /// Same early-bail its sibling MiniPlanDiffCard documents as a build-60
-    /// watchdog fix — this card never had it. In a LazyVStack `onAppear`
-    /// re-fires after scrolling away and back, so POST-apply it recomputed the
-    /// diff against the already-mutated workout, got isNoop, and rendered
-    /// "(No matching exercises in today's workout — nothing to change.)"
-    /// underneath an APPLIED header.
+    /// Resolves once per workout, as MiniPlanDiffCard does per plan. A pending
+    /// card resolves again when the day's workout changed under it. A settled
+    /// card keeps what it showed: `onAppear` re-fires after scrolling away and
+    /// back, and a diff against the already-edited workout is a no-op.
     private func resolve() {
-        guard diff == nil, resolutionNote == nil else { return }
+        if diff != nil || resolutionNote != nil {
+            guard proposal.status == .pending, !isApplying else { return }
+        }
         guard let plan = planStore.plan,
               let target = Self.isoDay.date(from: proposal.dateString) else {
+            diff = nil
             resolutionNote = "No active plan to edit."
             return
         }
         guard let day = plan.days.first(where: { Calendar.current.isDate($0.date, inSameDayAs: target) }),
               let workout = day.generatedWorkout else {
+            diff = nil
             resolutionNote = "That day doesn't have a generated workout to edit."
             return
         }
+        resolutionNote = nil
+        if let shown = diff, shown.before == workout { return }
         diff = WorkoutDiffBuilder.diff(for: proposal, workout: workout)
     }
 
@@ -138,22 +144,24 @@ struct MiniWorkoutDiffCard: View {
         // Double-tap guard. MiniMemoryDiffCard documents why this is needed —
         // the captured `proposal` is a render-time snapshot that still reads
         // .pending on a second tap — but neither this card nor MiniPlanDiffCard
-        // had it, so a fast double-tap fired applyWorkoutDiff and the haptic
+        // had it, so a fast double-tap fired the apply and the haptic
         // twice.
         guard !isApplying else { return }
         isApplying = true
-        guard let diff = diff, let target = Self.isoDay.date(from: proposal.dateString) else { return }
-        let planOk = planStore.applyWorkoutDiff(diff, on: target)
+        guard let applied = planStore.applyAccepted(proposal) else {
+            isApplying = false
+            resolve()
+            return
+        }
+        diff = applied
         // If the user has already started the session, mirror the edit into
         // the live ActiveSession so they don't have to restart.
         if sessionStore.active != nil {
-            sessionStore.applyWorkoutDiffToActiveSession(diff)
+            sessionStore.applyWorkoutDiffToActiveSession(applied)
         }
-        if planOk || sessionStore.active != nil {
-            conv.setWorkoutProposalStatus(messageId: messageId, .applied)
-            let haptic = UIImpactFeedbackGenerator(style: .medium)
-            haptic.impactOccurred()
-        }
+        conv.setWorkoutProposalStatus(messageId: messageId, .applied)
+        let haptic = UIImpactFeedbackGenerator(style: .medium)
+        haptic.impactOccurred()
     }
 
     private func reject() {

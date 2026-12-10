@@ -413,6 +413,52 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertTrue(store.overrides.dayOverrides.isEmpty)
     }
 
+    // MARK: - 2.23 A coach workout card applies to the workout as it stands
+
+    /// A lift day with two exercises to edit, and a pending card on the first.
+    private func pendingWorkoutCard(
+        in store: PlanStore
+    ) throws -> (proposal: CoachWorkoutProposal, date: Date, other: WorkoutChange) {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        _ = store.generate(from: memory, today: monday())
+        let lift = try XCTUnwrap(store.plan?.days.first { $0.kind == .lift })
+        let rows = try XCTUnwrap(lift.generatedWorkout).exercises
+        XCTAssertGreaterThan(rows.count, 1)
+        let proposal = CoachWorkoutProposal(
+            dateString: DayKeyFormatter.iso.string(from: lift.date),
+            changes: [WorkoutChange(op: "adjust", exerciseName: rows[0].name, sets: rows[0].sets + 2)])
+        return (proposal, lift.date,
+                WorkoutChange(op: "swap", fromName: rows[1].name, toName: "Test Carry"))
+    }
+
+    func test_acceptedWorkoutProposal_keepsASwapMadeWhileItWasPending() throws {
+        let store = makeStore()
+        let card = try pendingWorkoutCard(in: store)
+        let shown = try XCTUnwrap(day(store, card.date)?.generatedWorkout)
+        let swap = CoachWorkoutProposal(dateString: card.proposal.dateString, changes: [card.other])
+        XCTAssertTrue(store.applyWorkoutDiff(WorkoutDiffBuilder.diff(for: swap, workout: shown), on: card.date))
+        XCTAssertNotNil(store.applyAccepted(card.proposal))
+
+        let rows = try XCTUnwrap(day(store, card.date)?.generatedWorkout).exercises
+        XCTAssertEqual(rows[1].name, "Test Carry", "the swap made while the card waited")
+        XCTAssertEqual(rows[0].sets, shown.exercises[0].sets + 2, "the card's own change")
+    }
+
+    /// The lift moved away while the card waited: Apply must not put its
+    /// workout back on the day it left.
+    func test_acceptedWorkoutProposal_leavesADayThatLostItsWorkoutAlone() throws {
+        let store = makeStore()
+        let card = try pendingWorkoutCard(in: store)
+        var plan = try XCTUnwrap(store.plan)
+        let idx = try XCTUnwrap(plan.days.firstIndex { Calendar.current.isDate($0.date, inSameDayAs: card.date) })
+        plan.days[idx].kind = .rest
+        plan.days[idx].generatedWorkout = nil
+        store.setPlan(plan)
+
+        XCTAssertNil(store.applyAccepted(card.proposal))
+        XCTAssertNil(day(store, card.date)?.generatedWorkout)
+    }
+
     // MARK: - 2.19 A coach card applies to the week as it stands
 
     /// The card is on screen while the user drags another day. The rebuild
