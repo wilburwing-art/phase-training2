@@ -77,23 +77,97 @@ extension PlanStore {
     func applyMissedReshuffle(_ diff: PlanDiff,
                               missedDate: Date,
                               now: Date = Date()) {
+        commitMissedReshuffle(diff, missedDate: missedDate, now: now, auto: false)
+    }
+
+    /// Resolve every pending missed LIFT day without a tap (user model 2.2).
+    /// Each miss, oldest first, is re-proposed against the plan as the
+    /// previous move left it. A proposal is applied through the same path as
+    /// the check-in's accept; no proposal (drop rule, the 2/week cap, no
+    /// valid target) logs `.dropped`. Sport days stay pending for the
+    /// check-in. Returns the entries written by this call.
+    @discardableResult
+    func autoApplyMissedReshuffles(now: Date = Date()) -> [MissedWorkoutEntry] {
+        guard plan != nil, sessionStore?.active == nil else { return [] }
+        let misses = pendingMissedWorkouts(now: now)
+            .filter { $0.kind == .lift }
+            .sorted { $0.date < $1.date }
+        var written: [MissedWorkoutEntry] = []
+        for miss in misses {
+            if let diff = proposeMissedReshuffle(missedDate: miss.date, now: now) {
+                if let entry = commitMissedReshuffle(diff, missedDate: miss.date, now: now, auto: true) {
+                    written.append(entry)
+                }
+            } else if let day = plan?.days.first(where: {
+                Calendar.current.isDate($0.date, inSameDayAs: miss.date)
+            }) {
+                written.append(recordMiss(date: day.date, kind: day.kind, title: day.title,
+                                          resolution: .dropped, now: now,
+                                          auto: MissedWorkoutEntry.AutoResolution(movedDayId: nil)))
+            }
+        }
+        return written
+    }
+
+    /// Put an auto-moved day back on its missed date and the rest day back on
+    /// the target (user model 2.2). Refused, with nothing changed, unless the
+    /// entry is an un-undone auto move, no session is active, the moved day
+    /// still sits on its target, and the target is today or later. The entry
+    /// stays logged as `.userDismissed`, so the date is not offered or moved
+    /// again; the reshuffle it used is refunded.
+    @discardableResult
+    func undoAutoReshuffle(entryId: UUID, now: Date = Date()) -> Bool {
+        let cal = Calendar.current
+        guard let idx = missedWorkouts.firstIndex(where: { $0.id == entryId }) else { return false }
+        let entry = missedWorkouts[idx]
+        guard let auto = entry.auto, let movedDayId = auto.movedDayId, auto.undoneAt == nil,
+              case .reshuffledTo(let to) = entry.resolution else { return false }
+        guard sessionStore?.active == nil else { return false }
+        guard let plan,
+              plan.days.contains(where: { $0.id == movedDayId && cal.isDate($0.date, inSameDayAs: to) }),
+              cal.startOfDay(for: to) >= cal.startOfDay(for: now) else { return false }
+        guard let diff = propose([.move(dayId: movedDayId, toDate: entry.date)],
+                                 reasoning: "Undo automatic move") else { return false }
+        apply(diff)
+
+        var undone = entry
+        undone.resolution = .userDismissed
+        undone.auto?.undoneAt = now
+        missedWorkouts[idx] = undone
+        saveMissedWorkouts()
+
+        midWeekReshuffleCount = max(0, midWeekReshuffleCount - 1)
+        saveReshuffleCount(now: now)
+        return true
+    }
+
+    /// The one apply path for a missed-day reshuffle, shared by the check-in
+    /// accept and the foreground autopilot: apply, log, count. `auto` stamps
+    /// the entry with the moved day's id so the move can be undone.
+    @discardableResult
+    private func commitMissedReshuffle(_ diff: PlanDiff,
+                                       missedDate: Date,
+                                       now: Date,
+                                       auto: Bool) -> MissedWorkoutEntry? {
         guard let day = plan?.days.first(where: {
             Calendar.current.isDate($0.date, inSameDayAs: missedDate)
-        }) else { return }
+        }) else { return nil }
         // The move targets the date that day-id now lives at, which is
         // the "to" date of the .move edit in the diff. Pull it out so
         // we can record the resolution.
-        let newDate: Date? = diff.edits.compactMap { edit -> Date? in
-            if case .move(_, let toDate) = edit { return toDate }
+        let move: (id: UUID, toDate: Date)? = diff.edits.compactMap { edit -> (id: UUID, toDate: Date)? in
+            if case .move(let id, let toDate) = edit { return (id, toDate) }
             return nil
         }.first
 
         apply(diff)
-        let resolution: MissResolution = newDate.map { .reshuffledTo($0) } ?? .dropped
-        recordMiss(date: day.date, kind: day.kind, title: day.title,
-                   resolution: resolution, now: now)
+        let resolution: MissResolution = move.map { .reshuffledTo($0.toDate) } ?? .dropped
+        let entry = recordMiss(date: day.date, kind: day.kind, title: day.title,
+                               resolution: resolution, now: now,
+                               auto: auto ? MissedWorkoutEntry.AutoResolution(movedDayId: move?.id) : nil)
         midWeekReshuffleCount += 1
         saveReshuffleCount(now: now)
+        return entry
     }
 
     /// Log a miss without applying any plan changes. Used for the
@@ -126,27 +200,32 @@ extension PlanStore {
 
     /// Persist a MissedWorkoutEntry. Removes any existing entry for
     /// the same date (idempotent on re-detection).
+    @discardableResult
     private func recordMiss(date: Date,
                             kind: DayKind,
                             title: String,
                             resolution: MissResolution,
-                            now: Date = Date()) {
+                            now: Date = Date(),
+                            auto: MissedWorkoutEntry.AutoResolution? = nil) -> MissedWorkoutEntry {
         var next = missedWorkouts.filter {
             !Calendar.current.isDate($0.date, inSameDayAs: date)
         }
-        next.append(MissedWorkoutEntry(
+        let entry = MissedWorkoutEntry(
             date: Calendar.current.startOfDay(for: date),
             plannedKind: kind,
             plannedTitle: title,
             resolution: resolution,
-            loggedAt: now
-        ))
+            loggedAt: now,
+            auto: auto
+        )
+        next.append(entry)
         // Trim 90-day window
         let cutoff = now.addingTimeInterval(-Double(Self.planOverridesRetentionDays) * 86_400)
         missedWorkouts = next
             .filter { $0.loggedAt >= cutoff }
             .sorted { $0.date > $1.date }
         saveMissedWorkouts()
+        return entry
     }
 }
 

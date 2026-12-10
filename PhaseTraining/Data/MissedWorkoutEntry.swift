@@ -62,13 +62,27 @@ struct MissedWorkoutEntry: Codable, Identifiable, Hashable {
     var resolution: MissResolution
     var loggedAt: Date
 
+    /// Set when the foreground autopilot resolved this miss without a tap
+    /// (user model 2.2). nil on entries the user resolved in the check-in and on
+    /// every entry written before this build.
+    struct AutoResolution: Codable, Hashable {
+        /// The moved DayPlan's id. nil when the autopilot logged a drop.
+        var movedDayId: UUID?
+        /// Set when the user undid the move. The entry's resolution then reads
+        /// `.userDismissed`.
+        var undoneAt: Date?
+    }
+    var auto: AutoResolution?
+
     init(date: Date, plannedKind: DayKind, plannedTitle: String?,
-         resolution: MissResolution, loggedAt: Date = Date()) {
+         resolution: MissResolution, loggedAt: Date = Date(),
+         auto: AutoResolution? = nil) {
         self.id = UUID()
         self.date = date
         self.plannedKind = plannedKind
         self.plannedTitle = plannedTitle
         self.resolution = resolution
         self.loggedAt = loggedAt
+        self.auto = auto
     }
 }

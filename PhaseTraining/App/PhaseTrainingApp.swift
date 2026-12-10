@@ -827,6 +827,11 @@ struct PhaseTrainingApp: App {
                         // the days whose recovery stamp is stale rebuild;
                         // skipped mid-session.
                         if memory.isOnboarded {
+                            // A missed lift day moves before recovery runs:
+                            // recovery rebuilds future lift days, so the moved
+                            // day has to be in its new slot first or it skips
+                            // that rebuild. Sport days stay in the check-in.
+                            plan.autoApplyMissedReshuffles()
                             plan.applyRecovery(memory: memory.memory)
                         }
                         Task {
