@@ -415,6 +415,37 @@ final class TestWeekPlannerTests: XCTestCase {
         XCTAssertFalse(plan.days.contains { $0.routineId.map(testRoutineIds.contains) == true })
     }
 
+    func test_chooseArcDeload_testWeekFromAppliedServesTests() {
+        let store = makeStore()
+        _ = store.generate(from: storeMemory(optIn: false), today: monday(0))
+        XCTAssertEqual(store.overrides.arcDeload, .applied)
+
+        let optedIn = storeMemory(optIn: true)
+        store.chooseArcDeload(.testWeek, memory: optedIn, today: monday(0))
+
+        XCTAssertEqual(store.overrides.arcDeload, .testWeek)
+        XCTAssertTrue(store.isArcDeloadWeek)
+        let testDays = store.plan?.days.filter { $0.routineId.map(testRoutineIds.contains) == true } ?? []
+        XCTAssertFalse(testDays.isEmpty, "a test-week routine should sit on a main-lift day")
+        XCTAssertTrue(testDays.allSatisfy { $0.kind == .lift })
+    }
+
+    func test_chooseArcDeload_appliedFromTestWeekServesNone() {
+        let store = makeStore()
+        let optedIn = storeMemory(optIn: true)
+        _ = store.generate(from: optedIn, today: monday(0))
+        XCTAssertEqual(store.overrides.arcDeload, .testWeek)
+
+        store.chooseArcDeload(.applied, memory: optedIn, today: monday(0))
+
+        XCTAssertEqual(store.overrides.arcDeload, .applied)
+        XCTAssertTrue(store.isArcDeloadWeek)
+        let plan = store.plan
+        XCTAssertNotNil(plan)
+        XCTAssertFalse(plan?.days.contains { $0.routineId.map(testRoutineIds.contains) == true } ?? true)
+        XCTAssertFalse(plan?.days.contains { $0.generatedWorkout?.authoredRoutineId.map(testRoutineIds.contains) == true } ?? true)
+    }
+
     // MARK: - TrainingMemory
 
     func test_trainingMemory_oldPayloadDecodesOptedOut() throws {

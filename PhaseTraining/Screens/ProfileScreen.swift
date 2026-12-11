@@ -147,6 +147,26 @@ struct ProfileScreen: View {
                                     value: goalsSummary,
                                     icon: "target",
                                     action: { presentingGoalPicker = true })
+                        Toggle(isOn: Binding(
+                            get: { store.memory.testWeeksOptIn },
+                            set: { newValue in store.update { $0.testWeeksOptIn = newValue } }
+                        )) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Test weeks")
+                                    .styled(.body)
+                                    .foregroundStyle(Color.ink)
+                                Text("Deload weeks test your main lifts")
+                                    .font(.monoXS)
+                                    .foregroundStyle(Color.ink3)
+                            }
+                        }
+                        .tint(Color.accent)
+                        .accessibilityIdentifier("profile-test-weeks-toggle")
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .background(Color.surface)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 0.5))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
 
                     settingsGroup("BODY") {

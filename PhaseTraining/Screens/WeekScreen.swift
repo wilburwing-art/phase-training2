@@ -177,7 +177,10 @@ struct WeekScreen: View {
 
             if planStore.isArcDeloadWeek {
                 ArcDeloadBanner(
-                    onDecline: { planStore.declineArcDeload(memory: memory.memory) }
+                    choice: planStore.overrides.arcDeload,
+                    offersTestWeek: memory.memory.testWeeksOptIn,
+                    onDecline: { planStore.declineArcDeload(memory: memory.memory) },
+                    onChoose: { planStore.chooseArcDeload($0, memory: memory.memory) }
                 )
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -359,11 +362,19 @@ struct WeekScreen: View {
 /// the lifter declines; picking the Recovery tone is the way back to the light
 /// week.
 private struct ArcDeloadBanner: View {
+    let choice: ArcDeloadChoice?
+    let offersTestWeek: Bool
     let onDecline: () -> Void
+    let onChoose: (ArcDeloadChoice) -> Void
+
+    private var isTestWeek: Bool { choice == .testWeek }
+    private var showsChoice: Bool { offersTestWeek || isTestWeek }
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("Three hard weeks in a row, so this week is lighter")
+            Text(isTestWeek
+                 ? "Three hard weeks in a row, so this week tests your main lifts"
+                 : "Three hard weeks in a row, so this week is lighter")
                 .styled(.monoXS)
                 .foregroundStyle(Color.ink)
                 .lineLimit(2)
@@ -383,6 +394,24 @@ private struct ArcDeloadBanner: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Train normally this week")
             .accessibilityIdentifier("arc-deload-decline")
+
+            if showsChoice {
+                Button(action: { onChoose(isTestWeek ? .applied : .testWeek) }) {
+                    Text(isTestWeek ? "Light week" : "Test week")
+                        .styled(.monoXS)
+                        .foregroundStyle(Color.ink)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(Color.line, lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isTestWeek ? "Make this a light week instead"
+                                               : "Test your main lifts this week")
+                .accessibilityIdentifier(isTestWeek ? "arc-deload-light-week" : "arc-deload-test-week")
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)

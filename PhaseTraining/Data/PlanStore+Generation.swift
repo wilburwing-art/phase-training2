@@ -40,6 +40,11 @@ extension PlanStore {
         updateOverrides(memory: memory, today: today) { $0.arcDeload = .declined }
     }
 
+    /// Switches the arc week between the light week and the test week.
+    func chooseArcDeload(_ choice: ArcDeloadChoice, memory: TrainingMemory, today: Date = Date()) {
+        updateOverrides(memory: memory, today: today) { $0.arcDeload = choice }
+    }
+
     func generate(from memory: TrainingMemory, today: Date = Date()) -> WeekPlan {
         let routines = CoachDatabase.shared.listRoutines()
         let context = buildGeneratorContext(memory: memory, today: today)
