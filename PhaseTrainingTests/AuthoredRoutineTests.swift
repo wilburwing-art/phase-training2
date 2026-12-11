@@ -63,6 +63,55 @@ final class AuthoredRoutineTests: XCTestCase {
         }
     }
 
+    /// User model 3.1. The test-week sessions belong to the opt-in test week
+    /// (3.2), so no sport and phase may pick one for a normal lift day.
+    func testSelectNeverServesATestWeekRoutine() {
+        let db = CoachDatabase.shared
+        let testIds = Set(db.listRoutines().filter { $0.slug.hasPrefix("test-week-") }.map(\.id))
+        XCTAssertEqual(testIds.count, 5)
+
+        let sports = Set(db.sportCategoryRows().map(\.slug)).union(SportProfile.table.keys)
+        XCTAssertTrue(sports.contains("climbing"))
+        for sport in sports {
+            // Every phase label at once: the widest pool any fallback reads.
+            let widest = db.authoredRoutineIds(
+                sportSlug: sport, phaseLabels: AuthoredRoutineSelector.allPhaseLabels)
+            XCTAssertTrue(testIds.isDisjoint(with: widest), "\(sport): \(widest)")
+            for phase in SeasonPhase.allCases {
+                // `select` rotates over `candidates`, so the pool covers every index.
+                let pool = AuthoredRoutineSelector.candidates(sportSlug: sport, phase: phase)
+                XCTAssertTrue(testIds.isDisjoint(with: pool), "\(sport)/\(phase.rawValue): \(pool)")
+                if let picked = AuthoredRoutineSelector.select(sportSlug: sport, phase: phase, sessionIndex: 0) {
+                    XCTAssertFalse(testIds.contains(picked), "\(sport)/\(phase.rawValue) served \(picked)")
+                }
+            }
+        }
+        // Unlinked, so the Library does not list them either.
+        XCTAssertTrue(testIds.isDisjoint(with: db.listRoutines(listedOnly: true).map(\.id)))
+    }
+
+    /// Each test session is its main lift for 2 sets of 3 (top set, back-off)
+    /// at RPE 8 to 9.
+    func testTestWeekRoutinesPrescribeTheMainLift() throws {
+        let expected: [String: StrengthStandards.CanonicalLift] = [
+            "test-week-squat": .squat, "test-week-deadlift": .deadlift,
+            "test-week-trap-bar-deadlift": .deadlift, "test-week-bench": .bench,
+            "test-week-overhead-press": .ohp,
+        ]
+        let rows = CoachDatabase.shared.listRoutines()
+        for (slug, lift) in expected {
+            let routine = try XCTUnwrap(rows.first { $0.slug == slug }, slug)
+            XCTAssertNil(routine.phase, slug)
+            let exercises = CoachDatabase.shared.exercises(forRoutineId: routine.id)
+            XCTAssertEqual(exercises.count, 1, slug)
+            let ex = try XCTUnwrap(exercises.first, slug)
+            XCTAssertTrue(lift.matches(name: ex.name), "\(slug): \(ex.name)")
+            XCTAssertEqual(ex.sets(forWeek: nil), 2, slug)
+            XCTAssertEqual(ex.reps(forWeek: nil), "3", slug)
+            XCTAssertEqual(ex.rpe, "8-9", slug)
+        }
+    }
+
     func testSelectUnknownSportReturnsNil() {
         // A sport with no authored routines at all falls through to the season
         // engine (nil).
