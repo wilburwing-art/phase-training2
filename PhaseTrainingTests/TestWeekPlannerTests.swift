@@ -406,6 +406,19 @@ final class TestWeekPlannerTests: XCTestCase {
         XCTAssertFalse(plan.days.contains { $0.generatedWorkout?.authoredRoutineId.map(testRoutineIds.contains) == true })
     }
 
+    func test_refinementCandidates_leaveOutEveryTestDay() {
+        let store = makeStore()
+        let plan = store.generate(from: storeMemory(optIn: true), today: monday(0))
+        let testIdxs = Set(plan.days.indices.filter {
+            plan.days[$0].generatedWorkout?.authoredRoutineId.map(testRoutineIds.contains) == true
+        })
+        XCTAssertFalse(testIdxs.isEmpty, "fixture serves no test day")
+
+        let candidates = Set(store.refinementCandidates(in: plan).map(\.index))
+        XCTAssertTrue(candidates.isDisjoint(with: testIdxs),
+                      "test days offered to the LLM: \(candidates.intersection(testIdxs))")
+    }
+
     func test_store_optInAfterTheWeekIsStoredChangesNothing() {
         let store = makeStore()
         _ = store.generate(from: storeMemory(optIn: false), today: monday(0))

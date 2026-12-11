@@ -83,7 +83,8 @@ extension PlanStore {
     /// it's a lift day with a deterministic workout that:
     ///   - hasn't already been refined for this plan version
     ///     (refinement is per-plan-version; we don't re-polish), AND
-    ///   - doesn't carry a user custom-routine override.
+    ///   - doesn't carry a user custom-routine override, AND
+    ///   - doesn't serve a test-week routine (the test is the point of it).
     ///
     /// The override exclusion is load-bearing: composeWorkout(fromCustom:)
     /// stamps a nil refinedByLLMAt, so a Week-tab "Override workout" day would
@@ -103,6 +104,10 @@ extension PlanStore {
             guard day.generatedWorkout != nil else { return nil }
             if day.generatedWorkout?.refinedByLLMAt != nil { return nil }
             if overrides.customRoutineId(for: day.date) != nil { return nil }
+            // A served test-week routine is the test; an LLM rewrite would
+            // leave the week testing nothing (user model 3.5).
+            if let id = day.generatedWorkout?.authoredRoutineId,
+               TestWeek.routineIdBySlug.values.contains(id) { return nil }
             return (idx, day)
         }
     }
