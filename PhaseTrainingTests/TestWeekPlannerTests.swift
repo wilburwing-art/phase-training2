@@ -396,6 +396,61 @@ final class TestWeekPlannerTests: XCTestCase {
         XCTAssertFalse(testDays.isEmpty)
     }
 
+    /// User model 3.6: the test build honors blocked muscles, so the squat
+    /// test loses its squat when the legs are blocked and `apply` keeps the
+    /// deload workout.
+    func test_testWorkout_blockedLegsDropTheSquat() throws {
+        let m = fullGymMemory()
+        let id = try XCTUnwrap(TestWeek.routineIdBySlug["test-week-squat"])
+        let open = try XCTUnwrap(TestWeek.workout(routineId: id, memory: m, context: .empty,
+                                                  focus: .fullBodyA, profile: DemographicProfile.from(m)))
+        XCTAssertTrue(open.exercises.contains { StrengthRateFit.mainLift(named: $0.name) == .squat })
+        let sore = TestWeek.workout(routineId: id, memory: m, context: .empty, focus: .fullBodyA,
+                                    profile: DemographicProfile.from(m),
+                                    blockedBuckets: ["quads", "glutes", "hamstrings"])
+        XCTAssertFalse(sore?.exercises.contains { StrengthRateFit.mainLift(named: $0.name) == .squat } == true)
+    }
+
+    /// User model 3.6: sore legs checked in after the week is built take the
+    /// squat test off its day and serve that day's deload workout, the one an
+    /// opted-out lifter gets from the same check-in. Other test days stay.
+    func test_applyRecovery_soreLegsOnTheSquatDayServesItsDeloadWorkout() throws {
+        let tested = makeStore()
+        let week = tested.generate(from: storeMemory(optIn: true), today: monday(0))
+        let squatDate = try XCTUnwrap(week.days.first { testedLift($0) == .squat }?.date,
+                                      "fixture week serves no squat test")
+        let plain = makeStore()
+        _ = plain.generate(from: storeMemory(optIn: false), today: monday(0))
+
+        func sore(_ optIn: Bool) -> TrainingMemory {
+            var m = storeMemory(optIn: optIn)
+            m.soreness = [SorenessEntry(date: cal.startOfDay(for: squatDate).addingTimeInterval(7 * 3_600),
+                                        soreness: "high", areas: ["quads", "glutes", "hamstrings"])]
+            return m
+        }
+        tested.applyRecovery(memory: sore(true), today: monday(0))
+        plain.applyRecovery(memory: sore(false), today: monday(0))
+
+        let after = try XCTUnwrap(tested.plan)
+        let day = try XCTUnwrap(after.days.first { cal.isDate($0.date, inSameDayAs: squatDate) })
+        let plainDay = try XCTUnwrap(plain.plan?.days.first { cal.isDate($0.date, inSameDayAs: squatDate) })
+        XCTAssertNil(day.routineId, "squat test still served on sore legs: \(day.title)")
+        XCTAssertFalse(day.generatedWorkout?.exercises.contains {
+            StrengthRateFit.mainLift(named: $0.name) == .squat
+        } == true)
+        XCTAssertEqual(day.generatedWorkout?.exercises.map(\.exerciseId),
+                       plainDay.generatedWorkout?.exercises.map(\.exerciseId))
+        XCTAssertEqual(day.title, plainDay.title)
+
+        // Test days the soreness does not reach keep their test.
+        let otherTests = week.days.filter { testedLift($0) != nil && testedLift($0) != .squat
+            && !cal.isDate($0.date, inSameDayAs: squatDate)
+            && !cal.isDate($0.date, inSameDayAs: cal.date(byAdding: .day, value: 1, to: squatDate)!) }
+        for d in otherTests {
+            XCTAssertEqual(after.days.first { $0.id == d.id }?.routineId, d.routineId, d.title)
+        }
+    }
+
     func test_store_notOptedIn_appliesPlainDeload() {
         let store = makeStore()
         let plan = store.generate(from: storeMemory(optIn: false), today: monday(0))

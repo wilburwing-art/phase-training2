@@ -974,7 +974,9 @@ final class PlanStore: ObservableObject {
     /// a time by direct mutation, never a full `generate`, which would rotate
     /// every day through `recentPicks`. Each day keeps its lift index, so it
     /// stays the same session. Skips past days, saved-workout days and any
-    /// active session.
+    /// active session. A test-week day keeps its test unless the tested
+    /// lift's prime mover is now blocked; then it gets the day's deload
+    /// workout back (user model 3.6).
     func applyRecovery(memory: TrainingMemory, today: Date = Date()) {
         guard var plan = plan, sessionStore?.active == nil else { return }
         let cal = Calendar.current
@@ -985,9 +987,11 @@ final class PlanStore: ObservableObject {
         var changed = false
         for idx in liftIdx {
             let day = plan.days[idx]
+            let testLift = day.routineId.flatMap(TestWeek.lift(forRoutineId:))
+            let isServedTest = testLift != nil && overrides.override(on: day.date)?.routineId == nil
             guard cal.startOfDay(for: day.date) >= todayStart,
                   let existing = day.generatedWorkout,
-                  day.routineId == nil,
+                  day.routineId == nil || isServedTest,
                   overrides.customRoutineId(for: day.date) == nil
             else { continue }
             if context == nil { context = buildGeneratorContext(memory: memory, today: today) }
@@ -995,6 +999,27 @@ final class PlanStore: ObservableObject {
             let wanted = MuscleRecovery.status(on: day.date, exposures: ctx.muscleExposures,
                                                soreness: memory.soreness,
                                                feedback: memory.feedback, now: today)
+            if let routineId = day.routineId, let testLift, isServedTest {
+                // The test stands while its lift row survives the blocked
+                // muscles, the same check `TestWeek.apply` makes at generate.
+                let test = TestWeek.workout(
+                    routineId: routineId, memory: memory, context: ctx,
+                    focus: existing.focus ?? .fullBodyA, profile: DemographicProfile.from(memory),
+                    blockedBuckets: wanted.blocked)
+                if test?.exercises.contains(where: { StrengthRateFit.mainLift(named: $0.name) == testLift }) == true {
+                    continue
+                }
+                guard let workout = Planner.rebuildLift(
+                    day, in: plan, minutes: day.durationMinutes, memory: memory,
+                    tone: overrides.weekTone, deloadWeek: isArcDeloadWeek,
+                    recentlyPicked: recentIds, context: ctx
+                ) else { continue }
+                plan.days[idx].generatedWorkout = workout
+                plan.days[idx].title = workout.title
+                plan.days[idx].routineId = nil
+                changed = true
+                continue
+            }
             guard Set(existing.soreAreas ?? []) != wanted.eased
                     || Set(existing.blockedAreas ?? []) != wanted.blocked
                     || (existing.easedForLowEnergy ?? false) != wanted.lowEnergy

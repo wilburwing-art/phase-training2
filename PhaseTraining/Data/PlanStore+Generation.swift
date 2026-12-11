@@ -88,7 +88,7 @@ extension PlanStore {
         )
         // User model 3.2: a test week serves the test routines on its
         // main-lift days; the rest of the week stays the deload.
-        let tested = arc.testWeek ? applyTestWeek(to: p, memory: memory, context: context) : p
+        let tested = arc.testWeek ? applyTestWeek(to: p, memory: memory, context: context, today: today) : p
         // Build 105: apply CustomRoutine overrides AFTER Planner.generate()
         // so the user's "use my saved leg workout for Thursday" pick
         // survives plan regens. Done as post-processing because the
@@ -131,12 +131,19 @@ extension PlanStore {
     }
 
     private func applyTestWeek(to plan: WeekPlan, memory: TrainingMemory,
-                               context: GeneratorContext) -> WeekPlan {
+                               context: GeneratorContext, today: Date) -> WeekPlan {
         let profile = DemographicProfile.from(memory)
         return TestWeek.apply(to: plan, overrides: overrides,
                               sessions: sessionStore?.savedSessions ?? []) { routineId, day in
-            TestWeek.workout(routineId: routineId, memory: memory, context: context,
-                             focus: day.generatedWorkout?.focus ?? .fullBodyA, profile: profile)
+            // User model 3.6: the day's recovery, as the deload build saw it.
+            // A blocked prime mover drops the lift row, so `apply` keeps the
+            // deload workout and the lift stays open for a later day.
+            let blocked = MuscleRecovery.status(on: day.date, exposures: context.muscleExposures,
+                                                soreness: memory.soreness, feedback: memory.feedback,
+                                                now: today).blocked
+            return TestWeek.workout(routineId: routineId, memory: memory, context: context,
+                                    focus: day.generatedWorkout?.focus ?? .fullBodyA, profile: profile,
+                                    blockedBuckets: blocked)
         }
     }
 

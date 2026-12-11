@@ -107,10 +107,11 @@ enum TestWeek {
     /// 245x3, past the estimated 3RM), against an RPE 8-9 top set, so the
     /// lifter works up by feel instead.
     static func workout(routineId: Int, memory: TrainingMemory, context: GeneratorContext,
-                        focus: WorkoutFocus, profile: DemographicProfile) -> GeneratedWorkout? {
+                        focus: WorkoutFocus, profile: DemographicProfile,
+                        blockedBuckets: Set<String> = []) -> GeneratedWorkout? {
         guard var workout = AuthoredRoutine.workout(
             forRoutineId: routineId, memory: memory, context: context,
-            focus: focus, profile: profile, loadTargets: false),
+            focus: focus, profile: profile, blockedBuckets: blockedBuckets, loadTargets: false),
               !workout.exercises.isEmpty else { return nil }
         workout.exercises[0].warmUpSets = WarmUpSet.standardRamp
         return workout
