@@ -9,7 +9,8 @@ propose fixes to the commands themselves. Write no product code.
 INPUT
 $ARGUMENTS: a session count (default 5), optionally followed by
 "scheduled". A scheduled run is unattended: write the report to
-docs/retro/<YYYY-MM-DD>.md, edit nothing else, commit nothing.
+docs/retro/<YYYY-MM-DD>.md and file proposals (STEP 4), edit nothing
+else, commit nothing.
 
 STEP 1: MEASURE
 One call each, from the repo root:
@@ -17,6 +18,8 @@ One call each, from the repo root:
 - `python3 ~/.claude/scripts/next-transcripts.py . 3 /gaps`
 - `python3 ~/.claude/scripts/next-transcripts.py . 3 /spec`
 - `python3 ~/.claude/scripts/next-ledger.py scan`
+- `python3 ~/.claude/scripts/proposals.py list` (past proposals; do not
+  re-propose a rejected one without new evidence)
 - `python3 ~/.claude/scripts/next-ledger.py report` (before and after numbers
   for each past edit to `next.md`; "too few to judge" settles nothing, and
   edits listed together cannot be told apart)
@@ -75,7 +78,21 @@ report drift counts from check 9, so the next retro can compare. Fewer
 minutes with more rework counts as slower.
 Then the owner-decision list from check 2, oldest first, one line each.
 
-Apply nothing in this step. Interactive runs end with: reply "apply" with
-the finding numbers to make the edits. When told to apply, edit the
-files, test any script change on this repo, commit by named path, and say
-what changed in three lines.
+Apply nothing in this step.
+
+STEP 4: FILE THE EDITS
+Write `~/.claude/proposals/inbox/<YYYY-MM-DD>-<repo>.json`: a JSON list,
+one entry per finding whose fix is a text edit to a file. Owner actions
+(reboot, a device check) stay in the report only. Each entry:
+`{"title", "finding", "file", "old_text", "new_text", "evidence", "watch",
+"report"}`. `file` is an absolute path. `old_text` is copied from the file
+as it is now and occurs exactly once in it, so take a whole line or two.
+`watch` names the baseline number expected to move. `report` is the retro
+file's path, if one was written.
+Then run `python3 ~/.claude/scripts/proposals.py add <that file>`. Fix and
+re-add any entry it marks invalid, once. Put the printed ids beside their
+findings in the report.
+
+Interactive runs end with: run `/approve <id>` for each edit you want, or
+`/reject <id> <reason>`. A scheduled run writes the same line at the end of
+its report.
