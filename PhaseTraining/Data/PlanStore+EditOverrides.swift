@@ -64,6 +64,38 @@ extension PlanStore {
         }
     }
 
+    /// Put saved workout `routineId` on `date` and rebuild: Today's schedule
+    /// sheet and the template editor's save.
+    func scheduleSavedWorkout(_ routineId: String, on date: Date, memory: TrainingMemory, today: Date = Date()) {
+        updateOverrides(memory: memory, today: today) { o in
+            _ = keepMovedLifts(off: date, to: &o)
+            o.customRoutineByDate[Calendar.current.startOfDay(for: date)] = routineId
+        }
+    }
+
+    /// A saved workout turns its day into a lift, which stops a lift that left
+    /// that day by itself from moving there again on a rebuild, and the held
+    /// week has its new day at rest. Pin it there first (user model 2.27).
+    /// Returns the dates whose pin changed.
+    func keepMovedLifts(off date: Date, to o: inout WeekOverrides) -> [Date] {
+        let cal = Calendar.current
+        guard let plan, let day = plan.days.first(where: { cal.isDate($0.date, inSameDayAs: date) })
+        else { return [] }
+        let before = o.dayOverrides
+        pinMovedLifts(off: [day], in: plan, to: &o)
+        return o.dayOverrides.filter { before[$0.key] != $0.value }.map(\.key)
+    }
+
+    /// Take back the pins `keepMovedLifts` wrote, when Today's wheel returns
+    /// to the planned stop.
+    func dropMovedLiftPins(_ dates: [Date], to o: inout WeekOverrides) {
+        let cal = Calendar.current
+        for date in dates {
+            o.dayOverrides = o.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: date) }
+            o.setKeptLiftIndex(nil, for: date, calendar: cal)
+        }
+    }
+
     private func recordFocus(_ focus: LiftFocus, on day: DayPlan, in plan: WeekPlan, to o: inout WeekOverrides) {
         let cal = Calendar.current
         let date = cal.startOfDay(for: day.date)

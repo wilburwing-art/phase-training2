@@ -242,6 +242,9 @@ struct DisplacedPlan: Codable, Hashable {
     var workout: GeneratedWorkout?
     var reason: String?
     var routineId: Int?
+    /// Dates a lift that left this day by itself was pinned on when the day
+    /// was displaced (user model 2.27). Restoring the day drops those pins.
+    var pinnedLifts: [Date]?
 }
 
 // MARK: - Day details

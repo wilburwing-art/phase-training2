@@ -316,10 +316,7 @@ extension TodayScreen {
         // and died when TodayTab tore the view down on route change or the app
         // was force-quit. Writing the same per-day override OverrideTodaySheet
         // uses (build 105) makes the save mean what the user meant by it.
-        let key = Calendar.current.startOfDay(for: Date())
-        planStore.updateOverrides(memory: memoryStore.memory) { o in
-            o.customRoutineByDate[key] = routine.id
-        }
+        planStore.scheduleSavedWorkout(routine.id, on: Date(), memory: memoryStore.memory)
         // Save success: the edits are persisted, so clear the dirty flag —
         // the template onChange guard protects *unsaved* edits only, and the
         // next mutation re-arms both flags. didSaveToLibrary keeps the pill

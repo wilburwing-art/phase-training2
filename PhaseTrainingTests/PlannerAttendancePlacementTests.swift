@@ -736,4 +736,95 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         XCTAssertGreaterThan(compared, 0, "every added day overfilled its week")
         print("2.24: \(weeks) placed weeks, \(drags) drags, \(compared) weeks compared day by day")
     }
+
+    // MARK: - 12. A saved workout on the weak day (2.27)
+
+    /// Today's schedule sheet and template editor (`scheduleSavedWorkout`) and
+    /// Today's wheel (`switchWorkout`) put a saved workout on the weak day.
+    /// After a rebuild the saved workout is there and the placed lift keeps its
+    /// new day. The wheel's planned stop takes the pin back.
+    func test_planStore_savedWorkoutOnTheWeakDay_keepsThePlacedLift() throws {
+        let calendar = Calendar.current
+        let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
+        let weekMonday = calendar.startOfDay(for: today)
+        var weeks = 0
+        for slug in ["alpine-skiing", "trail-running"] {
+            for liftCount in [2, 3] {
+                let sport = Sport.resolve(slug: slug)
+                var memory = TrainingMemory()
+                memory.primarySport = sport
+                memory.sports = [sport]
+                memory.seasonsBySport = [sport: .offSeason]
+                memory.defaultSeason = .offSeason
+                memory.equipment = [.fullGym]
+                memory.experience = .intermediate
+                memory.sessionMinutes = 60
+                memory.liftDaysPerWeek = liftCount
+                memory.onboardedAt = weekMonday
+                memory.phaseStartedAt = weekMonday
+                for weekday in Weekday.allCases {
+                    var cells: [Weekday: [F.Sample]] = [:]
+                    for minutes in [40, 60, 80] {
+                        for d in Weekday.allCases {
+                            cells[d, default: []] += d == weekday ? F.missed(6, minutes: minutes) : F.kept(6, minutes: minutes)
+                        }
+                    }
+                    let h = F.history(cells, weekMonday: weekMonday, calendar: calendar)
+                    func placed() -> (PlanStore, WeekPlan) {
+                        let suite = "attendance-saved-\(UUID().uuidString)"
+                        let store = PlanStore(defaults: UserDefaults(suiteName: suite)!, today: today)
+                        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+                        let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "\(suite)-custom")!,
+                                                          userDB: UserDatabase(path: ":memory:"))
+                        routines.routines = [CustomRoutine(
+                            id: "a", name: "Saved a",
+                            exercises: [CustomRoutineExercise(id: "x", exerciseId: 101, name: "X", position: 0, sets: 3,
+                                                              reps: "8", rest: "90s", notes: nil, supersetGroup: nil)],
+                            createdAt: weekMonday)]
+                        store.customStore = routines
+                        store.dayOutcomes = h.outcomes
+                        store.missedWorkouts = h.misses
+                        store.pastPlans = h.snapshots
+                        return (store, store.generate(from: memory, today: today))
+                    }
+                    let (_, first) = placed()
+                    guard first.attendanceMoves?.count == 1, let move = first.attendanceMoves?.first,
+                          let from = first.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: move.from) }),
+                          let to = first.days.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: move.to) })
+                    else { continue }
+                    weeks += 1
+                    let name = "\(slug) \(liftCount) lifts, \(from)->\(to)"
+
+                    func check(_ edit: String, _ act: (PlanStore, Date) -> Void) {
+                        let (store, plan) = placed()
+                        act(store, plan.days[from].date)
+                        store.generate(from: memory, today: today)
+                        let after = store.plan!.days
+                        let l = "\(name), \(edit): \(after.map(\.kind))"
+                        XCTAssertEqual(after[from].kind, .lift, l)
+                        XCTAssertEqual(after[from].title, "Saved a", l)
+                        XCTAssertEqual(after[to].kind, .lift, l)
+                        XCTAssertEqual(after[to].liftIndex, plan.days[to].liftIndex, l)
+                    }
+                    check("schedule") { store, date in
+                        store.scheduleSavedWorkout("a", on: date, memory: memory, today: today)
+                    }
+                    check("wheel") { store, date in
+                        XCTAssertTrue(store.switchWorkout(on: date, to: "a"))
+                    }
+
+                    let (store, plan) = placed()
+                    XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: "a"))
+                    XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: nil))
+                    store.generate(from: memory, today: today)
+                    let l = "\(name), wheel and back: \(store.plan!.days.map(\.kind))"
+                    XCTAssertNil(store.overrides.override(on: plan.days[to].date), l)
+                    XCTAssertEqual(store.plan!.days.map(\.kind), plan.days.map(\.kind), l)
+                    XCTAssertEqual(store.plan!.attendanceMoves, plan.attendanceMoves, l)
+                }
+            }
+        }
+        XCTAssertGreaterThan(weeks, 0, "no placed week")
+        print("2.27: \(weeks) placed weeks")
+    }
 }

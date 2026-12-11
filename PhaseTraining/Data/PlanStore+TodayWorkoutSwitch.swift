@@ -50,15 +50,7 @@ extension PlanStore {
         guard let idx = plan.days.firstIndex(where: { cal.isDate($0.date, inSameDayAs: date) })
         else { return false }
         let key = cal.startOfDay(for: date)
-        var stash = overrides.displacedPlanByDate ?? [:]
-        if stash[key] == nil {
-            let day = plan.days[idx]
-            stash[key] = DisplacedPlan(kind: day.kind, title: day.title,
-                                       workout: day.generatedWorkout,
-                                       reason: day.generatedReason,
-                                       routineId: day.routineId)
-            overrides.displacedPlanByDate = stash
-        }
+        displace(plan.days[idx], key: key)
         overrides.customRoutineByDate[key] = sampleId
         plan.days[idx].generatedWorkout = workout
         plan.days[idx].title = title
@@ -82,19 +74,7 @@ extension PlanStore {
         if let routineId {
             guard let custom = customStore?.routines.first(where: { $0.id == routineId })
             else { return false }
-            // Stash the planner's day the FIRST time it is displaced. Switching
-            // between two saved workouts must not overwrite the stash with
-            // another saved workout, or the planned stop is lost.
-            var stash = overrides.displacedPlanByDate ?? [:]
-            if stash[key] == nil {
-                let day = plan.days[idx]
-                stash[key] = DisplacedPlan(kind: day.kind,
-                                           title: day.title,
-                                           workout: day.generatedWorkout,
-                                           reason: day.generatedReason,
-                                           routineId: day.routineId)
-                overrides.displacedPlanByDate = stash
-            }
+            displace(plan.days[idx], key: key)
             overrides.customRoutineByDate[key] = routineId
             plan.days[idx].generatedWorkout = composeWorkout(fromCustom: custom)
             plan.days[idx].title = custom.name.isEmpty ? "Custom workout" : custom.name
@@ -110,6 +90,7 @@ extension PlanStore {
                 plan.days[idx].generatedWorkout = displaced.workout
                 plan.days[idx].generatedReason = displaced.reason
                 plan.days[idx].routineId = displaced.routineId
+                dropMovedLiftPins(displaced.pinnedLifts ?? [], to: &overrides)
                 overrides.displacedPlanByDate?.removeValue(forKey: key)
             }
             // No stash means nothing was displaced through this path, so the
@@ -121,5 +102,22 @@ extension PlanStore {
         savePlan()
         saveOverrides()
         return true
+    }
+
+    /// Stash the planner's day the FIRST time it is displaced. Switching
+    /// between two saved workouts must not overwrite the stash with another
+    /// saved workout, or the planned stop is lost. A lift that left the day by
+    /// itself is pinned on its new day, or a rebuild would lose it (user model
+    /// 2.27), and the stash keeps those pins so the planned stop drops them.
+    private func displace(_ day: DayPlan, key: Date) {
+        guard overrides.displacedPlanByDate?[key] == nil else { return }
+        let pinned = keepMovedLifts(off: day.date, to: &overrides)
+        var stash = overrides.displacedPlanByDate ?? [:]
+        stash[key] = DisplacedPlan(kind: day.kind, title: day.title,
+                                   workout: day.generatedWorkout,
+                                   reason: day.generatedReason,
+                                   routineId: day.routineId,
+                                   pinnedLifts: pinned.isEmpty ? nil : pinned)
+        overrides.displacedPlanByDate = stash
     }
 }

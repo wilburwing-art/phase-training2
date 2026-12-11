@@ -258,17 +258,14 @@ struct OverrideTodaySheet: View {
     }
 
     /// Build 105: schedule the custom routine for `date` instead of starting
-    /// a session. Writes to PlanStore.overrides.customRoutineByDate; the
-    /// updateOverrides call regenerates the plan, which then post-processes
+    /// a session. `PlanStore.scheduleSavedWorkout` writes
+    /// overrides.customRoutineByDate and regenerates the plan, which then post-processes
     /// the override into the day's generatedWorkout. The Week tab + Today
     /// (on the day-of) both pick up the new workout via standard plan re-
     /// render — no special wiring needed at the host surface.
     private func scheduleOverride(custom: CustomRoutine, for date: Date) {
         recorder.converted(.switchToday, itemKind: .customRoutine, id: custom.id, name: custom.name)
-        let key = Calendar.current.startOfDay(for: date)
-        planStore.updateOverrides(memory: memoryStore.memory) { o in
-            o.customRoutineByDate[key] = custom.id
-        }
+        planStore.scheduleSavedWorkout(custom.id, on: date, memory: memoryStore.memory)
         dismiss()
     }
 }

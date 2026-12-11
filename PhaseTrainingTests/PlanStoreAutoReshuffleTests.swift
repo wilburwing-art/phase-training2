@@ -932,6 +932,31 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         }
     }
 
+    // MARK: - 2.27 A saved workout on the missed day
+
+    /// A saved workout put on the missed day stays there, and the lift that
+    /// moved by itself keeps its new day through a rebuild.
+    func test_savedWorkoutOnTheMissedDay_keepsTheMovedLift() throws {
+        let w = try movedWeek()
+        let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "auto-saved-\(UUID())")!,
+                                          userDB: UserDatabase(path: ":memory:"))
+        routines.routines = [CustomRoutine(
+            id: "a", name: "Saved a",
+            exercises: [CustomRoutineExercise(id: "x", exerciseId: 101, name: "X", position: 0, sets: 3,
+                                              reps: "8", rest: "90s", notes: nil, supersetGroup: nil)],
+            createdAt: monday())]
+        w.store.customStore = routines
+        let index = dayOn(w.to, in: w.store)?.liftIndex
+
+        w.store.scheduleSavedWorkout("a", on: w.entry.date, memory: w.memory, today: w.now)
+        w.store.generate(from: w.memory, today: w.now)
+
+        XCTAssertEqual(dayOn(w.entry.date, in: w.store)?.title, "Saved a", "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .lift, "\(kinds(w.store))")
+        XCTAssertNotEqual(dayOn(w.to, in: w.store)?.title, "Saved a", "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.liftIndex, index)
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no
