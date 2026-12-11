@@ -155,6 +155,9 @@ enum WeekTone: String, Codable, Hashable, CaseIterable {
 enum ArcDeloadChoice: String, Codable, Hashable {
     case applied   // the arc fired for this week and the week is lighter
     case declined  // the lifter tapped "Train normally"
+    /// The arc fired and the opted-in lifter's main-lift days serve the test
+    /// routines; the rest of the week is the deload.
+    case testWeek
 }
 
 // MARK: - DayKindOverride

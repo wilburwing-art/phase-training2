@@ -48,8 +48,9 @@ extension PlanStore {
         // overrides; a stored choice is never re-evaluated, so later regens
         // that week (tone, swaps, memory changes) keep the same answer.
         let weekStart = today.startOfTrainingWeek()
+        // User model 3.2: an opted-in lifter's arc week is a test week.
         if overrides.arcDeload == nil, planArcSignal(today: today) == .deload {
-            overrides.arcDeload = .applied
+            overrides.arcDeload = memory.testWeeksOptIn ? .testWeek : .applied
             saveOverrides()
         }
         let arc = PlanArc.resolve(choice: overrides.arcDeload, tone: overrides.weekTone)
@@ -80,11 +81,14 @@ extension PlanStore {
             adherence: adherence,
             heldMoves: plan?.attendanceMoves ?? []
         )
+        // User model 3.2: a test week serves the test routines on its
+        // main-lift days; the rest of the week stays the deload.
+        let tested = arc.testWeek ? applyTestWeek(to: p, memory: memory, context: context) : p
         // Build 105: apply CustomRoutine overrides AFTER Planner.generate()
         // so the user's "use my saved leg workout for Thursday" pick
         // survives plan regens. Done as post-processing because the
         // Planner is stateless and doesn't know about CustomRoutineStore.
-        let pWithCustoms = applyCustomRoutineOverrides(to: p, memory: memory, context: context)
+        let pWithCustoms = applyCustomRoutineOverrides(to: tested, memory: memory, context: context)
         // User model 2.10: then this week's automatic missed-lift moves, so a
         // saved workout the user missed moves with its day.
         let moved = replayAutoMoves(in: pWithCustoms, memory: memory, today: today)
@@ -119,6 +123,16 @@ extension PlanStore {
         // with an LLM-personalized version. No-op without consent.
         kickOffLLMRefinementIfConsented(memory: memory)
         return built
+    }
+
+    private func applyTestWeek(to plan: WeekPlan, memory: TrainingMemory,
+                               context: GeneratorContext) -> WeekPlan {
+        let profile = DemographicProfile.from(memory)
+        return TestWeek.apply(to: plan, overrides: overrides,
+                              sessions: sessionStore?.savedSessions ?? []) { routineId, day in
+            TestWeek.workout(routineId: routineId, memory: memory, context: context,
+                             focus: day.generatedWorkout?.focus ?? .fullBodyA, profile: profile)
+        }
     }
 
     /// Walk the plan and replace any day's generatedWorkout with one

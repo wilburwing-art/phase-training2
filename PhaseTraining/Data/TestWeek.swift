@@ -1,0 +1,110 @@
+// TestWeek.swift — user model 3.2: the opt-in test week.
+//
+// When the arc deload fires for a lifter who opted in, the week is still the
+// deload, but each main-lift day serves the matching test-week routine
+// (coach.db 580 to 584) in place of its deload workout. Each main lift is
+// tested at most once in the week. Days the user pinned keep what they pinned.
+//
+// `apply` is pure over the plan: the coach.db build is injected so tests can
+// drive it with hand-built plans.
+
+import Foundation
+
+enum TestWeek {
+    typealias Lift = StrengthStandards.CanonicalLift
+
+    /// Test routine slug per main lift. Deadlift resolves through
+    /// `deadliftSlug(dayExerciseName:sessions:)`.
+    static let routineSlugs: [Lift: String] = [
+        .squat: "test-week-squat",
+        .bench: "test-week-bench",
+        .ohp: "test-week-overhead-press",
+    ]
+    static let deadliftSlug = "test-week-deadlift"
+    static let trapBarDeadliftSlug = "test-week-trap-bar-deadlift"
+
+    /// coach.db routine id per test-week slug.
+    static let routineIdBySlug: [String: Int] = Dictionary(
+        CoachDatabase.shared.listRoutines()
+            .filter { $0.slug.hasPrefix("test-week-") }
+            .map { ($0.slug, $0.id) },
+        uniquingKeysWith: { first, _ in first })
+
+    /// The first exercise, in workout order, that logs a main lift not in
+    /// `excluding`.
+    static func lift(in workout: GeneratedWorkout,
+                     excluding: Set<Lift>) -> (lift: Lift, exerciseName: String)? {
+        for ex in workout.exercises {
+            if let lift = StrengthRateFit.mainLift(named: ex.name), !excluding.contains(lift) {
+                return (lift, ex.name)
+            }
+        }
+        return nil
+    }
+
+    /// The deadlift variation the user logs. The newest saved session with a
+    /// deadlift that has a done set decides; with none logged, the day's own
+    /// exercise name decides. Trap or hex bar → the trap bar test.
+    static func deadliftSlug(dayExerciseName: String, sessions: [SavedSession]) -> String {
+        let logged = sessions.sorted { $0.startTime > $1.startTime }.lazy
+            .flatMap(\.exercises)
+            .first { ex in
+                StrengthRateFit.mainLift(named: ex.name) == .deadlift && ex.sets.contains(where: \.done)
+            }
+        let name = (logged?.name ?? dayExerciseName).lowercased()
+        return name.contains("trap") || name.contains("hex") ? trapBarDeadliftSlug : deadliftSlug
+    }
+
+    /// The test routine's slug for `lift` on a day whose exercise is `exerciseName`.
+    static func slug(for lift: Lift, exerciseName: String, sessions: [SavedSession]) -> String? {
+        lift == .deadlift
+            ? deadliftSlug(dayExerciseName: exerciseName, sessions: sessions)
+            : routineSlugs[lift]
+    }
+
+    /// Serve the test routines on the week's main-lift days. A day is eligible
+    /// when it is a lift day with a workout and the user pinned nothing on
+    /// it (no picked routine, no saved workout). A day with no untested main
+    /// lift, or whose build comes back nil or without the lift (an injury or
+    /// equipment filter changed it), keeps its deload workout.
+    static func apply(to plan: WeekPlan,
+                      overrides: WeekOverrides,
+                      sessions: [SavedSession],
+                      build: (_ routineId: Int, _ day: DayPlan) -> GeneratedWorkout?) -> WeekPlan {
+        var updated = plan
+        var tested: Set<Lift> = []
+        let order = updated.days.indices.sorted { updated.days[$0].date < updated.days[$1].date }
+        for idx in order {
+            let day = updated.days[idx]
+            guard day.kind == .lift, let workout = day.generatedWorkout,
+                  overrides.override(on: day.date)?.routineId == nil,
+                  overrides.customRoutineId(for: day.date) == nil,
+                  let found = lift(in: workout, excluding: tested),
+                  let slug = slug(for: found.lift, exerciseName: found.exerciseName, sessions: sessions),
+                  let routineId = routineIdBySlug[slug],
+                  let test = build(routineId, day),
+                  test.exercises.contains(where: { StrengthRateFit.mainLift(named: $0.name) == found.lift })
+            else { continue }
+            updated.days[idx].generatedWorkout = test
+            updated.days[idx].routineId = routineId
+            updated.days[idx].title = test.title
+            tested.insert(found.lift)
+        }
+        return updated
+    }
+
+    /// The test routine as served: authored sets and reps with no load
+    /// target, and the standard ramp on the first exercise. The overload hint
+    /// maps the best set to 3 reps and steps it up 2.5% (225x5 reads about
+    /// 245x3, past the estimated 3RM), against an RPE 8-9 top set, so the
+    /// lifter works up by feel instead.
+    static func workout(routineId: Int, memory: TrainingMemory, context: GeneratorContext,
+                        focus: WorkoutFocus, profile: DemographicProfile) -> GeneratedWorkout? {
+        guard var workout = AuthoredRoutine.workout(
+            forRoutineId: routineId, memory: memory, context: context,
+            focus: focus, profile: profile, loadTargets: false),
+              !workout.exercises.isEmpty else { return nil }
+        workout.exercises[0].warmUpSets = WarmUpSet.standardRamp
+        return workout
+    }
+}

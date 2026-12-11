@@ -413,7 +413,8 @@ enum AuthoredRoutine {
         profile: DemographicProfile,
         blockedBuckets: Set<String> = [],
         timeBudget: Int? = nil,
-        planWeek: Int? = nil
+        planWeek: Int? = nil,
+        loadTargets: Bool = true
     ) -> GeneratedWorkout? {
         let db = CoachDatabase.shared
         let all = resolvedRows(forRoutineId: routineId, profile: profile,
@@ -447,7 +448,8 @@ enum AuthoredRoutine {
             // Weight rec: append a load target from prior best. Only fires for
             // movements the user has a logged/imported best for and a numeric
             // rep band — bodyweight / AMRAP rows keep just the authored note.
-            if let ex = db.exercise(id: rr.exerciseId),
+            // `loadTargets: false` (the test week) leaves it off.
+            if loadTargets, let ex = db.exercise(id: rr.exerciseId),
                let hint = WorkoutGenerator.progressiveOverloadHint(
                    for: ex, context: context, memory: memory, prescribedReps: reps) {
                 note = [note, hint].filter { !$0.isEmpty }.joined(separator: " · ")

@@ -33,6 +33,9 @@ struct ArcWeek: Equatable {
     var deloadWeek: Bool
     /// This week counts as the deload for the four-week cooldown.
     var startsCooldown: Bool
+    /// The deload week serves the test-week routines on its main-lift days
+    /// (user model 3.2).
+    var testWeek: Bool = false
 }
 
 enum PlanArc {
@@ -47,8 +50,12 @@ enum PlanArc {
     /// Build tone is the lifter saying the week is hard. The arc stands down
     /// while the tone is Build and the cooldown does not start. Picking another
     /// tone later brings the deload back, because `applied` is still stored.
+    ///
+    /// A test week resolves like an applied deload, and serves the tests only
+    /// when the deload itself stands: a Recovery week asked for a light week
+    /// and a Build week stands the arc down, so neither tests.
     static func resolve(choice: ArcDeloadChoice?, tone: WeekTone?) -> ArcWeek {
-        guard choice == .applied else {
+        guard choice == .applied || choice == .testWeek else {
             return ArcWeek(deloadWeek: false, startsCooldown: false)
         }
         switch tone {
@@ -57,7 +64,7 @@ enum PlanArc {
         case .build:
             return ArcWeek(deloadWeek: false, startsCooldown: false)
         case .typical, .busy, nil:
-            return ArcWeek(deloadWeek: true, startsCooldown: true)
+            return ArcWeek(deloadWeek: true, startsCooldown: true, testWeek: choice == .testWeek)
         }
     }
 

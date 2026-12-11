@@ -176,6 +176,11 @@ struct TrainingMemory: Codable {
     // Lifecycle
     var onboardedAt: Date? = nil
 
+    /// User model 3.2: when the arc deload fires, the lifter's main-lift days
+    /// serve the test-week routines. Read only on the week's first generate;
+    /// the stored `WeekOverrides.arcDeload` choice carries it after that.
+    var testWeeksOptIn: Bool = false
+
     // Tolerant decode — every field defaults so future additions don't break older saves.
     init() {}
 
@@ -200,6 +205,7 @@ struct TrainingMemory: Codable {
         case feedback, soreness, weeklyCheckIns
         case coachInsights
         case onboardedAt
+        case testWeeksOptIn
     }
 
     init(from decoder: Decoder) throws {
@@ -291,6 +297,7 @@ struct TrainingMemory: Codable {
         self.onboardedAt     =  try? c.decodeIfPresent(Date.self,  forKey: .onboardedAt)
         // Goals: absent on older saves → empty list.
         self.userGoals = (try? c.decode([UserGoal].self, forKey: .userGoals)) ?? []
+        self.testWeeksOptIn = (try? c.decode(Bool.self, forKey: .testWeeksOptIn)) ?? false
     }
 
     func encode(to encoder: Encoder) throws {
@@ -332,6 +339,7 @@ struct TrainingMemory: Codable {
         try c.encode(weeklyCheckIns,  forKey: .weeklyCheckIns)
         try c.encode(coachInsights,   forKey: .coachInsights)
         try c.encodeIfPresent(onboardedAt, forKey: .onboardedAt)
+        try c.encode(testWeeksOptIn,  forKey: .testWeeksOptIn)
     }
 }
 
