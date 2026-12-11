@@ -6,8 +6,8 @@
 // and routes Apply through PlanStore.applyAccepted(_:), which builds the diff
 // again from the workout as it stands.
 //
-// Refuses to apply when SessionStore has an active session — the user is
-// already logging and we'd lose their sets.
+// When the user has started the card's day, Apply also edits the live
+// session's changed rows and keeps every logged set.
 
 import SwiftUI
 
@@ -47,7 +47,7 @@ struct MiniWorkoutDiffCard: View {
                     .font(.monoXS)
                     .foregroundStyle(Color.danger)
             }
-            if sessionStore.active != nil {
+            if let day = Self.isoDay.date(from: proposal.dateString), sessionStore.activeSessionIsFor(day: day) {
                 Text("You've started today's session. Applying will update your live exercises and keep any logged sets.")
                     .font(.monoXS)
                     .foregroundStyle(Color.ink3)
@@ -154,10 +154,11 @@ struct MiniWorkoutDiffCard: View {
             return
         }
         diff = applied
-        // If the user has already started the session, mirror the edit into
-        // the live ActiveSession so they don't have to restart.
-        if sessionStore.active != nil {
-            sessionStore.applyWorkoutDiffToActiveSession(applied)
+        // If the user has already started this day's session, mirror the edit
+        // into the live ActiveSession so they don't have to restart. A card for
+        // another day edits that day's plan only.
+        if let day = Self.isoDay.date(from: proposal.dateString) {
+            sessionStore.applyWorkoutDiffToActiveSession(applied, forDay: day)
         }
         conv.setWorkoutProposalStatus(messageId: messageId, .applied)
         let haptic = UIImpactFeedbackGenerator(style: .medium)

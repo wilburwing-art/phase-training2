@@ -211,85 +211,97 @@ final class SessionStore: ObservableObject {
 
     // MARK: - Phase 13f: coach workout-diff applies to a live session
     //
-    // If the user has already started today's workout, the coach's swap/
-    // adjust operations must rebuild the ActiveSession too — otherwise the
-    // user keeps logging against the old exercises until they restart.
+    // If the user has already started the day's workout, the coach's swap/
+    // adjust operations must reach the ActiveSession too, or the user keeps
+    // logging against the old exercises until they restart.
     //
     // Rules:
-    //   - Match exercises by case-insensitive name (same key the diff used).
-    //   - For matched exercises, preserve LoggedSets (especially done=true).
-    //     Update targetSets / targetReps / rest only.
-    //   - For new exercises (swap targets), build a fresh LoggedExercise.
-    //   - For removed exercises (swap sources without a match): drop them
-    //     UNLESS the user had logged sets there. If they had logged work,
-    //     keep the exercise in the session so they don't lose history.
+    //   - Only a session for the card's day takes the diff. A workout logged
+    //     after the fact belongs to `loggedFor.start`'s day.
+    //   - Only the slots the diff changed touch the session. A row the user
+    //     swapped or added in the Log screen, and every row the diff left
+    //     alone, stays as it is (user model 2.26).
+    //   - A changed slot keeps its LoggedSets (especially done=true) and takes
+    //     the new name, targetSets, targetReps and rest.
+    //   - An added slot gets a fresh LoggedExercise after the row of the slot
+    //     before it.
+    //   - A removed slot's row is dropped UNLESS the user logged sets there.
+
+    /// True when a session is live and belongs to `day`. A workout logged
+    /// after the fact belongs to the day it happened.
+    func activeSessionIsFor(day: Date) -> Bool {
+        guard let active else { return false }
+        return Calendar.current.isDate(active.loggedFor?.start ?? active.startTime, inSameDayAs: day)
+    }
 
     /// Returns true if the diff applied to the active session, false if no
-    /// active session existed.
+    /// active session existed or the session belongs to another day.
     @discardableResult
-    func applyWorkoutDiffToActiveSession(_ diff: WorkoutDiff) -> Bool {
-        guard var current = active else { return false }
+    func applyWorkoutDiffToActiveSession(_ diff: WorkoutDiff, forDay day: Date) -> Bool {
+        guard activeSessionIsFor(day: day), var current = active else { return false }
 
         // Match by stable slot id FIRST. A coach swap keeps the slot id (see
-        // WorkoutDiff.apply: "keep slot id so SessionStore session id mapping
-        // holds") precisely so the logged sets survive the swap — matching by
-        // name instead dropped + re-added the row, losing the user's work. The
-        // session's LoggedExercise.id is either the generator id (real sessions)
-        // or "gex-<id>" (rows this method added), so try both. Fall back to
-        // case-insensitive name for any row whose id doesn't line up.
-        var byId: [String: LoggedExercise] = [:]
-        var byName: [String: LoggedExercise] = [:]
-        for ex in current.exercises {
-            byId[ex.id] = ex
-            byName[ex.name.lowercased()] = ex
+        // WorkoutDiff.apply) so the logged sets survive the swap. The session's
+        // LoggedExercise.id is either the generator id (real sessions) or
+        // "gex-<id>" (rows this method added), so try both. Fall back to
+        // case-insensitive name for a row whose id is no slot of the diff.
+        let slotIds = Set((diff.before.exercises + diff.after.exercises).flatMap { [$0.id, "gex-\($0.id)"] })
+        var rows = current.exercises
+        func rowIndex(slot id: String, name: String) -> Int? {
+            rows.firstIndex { $0.id == id || $0.id == "gex-\(id)" }
+                ?? rows.firstIndex { !slotIds.contains($0.id) && $0.name.lowercased() == name.lowercased() }
         }
-        func match(_ gex: GeneratedExercise) -> LoggedExercise? {
-            byId[gex.id] ?? byId["gex-\(gex.id)"] ?? byName[gex.name.lowercased()]
+        func sameRow(_ a: GeneratedExercise, _ b: GeneratedExercise) -> Bool {
+            a.name == b.name && a.sets == b.sets && a.reps == b.reps && a.restSeconds == b.restSeconds
         }
 
-        var rebuilt: [LoggedExercise] = []
-        var consumedIds = Set<String>()
+        let afterIds = Set(diff.after.exercises.map(\.id))
+        for gone in diff.before.exercises where !afterIds.contains(gone.id) {
+            if let i = rowIndex(slot: gone.id, name: gone.name), !rows[i].sets.contains(where: \.done) {
+                rows.remove(at: i)
+            }
+        }
 
-        for gex in diff.after.exercises {
-            if let prior = match(gex), !consumedIds.contains(prior.id) {
-                consumedIds.insert(prior.id)
-                let reps = Int(gex.reps.prefix(while: { $0.isNumber })) ?? prior.targetReps
-                var updated = prior
+        let beforeById = Dictionary(diff.before.exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for (n, gex) in diff.after.exercises.enumerated() {
+            let prior = beforeById[gex.id]
+            if let prior, sameRow(prior, gex) { continue }
+            if let i = rowIndex(slot: gex.id, name: prior?.name ?? gex.name) {
+                var updated = rows[i]
                 updated.name = gex.name        // a swap changes the name; keep the logged sets
                 updated.targetSets = max(1, gex.sets)
-                updated.targetReps = reps
+                updated.targetReps = Int(gex.reps.prefix(while: { $0.isNumber })) ?? updated.targetReps
                 updated.rest = gex.restSeconds
                 while updated.sets.count < updated.targetSets {
                     updated.sets.append(LoggedSet(num: updated.sets.count + 1, weight: "", reps: "", rpe: "", done: false))
                 }
-                rebuilt.append(updated)
+                rows[i] = updated
             } else {
-                let reps = Int(gex.reps.prefix(while: { $0.isNumber })) ?? 8
                 let target = max(1, gex.sets)
-                let sets = (0..<target).map { i in
-                    LoggedSet(num: i + 1, weight: "", reps: "", rpe: "", done: false)
-                }
-                rebuilt.append(LoggedExercise(
+                let fresh = LoggedExercise(
                     id: "gex-\(gex.id)",
                     name: gex.name,
                     type: nil,
                     unit: "lbs",
                     targetSets: target,
-                    targetReps: reps,
+                    targetReps: Int(gex.reps.prefix(while: { $0.isNumber })) ?? 8,
                     rest: gex.restSeconds,
-                    sets: sets,
+                    sets: (0..<target).map { LoggedSet(num: $0 + 1, weight: "", reps: "", rpe: "", done: false) },
                     prevSets: []
-                ))
+                )
+                if n == 0 {
+                    rows.insert(fresh, at: 0)
+                } else if let a = rowIndex(slot: diff.after.exercises[n - 1].id,
+                                           name: diff.after.exercises[n - 1].name) {
+                    rows.insert(fresh, at: a + 1)
+                } else {
+                    rows.append(fresh)
+                }
             }
         }
 
-        for ex in current.exercises where !consumedIds.contains(ex.id) {
-            let hadWork = ex.sets.contains(where: { $0.done })
-            if hadWork { rebuilt.append(ex) }
-        }
-
-        current.exercises = rebuilt
-        current.name = diff.after.title
+        current.exercises = rows
+        if diff.before.title != diff.after.title { current.name = diff.after.title }
         saveActive(current)
         return true
     }

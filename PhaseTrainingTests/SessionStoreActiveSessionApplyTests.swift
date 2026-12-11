@@ -62,7 +62,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
                                changes: [WorkoutChange(op: "adjust", exerciseName: "Bench Press", sets: 3)],
                                reasoning: nil)
 
-        XCTAssertTrue(store.applyWorkoutDiffToActiveSession(diff))
+        XCTAssertTrue(store.applyWorkoutDiffToActiveSession(diff, forDay: Date()))
         let updated = store.active!.exercises[0]
 
         XCTAssertEqual(updated.targetSets, 3, "Target updated")
@@ -83,7 +83,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         after.exercises[0].sets = 5
         let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
 
-        store.applyWorkoutDiffToActiveSession(diff)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
         let updated = store.active!.exercises[0]
         XCTAssertEqual(updated.sets.count, 5)
         XCTAssertTrue(updated.sets.allSatisfy { !$0.done }, "New rows are empty + undone")
@@ -110,7 +110,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         after.exercises[0] = gex("ex-0", 0, "Floor Press", sets: 5, reps: "5", rest: 180)
         let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
 
-        store.applyWorkoutDiffToActiveSession(diff)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
         let exs = store.active!.exercises
         XCTAssertEqual(exs.count, 2)
         XCTAssertEqual(exs[0].name, "Floor Press")
@@ -139,7 +139,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         let after = workout([gex("ex-1", 12, "Overhead Press", sets: 4, reps: "8", rest: 120)])
         let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
 
-        store.applyWorkoutDiffToActiveSession(diff)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
         let exs = store.active!.exercises
         XCTAssertEqual(exs.count, 2, "Bench survives because user had logged sets there")
         XCTAssertTrue(exs.contains { $0.name == "Bench Press" })
@@ -163,7 +163,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         let after = workout([gex("ex-1", 12, "Overhead Press", sets: 4, reps: "8", rest: 120)])
         let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
 
-        store.applyWorkoutDiffToActiveSession(diff)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
         let exs = store.active!.exercises
         XCTAssertEqual(exs.count, 1)
         XCTAssertEqual(exs[0].name, "Overhead Press", "Bench dropped — no work to preserve")
@@ -182,7 +182,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         let after  = workout([gex("ex-0", 11, "Bench Press", sets: 3, reps: "5", rest: 180)], title: "Lighter Push")
         let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
 
-        store.applyWorkoutDiffToActiveSession(diff)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
         XCTAssertEqual(store.active?.name, "Lighter Push")
     }
 
@@ -192,7 +192,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         let store = SessionStore(defaults: defaults())
         let w = workout([gex("ex-0", 11, "Bench", sets: 3, reps: "5", rest: 180)])
         let diff = WorkoutDiff(before: w, after: w, changes: [], reasoning: nil)
-        XCTAssertFalse(store.applyWorkoutDiffToActiveSession(diff))
+        XCTAssertFalse(store.applyWorkoutDiffToActiveSession(diff, forDay: Date()))
     }
 
     // MARK: - Match by id, not name (the #11 fix)
@@ -212,7 +212,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         after.exercises[0] = gex("ex-0", 0, "Floor Press", sets: 5, reps: "5", rest: 180) // same id, new name
         let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
 
-        store.applyWorkoutDiffToActiveSession(diff)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
         let exs = store.active!.exercises
         XCTAssertEqual(exs.count, 1, "Swap updates in place — no orphaned Bench row")
         XCTAssertEqual(exs[0].name, "Floor Press", "Name reflects the swap")
@@ -239,7 +239,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         ])
         let diff = WorkoutDiff(before: before, after: before, changes: [], reasoning: nil)
 
-        store.applyWorkoutDiffToActiveSession(diff)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
         let exs = store.active!.exercises
         XCTAssertEqual(exs.count, 2, "Duplicate-named rows stay separate by id")
         XCTAssertEqual(exs.first(where: { $0.id == "gex-ex-0" })?.sets.filter(\.done).count, 2,
@@ -262,7 +262,7 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         ])
         let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
 
-        store.applyWorkoutDiffToActiveSession(diff)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
         let exs = store.active!.exercises
         XCTAssertEqual(exs.count, 2)
         XCTAssertEqual(exs.first(where: { $0.name == "Bench Press" })?.sets.filter(\.done).count, 2,
@@ -271,5 +271,102 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         XCTAssertNotNil(added, "New exercise is added")
         XCTAssertEqual(added?.sets.count, 3)
         XCTAssertTrue(added?.sets.allSatisfy { !$0.done } ?? false, "New exercise starts empty")
+    }
+
+    // MARK: - Only the rows the diff changed (user model 2.26)
+
+    /// LogScreen.swapExercise renames the session row and leaves the plan
+    /// alone. A coach Apply that changes another row keeps the swap.
+    func testUnrelatedApplyKeepsLogScreenSwap() {
+        let store = SessionStore(defaults: defaults())
+        var swapped = loggedExercise("gex-ex-0", "Bench Press", target: 5, doneCount: 0)
+        swapped.name = "Floor Press"
+        store.saveActive(ActiveSession(
+            templateId: "gen-test", name: "Push Day", category: "Generated", startTime: Date(),
+            exercises: [swapped, loggedExercise("gex-ex-1", "Overhead Press", target: 4, doneCount: 0)],
+            feel: nil, note: nil
+        ))
+
+        let before = workout([
+            gex("ex-0", 11, "Bench Press", sets: 5, reps: "5", rest: 180),
+            gex("ex-1", 12, "Overhead Press", sets: 4, reps: "8", rest: 120),
+        ])
+        var after = before
+        after.exercises[1].sets = 3
+        let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
+
+        XCTAssertTrue(store.applyWorkoutDiffToActiveSession(diff, forDay: Date()))
+        let exs = store.active!.exercises
+        XCTAssertEqual(exs.map(\.name), ["Floor Press", "Overhead Press"], "The Log screen swap stays")
+        XCTAssertEqual(exs[1].targetSets, 3, "The changed row takes the edit")
+    }
+
+    /// A row the user added in the Log screen is not in the plan. An Apply
+    /// that does not touch it keeps it, logged sets or not.
+    func testUnrelatedApplyKeepsRowThePlanLacks() {
+        let store = SessionStore(defaults: defaults())
+        store.saveActive(ActiveSession(
+            templateId: "gen-test", name: "Push Day", category: "Generated", startTime: Date(),
+            exercises: [
+                loggedExercise("gex-ex-0", "Bench Press", target: 5, doneCount: 0),
+                loggedExercise("ad-hoc-1234", "Cable Fly", target: 3, doneCount: 0),
+            ],
+            feel: nil, note: nil
+        ))
+
+        let before = workout([gex("ex-0", 11, "Bench Press", sets: 5, reps: "5", rest: 180)])
+        var after = before
+        after.exercises[0].sets = 4
+        let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
+
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
+        let exs = store.active!.exercises
+        XCTAssertEqual(exs.map(\.name), ["Bench Press", "Cable Fly"])
+        XCTAssertEqual(exs[0].targetSets, 4)
+    }
+
+    // MARK: - A card for another day (user model 2.26)
+
+    /// A card proposed for tomorrow edits tomorrow's plan only. The live
+    /// session is today's and stays as it is.
+    func testCardForAnotherDayLeavesLiveSessionAlone() {
+        let store = SessionStore(defaults: defaults())
+        let live = ActiveSession(
+            templateId: "gen-test", name: "Push Day", category: "Generated", startTime: Date(),
+            exercises: [loggedExercise("gex-ex-0", "Bench Press", target: 5, doneCount: 2)],
+            feel: nil, note: nil
+        )
+        store.saveActive(live)
+
+        let before = workout([gex("ex-0", 11, "Squat", sets: 5, reps: "5", rest: 180)], title: "Legs")
+        var after = before
+        after.exercises[0].sets = 3
+        let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+
+        XCTAssertFalse(store.applyWorkoutDiffToActiveSession(diff, forDay: tomorrow))
+        XCTAssertEqual(store.active, live)
+    }
+
+    /// A workout logged after the fact belongs to the day it happened.
+    func testLoggedForSessionTakesCardsForItsOwnDay() {
+        let store = SessionStore(defaults: defaults())
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+        var live = ActiveSession(
+            templateId: "gen-test", name: "Push Day", category: "Generated", startTime: Date(),
+            exercises: [loggedExercise("gex-ex-0", "Bench Press", target: 5, doneCount: 0)],
+            feel: nil, note: nil
+        )
+        live.loggedFor = LoggedFor(start: yesterday, minutes: 45)
+        store.saveActive(live)
+
+        let before = workout([gex("ex-0", 11, "Bench Press", sets: 5, reps: "5", rest: 180)])
+        var after = before
+        after.exercises[0].sets = 3
+        let diff = WorkoutDiff(before: before, after: after, changes: [], reasoning: nil)
+
+        XCTAssertFalse(store.applyWorkoutDiffToActiveSession(diff, forDay: Date()))
+        XCTAssertTrue(store.applyWorkoutDiffToActiveSession(diff, forDay: yesterday))
+        XCTAssertEqual(store.active?.exercises[0].targetSets, 3)
     }
 }
