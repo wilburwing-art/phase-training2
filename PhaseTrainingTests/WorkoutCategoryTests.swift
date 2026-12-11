@@ -70,8 +70,10 @@ final class WorkoutCategoryTests: XCTestCase {
     func testListedOnlyHidesRoutinesWithNoSportLink() throws {
         let db = CoachDatabase.shared
         // The routines with no routine_sports row other than the showcase
-        // set, as of 4.30. A new unlinked routine fails here on purpose.
-        let retired: Set = [107, 279, 4, 42, 51, 55, 72, 84, 93, 108, 214, 226, 270, 293, 294]
+        // set: the 15 retired as of 4.30, then the five test-week sessions
+        // (user model 3.1). A new unlinked routine fails here on purpose.
+        let retired: Set = [107, 279, 4, 42, 51, 55, 72, 84, 93, 108, 214, 226, 270, 293, 294,
+                            580, 581, 582, 583, 584]
 
         let allIds = Set(db.listRoutines().map(\.id))
         try XCTAssertGreaterThan(allIds.count, 100, "bundled catalog missing")
