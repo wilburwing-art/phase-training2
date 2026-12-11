@@ -279,34 +279,22 @@ extension PlanStore {
         snapshotCurrentPlan()
     }
 
-    /// Build a `GeneratedWorkout` for a single day from its kind, anchored in
-    /// the surrounding `plan` (lift index needs the other lift days to pick
-    /// push/pull/legs rotation). Returns nil for non-workout kinds.
-    func composeWorkout(for day: DayPlan,
-                                in plan: WeekPlan,
-                                memory: TrainingMemory) -> GeneratedWorkout? {
-        let profile = DemographicProfile.from(memory)
+    /// The workout for a day a coach edit turned into a lift, anchored in the
+    /// surrounding `plan` (the lift index picks the push/pull/legs rotation).
+    /// Built with the week's tone and deload answer, so the new day carries
+    /// the same set cut as the week's other lifts (user model 2.29). The
+    /// salted seed keeps it from repeating the week build's picks. Returns nil
+    /// for a day that is not a lift.
+    func composeLift(for day: DayPlan,
+                     in plan: WeekPlan,
+                     memory: TrainingMemory) -> GeneratedWorkout? {
         let salt = String(Int(Date().timeIntervalSince1970))
-        let seed = "\(memory.planInputsHash)-regen-\(salt)"
-        let recentIds = recentPicks?.recentlyPickedIds() ?? []
-        let context = buildGeneratorContext(memory: memory, today: day.date)
-        let cal = Calendar.current
-        switch day.kind {
-        case .lift:
-            let liftDays = plan.days.filter { $0.kind == .lift }
-            let liftIndex = liftDays.firstIndex(where: { cal.isDate($0.date, inSameDayAs: day.date) }) ?? 0
-            return WorkoutGenerator.generateLift(
-                liftIndex: liftIndex,
-                totalLifts: liftDays.count,
-                memory: memory,
-                profile: profile,
-                hashSeed: seed,
-                recentlyPicked: recentIds,
-                context: context,
-                dayMinutes: day.durationMinutes
-            )
-        case .rest, .sport, .event:
-            return nil
-        }
+        return Planner.rebuildLift(
+            day, in: plan, minutes: day.durationMinutes, memory: memory,
+            tone: overrides.weekTone, deloadWeek: isArcDeloadWeek,
+            recentlyPicked: recentPicks?.recentlyPickedIds() ?? [],
+            context: buildGeneratorContext(memory: memory, today: day.date),
+            hashSeed: "\(memory.planInputsHash)-regen-\(salt)"
+        )
     }
 }

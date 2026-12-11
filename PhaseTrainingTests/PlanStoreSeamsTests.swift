@@ -378,6 +378,40 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertTrue(failures.isEmpty, "\(failures.count) of \(checked):\n" + failures.prefix(20).joined(separator: "\n"))
     }
 
+    /// User model 2.29: a coach card that turns a rest day into a lift in an
+    /// arc deload week builds that lift at the deload's x0.7 sets, as the
+    /// week's other lifts are. The same card in a week that declined the
+    /// deload gives the same rows at full sets.
+    func test_acceptedRestToLift_inADeloadWeek_cutsTheSets() throws {
+        var checked = 0
+        for slug in ["trail-running", "alpine-skiing", "climbing"] {
+            let memory = try sportMemory(slug, .offSeason, lifts: 2)
+            let profile = memoryStore(memory)
+            defer { withExtendedLifetime(profile) {} }
+            func added(_ choice: ArcDeloadChoice) throws -> DayPlan? {
+                let store = makeStore()
+                store.overrides.arcDeload = choice
+                let days = store.generate(from: memory, today: monday()).days
+                store.memoryStore = profile
+                let rest = try XCTUnwrap(days.first { $0.kind == .rest }, "\(slug): fixture has a rest day")
+                try accept([.swapKind(dayId: rest.id, to: .lift, title: "Lift", routineId: nil, sport: nil, note: nil)], in: store)
+                return day(store, rest.date)
+            }
+            let full = try XCTUnwrap(added(.declined))
+            let cut = try XCTUnwrap(added(.applied))
+            XCTAssertEqual(cut.kind, .lift, slug)
+            let fullRows = try XCTUnwrap(full.generatedWorkout?.exercises)
+            let cutRows = try XCTUnwrap(cut.generatedWorkout?.exercises)
+            XCTAssertFalse(cutRows.isEmpty, slug)
+            XCTAssertEqual(cutRows.map(\.exerciseId), fullRows.map(\.exerciseId), "\(slug): same rows")
+            XCTAssertEqual(cutRows.map(\.sets),
+                           fullRows.map { max(1, min(8, Int((Double($0.sets) * 0.7).rounded()))) },
+                           "\(slug): deload sets")
+            checked += 1
+        }
+        XCTAssertEqual(checked, 3)
+    }
+
     /// An event or a day off outranks a day override, so an accepted edit has
     /// to replace it.
     func test_acceptedEdits_replaceAnEventAndADayOff() throws {

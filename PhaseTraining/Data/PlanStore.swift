@@ -573,7 +573,7 @@ final class PlanStore: ObservableObject {
                 guard let prior = beforeById[day.id], prior.kind != day.kind else { continue }
                 switch day.kind {
                 case .lift:
-                    if let workout = composeWorkout(for: day, in: after, memory: memory) {
+                    if let workout = composeLift(for: day, in: after, memory: memory) {
                         after.days[idx].generatedWorkout = workout
                         after.days[idx].title = workout.title
                         after.days[idx].routineId = nil
