@@ -30,6 +30,14 @@ enum TestWeek {
             .map { ($0.slug, $0.id) },
         uniquingKeysWith: { first, _ in first })
 
+    /// The main lift a test-week routine tests: the inverse of
+    /// `routineIdBySlug`. Both deadlift slugs map to `.deadlift`.
+    static func lift(forRoutineId routineId: Int) -> Lift? {
+        guard let slug = routineIdBySlug.first(where: { $0.value == routineId })?.key else { return nil }
+        if slug == deadliftSlug || slug == trapBarDeadliftSlug { return .deadlift }
+        return routineSlugs.first { $0.value == slug }?.key
+    }
+
     /// The first exercise, in workout order, that logs a main lift not in
     /// `excluding`.
     static func lift(in workout: GeneratedWorkout,

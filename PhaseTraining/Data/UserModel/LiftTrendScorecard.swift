@@ -45,16 +45,19 @@ enum LiftTrendPredictions {
     /// (open or scored) frozen in `now`'s training week, freeze one from
     /// `LiftTrend(sets:isExcluded:calendar:).predict(lift:at: now)`.
     /// lastValue = e1RM of `LiftTrend.latest(lift:at: now)`. Skip the lift
-    /// when predict returns nil or there is no last value.
+    /// when predict returns nil or there is no last value. `testResults`
+    /// weight their days' top sets (3.4).
     static func freeze(_ predictions: [FrozenLiftPrediction], sets: [LoadSet], now: Date,
-                       isExcluded: (Date) -> Bool, calendar: Calendar) -> [FrozenLiftPrediction] {
+                       isExcluded: (Date) -> Bool, calendar: Calendar,
+                       testResults: [TestResult] = []) -> [FrozenLiftPrediction] {
         guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return predictions }
         var next = predictions.filter { $0.actual != nil || $0.frozenAt >= week.start }
         let frozenThisWeek = Set(next.filter { $0.frozenAt >= week.start && $0.frozenAt < week.end }.map(\.lift))
         let missing = StrengthRateFit.mainLifts.filter { !frozenThisWeek.contains($0) }
         guard !missing.isEmpty else { return next }
 
-        let trend = LiftTrend(sets: sets, isExcluded: isExcluded, calendar: calendar)
+        let trend = LiftTrend(sets: sets, isExcluded: isExcluded, calendar: calendar,
+                              testResults: testResults)
         for lift in missing {
             guard let band = trend.predict(lift: lift, at: now),
                   let last = trend.latest(lift: lift, at: now) else { continue }

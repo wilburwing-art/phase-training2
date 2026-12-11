@@ -29,6 +29,15 @@ extension PlanStore {
         outcome.twin = TwinInputs.predict(session: session, plannedExercises: outcome.plannedExercises,
                                           history: history)
         insertOutcome(outcome, now: now)
+        // 3.4: keep a test-week session's top set, read before scoring so
+        // the open predictions are still the ones frozen before the session.
+        let userModel = UserModelStore(defaults: defaults)
+        let currentResults = userModel.testResults
+        let nextResults = TestResults.record(session: session, outcome: outcome,
+                                             predictions: userModel.predictions,
+                                             existing: currentResults,
+                                             liftForRoutineId: TestWeek.lift(forRoutineId:))
+        if nextResults != currentResults { userModel.testResults = nextResults }
         refreshLiftTrendPredictions(now: now, freeze: false)
     }
 

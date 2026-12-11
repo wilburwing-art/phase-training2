@@ -94,18 +94,24 @@ struct FrozenLiftPrediction: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// A top set from a test-week session.
+/// A top set from a test-week session (user model 3.4).
 struct TestResult: Codable, Equatable, Identifiable, Sendable {
     var id: UUID
     var lift: StrengthStandards.CanonicalLift
+    /// The session's start time, the date `TwinInputs` gives each of its sets.
     var date: Date
     var weight: Double
     var reps: Int
     var e1RM: Double
-    var sessionId: UUID?
+    /// `SavedSession.id` of the test session. Nil on payloads written before 3.4.
+    var sessionId: TimeInterval?
+    /// The frozen trend line read at `date`. Nil when no prediction for the
+    /// lift was frozen before the session, and on payloads written before 3.4.
+    var predicted: Double?
 
     init(id: UUID = UUID(), lift: StrengthStandards.CanonicalLift, date: Date,
-         weight: Double, reps: Int, e1RM: Double, sessionId: UUID? = nil) {
+         weight: Double, reps: Int, e1RM: Double, sessionId: TimeInterval? = nil,
+         predicted: Double? = nil) {
         self.id = id
         self.lift = lift
         self.date = date
@@ -113,6 +119,7 @@ struct TestResult: Codable, Equatable, Identifiable, Sendable {
         self.reps = reps
         self.e1RM = e1RM
         self.sessionId = sessionId
+        self.predicted = predicted
     }
 }
 

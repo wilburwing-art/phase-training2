@@ -7,6 +7,12 @@
 // a flat, noiseless history still gets a band. Nothing dated after the
 // prediction date is read: a prediction frozen at rollover can be scored
 // later without peeking (1.6).
+//
+// Test weeks (3.4): an observation counts `testWeight` times when a test
+// result for its lift falls on the same calendar day, dated no later than
+// the prediction date. The weight follows the week's top set: in a week
+// whose top set came from another day than the test, that top set keeps
+// weight 1 and the test itself does not feed the line.
 
 import Foundation
 
@@ -31,6 +37,8 @@ struct LiftTrend: Sendable {
     /// The residual spread never reads below this fraction of the weighted
     /// mean e1RM: a logged top set varies day to day.
     static let noiseFloorFraction = 0.02
+    /// Recency-weight multiplier for an observation on a test-result day.
+    static let testWeight = 2.0
 
     private static let secondsPerDay = 86_400.0
 
@@ -53,13 +61,21 @@ struct LiftTrend: Sendable {
     }
 
     private let source: Source
+    private let testResults: [TestResult]
+    private let calendar: Calendar
 
-    init(observations: [StrengthObservation]) {
+    init(observations: [StrengthObservation], testResults: [TestResult] = [],
+         calendar: Calendar = .current) {
         source = .observations(Dictionary(grouping: observations, by: \.lift))
+        self.testResults = testResults
+        self.calendar = calendar
     }
 
-    init(sets: [LoadSet], isExcluded: (Date) -> Bool = { _ in false }, calendar: Calendar = .current) {
+    init(sets: [LoadSet], isExcluded: (Date) -> Bool = { _ in false }, calendar: Calendar = .current,
+         testResults: [TestResult] = []) {
         source = .sets(sets.filter { !isExcluded($0.date) }, calendar)
+        self.testResults = testResults
+        self.calendar = calendar
     }
 
     /// `lift`'s observations dated on or before `date`, oldest first.
@@ -92,7 +108,11 @@ struct LiftTrend: Sendable {
 
         let x = points.map { $0.date.timeIntervalSince(date) / Self.secondsPerDay }
         let y = points.map(\.e1RM)
-        let w = x.map { pow(0.5, -$0 / Self.halfLifeDays) }
+        let testDays = testResults.filter { $0.lift == lift && $0.date <= date }.map(\.date)
+        let w = zip(points, x).map { point, xi in
+            let isTest = testDays.contains { calendar.isDate($0, inSameDayAs: point.date) }
+            return pow(0.5, -xi / Self.halfLifeDays) * (isTest ? Self.testWeight : 1)
+        }
         let wSum = w.reduce(0, +)
         let v = w.map { $0 / wSum }
 

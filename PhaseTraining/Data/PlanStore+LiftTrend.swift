@@ -19,7 +19,8 @@ extension PlanStore {
         var next = LiftTrendPredictions.score(current, sets: sets, isExcluded: isExcluded, calendar: calendar)
         if freeze {
             next = LiftTrendPredictions.freeze(next, sets: sets, now: now,
-                                               isExcluded: isExcluded, calendar: calendar)
+                                               isExcluded: isExcluded, calendar: calendar,
+                                               testResults: store.testResults)
         }
         if next != current { store.predictions = next }
     }
