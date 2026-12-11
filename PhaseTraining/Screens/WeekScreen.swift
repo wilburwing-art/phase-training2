@@ -197,7 +197,7 @@ struct WeekScreen: View {
                                 isToday: isToday(day.date),
                                 onTap: { editingDate = day.date },
                                 draggingDate: $draggingDate,
-                                moveReason: move.map { "Moved from \(Self.weekdayName($0.from)), missed" }
+                                moveReason: move?.note
                             )
                             .accessibilityIdentifier("week-day-row-\(idx)")
                             if let move, move.canUndo {

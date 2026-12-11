@@ -842,6 +842,7 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
             XCTAssertNotEqual(dayOn(w.entry.date, in: w.store)?.kind, .rest, name)
             XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .lift, "\(name): \(kinds(w.store))")
             XCTAssertEqual(dayOn(w.to, in: w.store)?.liftIndex, index, name)
+            XCTAssertEqual(dayOn(w.to, in: w.store)?.generatedReason, missedNote(w.entry.date), name)
             // The fixture's lifts sit next to each other, so a third in a row
             // lets the CNS budget move one of the others.
             let after = kinds(w.store)
@@ -874,6 +875,16 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(other.date, in: w.store)?.kind, .rest, "\(kinds(w.store))")
         XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .lift, "\(kinds(w.store))")
         XCTAssertEqual(dayOn(w.to, in: w.store)?.liftIndex, index)
+        // 2.28: the app moved the lift on `to`; the user moved the one on the missed day.
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.generatedReason, missedNote(w.entry.date))
+        XCTAssertEqual(dayOn(w.entry.date, in: w.store)?.generatedReason, "You moved this workout here")
+    }
+
+    /// What a lift the autopilot moved off `missed` says on its new day.
+    private func missedNote(_ missed: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "EEEE"
+        return "Moved from \(f.string(from: missed)), missed"
     }
 
     /// The missed day still holds the saved workout, so it must not come back
@@ -955,6 +966,7 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .lift, "\(kinds(w.store))")
         XCTAssertNotEqual(dayOn(w.to, in: w.store)?.title, "Saved a", "\(kinds(w.store))")
         XCTAssertEqual(dayOn(w.to, in: w.store)?.liftIndex, index)
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.generatedReason, missedNote(w.entry.date))
     }
 
     // MARK: - 10. Old payloads

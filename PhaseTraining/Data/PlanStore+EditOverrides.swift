@@ -140,11 +140,23 @@ extension PlanStore {
             let pins = overrideDates(of: lift, in: plan).compactMap { o.override(on: $0, calendar: cal) }
             let routineId = pins.lazy.compactMap(\.routineId).first
             let focus = pins.lazy.compactMap(\.liftFocus).first
+            let reason = movedReason(of: lift, in: plan)
             settle(lift, editing: dates, in: plan, to: &o)
             o.dayOverrides[cal.startOfDay(for: lift.date)] = .lift(routineId: routineId, focus: focus)
             // A kept index is built before a routine pick is read.
-            o.setKeptLiftIndex(routineId == nil ? keptIndex(of: lift, in: plan) : nil, for: lift.date, calendar: cal)
+            o.setKeptLiftIndex(routineId == nil ? keptIndex(of: lift, in: plan) : nil, for: lift.date,
+                               movedReason: reason, calendar: cal)
         }
+    }
+
+    /// Why the app moved `lift` onto its day, as the plan said it (user model
+    /// 2.28): the attendance placement's note, or the autopilot's missed day.
+    /// Read before `settle` and the edit change the plan's moves.
+    private func movedReason(of lift: DayPlan, in plan: WeekPlan) -> String? {
+        let cal = Calendar.current
+        if let auto = autoMoves()[lift.id] { return auto.note }
+        return (plan.attendanceMoves ?? []).last { cal.isDate($0.to, inSameDayAs: lift.date) }
+            .map { Planner.attendanceMoveNote(from: $0.from, reason: $0.reason, calendar: cal) }
     }
 
     /// Days `lift` left by itself, which the plan shows at rest: the weak day

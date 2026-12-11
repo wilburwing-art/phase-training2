@@ -330,6 +330,31 @@ final class WeekOverridesClearTests: XCTestCase {
         XCTAssertEqual(decoded.customRoutineId(for: day(1)), "tue-routine")
     }
 
+    /// 2.28: a moved reason lives and dies with its kept index, and an old
+    /// payload without `movedReasonByDate` decodes.
+    func test_movedReason_followsItsKeptIndex_andDecodesLegacyPayload() throws {
+        var o = freshOverrides()
+        o.setKeptLiftIndex(2, for: day(3), movedReason: "Moved from Mon: missed")
+        XCTAssertEqual(o.movedReason(on: day(3)), "Moved from Mon: missed")
+
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .secondsSince1970
+        var json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: try enc.encode(o)) as? [String: Any])
+        XCTAssertNotNil(json.removeValue(forKey: "movedReasonByDate"))
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .secondsSince1970
+        let legacy = try dec.decode(WeekOverrides.self, from: try JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(legacy.movedReasonByDate)
+        XCTAssertEqual(legacy.keptLiftIndex(on: day(3)), 2)
+
+        o.setKeptLiftIndex(1, for: day(3))
+        XCTAssertNil(o.movedReason(on: day(3)), "a later write is the user's move")
+        o.setKeptLiftIndex(2, for: day(3), movedReason: "x")
+        o.clearDate(day(3))
+        XCTAssertNil(o.movedReasonByDate)
+    }
+
     /// arcDeload follows the same Optional rule: an old payload without the
     /// key decodes, and the rest of the week survives.
     func test_decodesLegacyPayloadWithoutArcDeloadKey() throws {

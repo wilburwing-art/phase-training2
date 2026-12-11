@@ -145,6 +145,16 @@ extension PlanStore {
         let to: Date
         /// `canUndoAutoReshuffle(entryId:now:)`.
         let canUndo: Bool
+
+        /// What the moved day says on Week, and on its new day once a pin
+        /// keeps it there (user model 2.28): "Moved from Tuesday, missed".
+        var note: String { "Moved from \(Self.weekdayFull.string(from: from)), missed" }
+
+        private static let weekdayFull: DateFormatter = {
+            let f = DateFormatter()
+            f.dateFormat = "EEEE"
+            return f
+        }()
     }
 
     /// Keyed by the moved DayPlan's id. Only entries with `auto.movedDayId`,

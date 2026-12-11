@@ -303,6 +303,12 @@ struct WeekOverrides: Codable {
     /// Planner hands the remaining indices to the other lift days.
     /// MUST stay Optional (weekTone pattern), see displacedPlanByDate.
     var keptLiftIndexByDate: [Date: Int]?
+    /// The reason a kept lift shows on its day when the app moved it there
+    /// (attendance placement or the missed-lift autopilot) and a pin keeps it
+    /// (user model 2.28). Written and cleared with `keptLiftIndexByDate`; a
+    /// kept lift with no entry is one the user moved.
+    /// MUST stay Optional (weekTone pattern), see displacedPlanByDate.
+    var movedReasonByDate: [Date: String]?
     /// What this week does with the arc deload. nil = the arc has not fired
     /// for this week. Week-level, so `clearDate(_:)` leaves it alone, and the
     /// week rollover replaces the whole struct, which is the reset it needs.
@@ -410,17 +416,34 @@ extension WeekOverrides {
         return nil
     }
 
-    /// Set (or clear, with nil) the kept lift index for `date`.
+    /// The reason the app gave for moving the kept lift on `date`, if it did.
+    func movedReason(on date: Date, calendar: Calendar = .current) -> String? {
+        for (k, v) in movedReasonByDate ?? [:] where calendar.isDate(k, inSameDayAs: date) {
+            return v
+        }
+        return nil
+    }
+
+    /// Set (or clear, with nil) the kept lift index for `date`, with the
+    /// reason when the app made the move. Any other write drops the reason,
+    /// so a later drag or booking reads as the user's.
     /// Same-day keys are removed first so time-of-day never duplicates.
-    mutating func setKeptLiftIndex(_ index: Int?, for date: Date, calendar: Calendar = .current) {
+    mutating func setKeptLiftIndex(_ index: Int?, for date: Date, movedReason: String? = nil,
+                                   calendar: Calendar = .current) {
         var map = keptLiftIndexByDate ?? [:]
+        var reasons = movedReasonByDate ?? [:]
         for k in map.keys where calendar.isDate(k, inSameDayAs: date) {
             map.removeValue(forKey: k)
         }
+        for k in reasons.keys where calendar.isDate(k, inSameDayAs: date) {
+            reasons.removeValue(forKey: k)
+        }
         if let index {
             map[calendar.startOfDay(for: date)] = index
+            if let movedReason { reasons[calendar.startOfDay(for: date)] = movedReason }
         }
         keptLiftIndexByDate = map.isEmpty ? nil : map
+        movedReasonByDate = reasons.isEmpty ? nil : reasons
     }
 
     /// Session details stored for `date`, if any.

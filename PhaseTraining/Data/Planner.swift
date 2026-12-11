@@ -342,7 +342,7 @@ enum Planner {
             var trial = out
             var moved = source
             moved.date = out.days[t].date
-            let note = "Moved from \(weekday(source.date).short): \(reason)"
+            let note = attendanceMoveNote(from: source.date, reason: reason, calendar: calendar)
             moved.generatedReason = source.generatedReason.map { $0 + " · " + note } ?? note
             trial.days[t] = moved
             let session = source.title.isEmpty ? "This session" : "Your \(source.title) session"
@@ -419,6 +419,11 @@ enum Planner {
         }
         out.attendanceMoves = moves.isEmpty ? nil : moves
         return out
+    }
+
+    /// The note a lift attendance placement moved carries on its new day.
+    static func attendanceMoveNote(from: Date, reason: String, calendar: Calendar = .current) -> String {
+        "Moved from \(Weekday.from(date: from, calendar: calendar).short): \(reason)"
     }
 
     /// Whether a moved lift may land on a day: an unprotected free rest day,
@@ -811,7 +816,8 @@ enum Planner {
                                    adjacentSportDay: isNextToSport(pinned.idx),
                                    context: context, strategy: strategy)
                 day.protected = true
-                day.generatedReason = "You moved this workout here"
+                day.generatedReason = overrides?.movedReason(on: pinned.date, calendar: calendar)
+                    ?? "You moved this workout here"
                 slots[pinned.idx] = day
             } else {
                 slots[pinned.idx] = makeOverrideSlot(date: pinned.date, override: pinned.override, memory: memory, routines: routines, recentlyPicked: recentlyPicked, context: context, strategy: strategy,

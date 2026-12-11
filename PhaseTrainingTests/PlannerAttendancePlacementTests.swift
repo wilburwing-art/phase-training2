@@ -692,6 +692,8 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                             XCTAssertEqual(after[from].kind, kind, l)
                             XCTAssertEqual(after[to].kind, .lift, l)
                             XCTAssertEqual(after[to].liftIndex, plan.days[to].liftIndex, l)
+                            // 2.28: the app moved it, so it keeps the move's reason.
+                            XCTAssertEqual(after[to].generatedReason, Planner.attendanceMoveNote(from: move.from, reason: move.reason), l)
                             // The CNS budget and the rest-day reserve may still
                             // give up a lift in a week the added day overfills.
                             var booked = plan
@@ -726,6 +728,10 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                             XCTAssertEqual(after[dragged].kind, .rest, l)
                             XCTAssertEqual(after[to].kind, .lift, l)
                             XCTAssertEqual(after[to].liftIndex, plan.days[to].liftIndex, l)
+                            XCTAssertEqual(after[to].generatedReason, Planner.attendanceMoveNote(from: move.from, reason: move.reason), l)
+                            if plan.days[dragged].kind == .lift {
+                                XCTAssertEqual(after[from].generatedReason, "You moved this workout here", l)
+                            }
                         }
                     }
                 }
@@ -805,6 +811,7 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                         XCTAssertEqual(after[from].title, "Saved a", l)
                         XCTAssertEqual(after[to].kind, .lift, l)
                         XCTAssertEqual(after[to].liftIndex, plan.days[to].liftIndex, l)
+                        XCTAssertEqual(after[to].generatedReason, Planner.attendanceMoveNote(from: move.from, reason: move.reason), l)
                     }
                     check("schedule") { store, date in
                         store.scheduleSavedWorkout("a", on: date, memory: memory, today: today)
