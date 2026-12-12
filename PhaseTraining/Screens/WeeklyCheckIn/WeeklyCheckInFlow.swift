@@ -403,7 +403,12 @@ struct CheckInScaffold<Content: View>: View {
             OnboardingPrimaryButton(label: nextLabel, enabled: nextEnabled, action: onNext,
                                     a11yId: "checkin-continue-\(step)")
                 .padding(.horizontal, 20)
+                .padding(.top, 12)
                 .padding(.bottom, 24)
+                // Opaque band behind the button. `.disabled` dims the button's
+                // own background, so without this the scrolled content reads
+                // through a disabled Continue (11e 1.31).
+                .background(Color.bg.ignoresSafeArea(edges: .bottom))
         }
         .preferredColorScheme(.dark)
     }
