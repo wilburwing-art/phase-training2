@@ -35,6 +35,11 @@ extension TrainingMemory {
     var climbs: Bool {
         sports.contains { $0.slug.contains("climb") || $0.slug.contains("boulder") }
     }
+
+    /// Removes one logged test. The next-newest test then sets hangboard load.
+    mutating func removeMaxHangTest(id: UUID) {
+        maxHangTests.removeAll { $0.id == id }
+    }
 }
 
 /// Added load on a hangboard exercise from the latest max-hang test.

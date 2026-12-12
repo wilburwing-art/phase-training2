@@ -80,6 +80,10 @@ extension ProgressScreen {
                                  : "Tested \(latest.date.formatted(.dateTime.month(.abbreviated).day())), changes since \(previous!.date.formatted(.dateTime.month(.abbreviated).day())).")
                                 .font(.monoXS)
                                 .foregroundStyle(Color.ink3)
+                            testRows(tests.reversed().map { ($0.id, $0.date, $0.summaryLabel(imperial: imperial)) },
+                                     idPrefix: "progress-ski") { id in
+                                pendingSkiTestDelete = tests.first { $0.id == id }
+                            }
                         } else {
                             Text("Wall sit, single-leg balance, lateral hops and a broad jump. Test before the season, then every few weeks.")
                                 .font(.monoXS)
@@ -98,6 +102,21 @@ extension ProgressScreen {
                 }
                 .sheet(isPresented: $presentingSkiTestSheet) {
                     SkiReadinessTestSheet().environmentObject(memoryStore)
+                }
+                .confirmationDialog(
+                    "Delete this test?",
+                    isPresented: Binding(get: { pendingSkiTestDelete != nil },
+                                         set: { if !$0 { pendingSkiTestDelete = nil } }),
+                    presenting: pendingSkiTestDelete
+                ) { test in
+                    Button("Delete", role: .destructive) {
+                        memoryStore.update { $0.removeSkiReadinessTest(id: test.id) }
+                        pendingSkiTestDelete = nil
+                    }
+                    Button("Cancel", role: .cancel) { pendingSkiTestDelete = nil }
+                        .accessibilityIdentifier("progress-ski-cancel")
+                } message: { test in
+                    Text("This removes the \(Self.testDate(test.date)) ski readiness test. It can't be recovered.")
                 }
             }
         }

@@ -66,4 +66,22 @@ final class HangboardLoadTests: XCTestCase {
                                                 memory: memory(body: 70, tests: [test(20, body: 70)])),
                      "Lattice gives no figure for 10/5 repeaters")
     }
+
+    func test_removingTheNewestTest_restoresThePriorLoad() throws {
+        let newest = test(20, body: 70, daysAgo: 1)
+        let prior = test(5, body: 70, daysAgo: 40)
+        var m = memory(body: 70, tests: [newest, prior])
+        let priorOnly = HangboardLoad.prescription(forExerciseNamed: maxHang, memory: memory(body: 70, tests: [prior]))
+        XCTAssertNotEqual(HangboardLoad.prescription(forExerciseNamed: maxHang, memory: m), priorOnly)
+
+        m.removeMaxHangTest(id: UUID())
+        XCTAssertEqual(m.maxHangTests.count, 2, "an unknown id removes nothing")
+
+        m.removeMaxHangTest(id: newest.id)
+        XCTAssertEqual(m.maxHangTests.map(\.id), [prior.id])
+        XCTAssertEqual(HangboardLoad.prescription(forExerciseNamed: maxHang, memory: m), try XCTUnwrap(priorOnly))
+
+        m.removeMaxHangTest(id: prior.id)
+        XCTAssertNil(HangboardLoad.prescription(forExerciseNamed: maxHang, memory: m))
+    }
 }

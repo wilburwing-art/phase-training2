@@ -65,6 +65,8 @@ struct ProgressScreen: View {
     @State var presentingBodyWeightSheet = false
     @State var presentingMaxHangSheet = false
     @State var presentingSkiTestSheet = false
+    @State var pendingMaxHangDelete: MaxHangTest?
+    @State var pendingSkiTestDelete: SkiReadinessTest?
     /// Ski days this season (ProgressScreen+SkiCards.swift); nil until loaded.
     @State var skiSeasonSummary: SkiSeasonSummary?
     @State var presentingBodyCompositionSheet = false

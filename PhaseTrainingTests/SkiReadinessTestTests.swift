@@ -57,4 +57,14 @@ final class SkiReadinessTestTests: XCTestCase {
         m.sports = [try XCTUnwrap(Sport.catalog.first { $0.slug == "snowboarding" })]
         XCTAssertTrue(m.skis)
     }
+
+    func test_removingTheNewestTest_makesThePriorOneLatest() {
+        let older = SkiReadinessTest(date: day.addingTimeInterval(-30 * 86_400), wallSitSeconds: 60)
+        let newer = SkiReadinessTest(date: day, wallSitSeconds: 90, broadJumpCm: 218)
+        var m = TrainingMemory()
+        m.skiReadinessTests = [older, newer]
+        m.removeSkiReadinessTest(id: newer.id)
+        XCTAssertEqual(m.skiReadinessTests, [older])
+        XCTAssertEqual(newer.summaryLabel(imperial: false), "Wall sit 90s, Broad jump 218 cm")
+    }
 }

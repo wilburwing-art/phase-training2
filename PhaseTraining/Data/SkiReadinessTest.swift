@@ -77,6 +77,13 @@ struct SkiReadinessTest: Codable, Identifiable, Hashable {
         }
     }
 
+    /// The metrics this test carries, for its row on the Progress card:
+    /// "Wall sit 90s, Broad jump 218 cm".
+    func summaryLabel(imperial: Bool) -> String {
+        Metric.allCases.compactMap { m in label(m, imperial: imperial).map { "\(m.label) \($0)" } }
+            .joined(separator: ", ")
+    }
+
     static func distanceLabel(cm: Double, imperial: Bool) -> String {
         guard imperial else { return "\(Int(cm.rounded())) cm" }
         let (feet, inches) = BodyMetrics.cmToFeetInches(Int(cm.rounded()))
@@ -88,5 +95,10 @@ extension TrainingMemory {
     /// True for a lifter who skis or rides, the audience for the ski cards.
     var skis: Bool {
         sports.contains { SportProfile.of($0.slug).isSki }
+    }
+
+    /// Removes one logged test. The card then compares the two newest left.
+    mutating func removeSkiReadinessTest(id: UUID) {
+        skiReadinessTests.removeAll { $0.id == id }
     }
 }
