@@ -34,17 +34,17 @@ A `pages-build-deployment` failure is red too: read
   nothing. If the run will outlast this session, end with
   `NEXT_STATUS: waiting_ci` instead of waiting.
 - success, and an unticked item's text says "tick after <class> passes
-  in main CI" for the code on this run's commit: confirm the class passed
-  in `gh run view <id> --log` (a skipped unit job does not count), tick it, commit, and end with
-  `NEXT_STATUS: done`. That is this session's item. Push runs on main
-  skip the UI suite, so a `PhaseTrainingUITests` class needs a UI run:
-  first run `gh run list -b main -w test -e workflow_dispatch -L 1 --json databaseId,headSha,status`;
+  in a UI run": that is this session's item. Only `PhaseTrainingUITests`
+  classes take this path; unit classes are ticked from the local run in
+  the session that built them. Push runs on main skip the UI suite, so
+  the class needs a UI run: first run `gh run list -b main -w test -e workflow_dispatch -L 1 --json databaseId,headSha,status`;
   if that run is queued or in_progress on this commit or later, wait on it. Otherwise
   start one with `gh workflow run test.yml --ref main -f ui_class=<Class>`
   (one class, one runner; `-f ui=true` runs every shard), find it
   with `gh run list -b main -w test -e workflow_dispatch -L 1`, wait on it
   as in_progress, and confirm the class in its log. A nightly run whose
-  headSha is the item's commit or later counts too.
+  headSha is the item's commit or later counts too. Tick it, commit, and
+  end with `NEXT_STATUS: done`.
 - failure: that failure is this session's item.
 - cancelled: read `gh run view <id> --json jobs`. If a job ran to its
   limit (40 min unit, 45 min per UI shard), that timeout is this session's
@@ -181,8 +181,8 @@ decision needed from me, the commit. Three lines maximum. Never post
 acknowledge it.
 The very last line of the session is `NEXT_STATUS: <status>`, one of:
 done (an item committed and pushed), waiting_ci (picked nothing because
-main CI is still running), uncommitted (built but held back for a CI
-verdict), red (main CI is red and this session did not get it green),
+main CI is still running), uncommitted (pushed unticked, waiting on a UI
+run), red (main CI is red and this session did not get it green),
 blocked (every open item needs me), empty (nothing open).
 `~/.claude/scripts/next-loop.py` reads it to decide whether to run again.
 
@@ -217,10 +217,13 @@ test classes the backlog item names, yourself, in a free slot:
   -only-testing:PhaseTrainingTests/<ClassName> for each class named
 Send the full log to a file and grep it as CLAUDE.md says.
 - All named classes green: tick the item.
-- The local runner cannot run them (a Phase 0 device action says so):
-  push the code unticked, note "tick after <class> passes in main CI" in
-  the item, and end with `NEXT_STATUS: uncommitted`. Do not wait on CI in
-  this session; next-loop sleeps and the next /next ticks it.
+- Unit classes always run locally. Never push a unit item unticked to
+  wait for main CI. If the local runner hangs or the simulator will not
+  boot, treat that as red: it becomes the session's item.
+- A named class is a `PhaseTrainingUITests` class: push the code
+  unticked, note "tick after <class> passes in a UI run" in the item, and
+  end with `NEXT_STATUS: uncommitted`. Do not wait on the UI run in this
+  session; next-loop sleeps and the next /next starts it and ticks it.
 - Any red: do not tick. Send one follow-up brief, or if the cause is
   outside the item, leave it unticked and add the failure as a new item.
 - The item names no test class: write one that fails without the change,
