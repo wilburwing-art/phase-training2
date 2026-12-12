@@ -131,3 +131,24 @@ Plan, in build order:
 - "Is it working" card: 4, 8 and 12 week trend of the metric tied to the
   stated objective.
 - Endurance and resting-HR trend cards. Mobility and recovery trends after.
+
+---
+
+## Flexibility tracking (not specced)
+
+Added 2026-12-11. Nothing here is specced or scheduled.
+
+**Goal.** Stretch and mobility come back to the app, and a user can see their flexibility gains over time, measured from the phone camera.
+
+**Starting set.**
+- Bring stretch and mobility work back to the catalog. The 15 routines retired in 11e 4.29 and 4.30 stay retired until this track lands (owner decision 2026-12-11, `docs/PLAN-gap-backlog-2026-11e.md:50`).
+- Measure range of motion from phone camera video with on-device pose estimation: body keypoints and joint angles per rep or per hold.
+- Model reference: a post showing a MediaPipe-style pipeline that tracked 33 body points, joint angles and bar speed per rep from 15 s of gym footage (unverified, from pasted source).
+- Track the measured range of motion over time, so the user sees flexibility gains.
+
+**Overlaps.** PLAN-next-gen.md Track 4d (camera bar speed, `PLAN-next-gen.md:199-202`) plans a Vision-framework camera pipeline on the phone, and the two could share capture and on-device processing. Program quality Tier 8 (`ROADMAP.md`, "Mobility and recovery trends after") wants a mobility trend card. The privacy stance in PLAN-next-gen.md keeps video and keypoints on the device.
+
+**Open questions before a spec.**
+- Standing rule check: written programs first means stretch and mobility sessions must come from authored sources, and 11e recorded that the app dropped mobility days. Do they return as authored routines, as warm-up blocks inside lift days, or only as standalone range-of-motion tests?
+- Which joints and positions are measured first (for example hip flexion, hamstring reach, shoulder flexion), and is a measurement a dedicated test session or taken during normal stretching?
+- Does this build on 4d's camera pipeline, so 4d goes first, or does it ship on its own?
