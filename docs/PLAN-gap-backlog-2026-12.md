@@ -51,7 +51,7 @@ Item sizing: each box is one /next session. "Logic" goes to builder-heavy,
 
 ## Phase 0: owner decisions (no code until settled)
 
-- [ ] **#1 Progress card grouping (owner decision).** Section headers in a fixed order: This week, Strength, Body, Recovery, History (recommended, 5 h, item 3.1). Or collapsible groups that remember their open state (7 h, item 3.1 grows). Either answer unblocks 3.1.
+- [x] **#1 Progress card grouping (decided 2026-12-11: fixed section headers).** Section headers in a fixed order: This week, Strength, Body, Recovery, History (recommended, 5 h, item 3.1). Or collapsible groups that remember their open state (7 h, item 3.1 grows). Either answer unblocks 3.1.
 
 ## Phase 1: VoiceOver and low-vision fixes on the Log and picker screens (UI)
 
@@ -66,7 +66,7 @@ Item sizing: each box is one /next session. "Logic" goes to builder-heavy,
 
 ## Phase 3: Progress structure (UI)
 
-- [ ] **3.1 Group the Progress cards (5 h, UI, builder, lens screens, after Phase 0 #1).** `ProgressScreen.swift:230-254` stacks 21 cards in one column with no headers, and recovery sits about 13th. Group them per Phase 0 #1, with recovery and readiness under one header (readiness stays on Progress). Use `.isHeader` on the group titles, as 11d 3.2 does for card titles. Load: `phase-training-tab-time-horizon-rule`, `app-part-by-part-critique`. Done: `T(ProgressScreenUITests)` prints nothing; `snapshot_ui` on seeded Progress lists the group headers in order.
+- [ ] **3.1 Group the Progress cards (5 h, UI, builder, lens screens).** Phase 0 #1 decided 2026-12-11: fixed section headers. `ProgressScreen.swift:230-254` stacks 21 cards in one column with no headers, and recovery sits about 13th. Group them under fixed headers in this order: This week, Strength, Body, Recovery, History, with recovery and readiness under one header (readiness stays on Progress). Use `.isHeader` on the group titles, as 11d 3.2 does for card titles. Load: `phase-training-tab-time-horizon-rule`, `app-part-by-part-critique`. Done: `T(ProgressScreenUITests)` prints nothing; `snapshot_ui` on seeded Progress lists the group headers in order.
 
 ## Not scheduled
 
