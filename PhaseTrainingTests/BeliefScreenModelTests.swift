@@ -109,6 +109,26 @@ final class BeliefScreenModelTests: XCTestCase {
         XCTAssertNil(m.recovery.fatigueRange)
     }
 
+    /// 4.7: the 1.4 steady-mesocycle fit (planted 25, fitted 35.75, range
+    /// 27.7 to 46.1) leads with the range, point value second.
+    func test_recoveryLines_leadWithWideRange() {
+        let fitnessRange: ClosedRange<Double> = 27.7...46.1
+        XCTAssertGreaterThan(fitnessRange.upperBound, 1.5 * fitnessRange.lowerBound)
+        let fit = UserModelFit(fittedAt: now, strength: FormParams(fitnessDays: 35.75, fatigueDays: 9, gain: 3),
+                               strengthIsLearned: true,
+                               strengthFitnessDaysRange: fitnessRange, strengthFatigueDaysRange: 6...12)
+        let m = model(fit: fit, observations: 14, weeks: 9)
+        XCTAssertEqual(m.recovery.fitnessLine, "Fitness lasts 28 to 46 days, best guess 36")
+        XCTAssertEqual(m.recovery.fatigueLine, "Fatigue lasts 6 to 12 days, best guess 9")
+    }
+
+    func test_recoveryLines_withoutRange_showPointOnly() {
+        let fit = UserModelFit(fittedAt: now, strength: learnedParams, strengthIsLearned: true)
+        let m = model(fit: fit)
+        XCTAssertEqual(m.recovery.fitnessLine, "Fitness lasts 35 days")
+        XCTAssertEqual(m.recovery.fatigueLine, "Fatigue lasts 9 days")
+    }
+
     func test_formWord_thresholds() {
         func word(_ v: Double?) -> String { M.FormRow(quality: .strength, value: v, source: .defaultPrior, loadDays: 0).word }
         XCTAssertEqual(word(0.44), "Tired")

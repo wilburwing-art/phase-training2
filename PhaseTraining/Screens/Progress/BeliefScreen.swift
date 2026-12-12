@@ -122,22 +122,14 @@ struct BeliefScreen: View {
         }
     }
 
-    private func days(_ value: Double, range: ClosedRange<Double>?) -> String {
-        var text = "\(Int(value.rounded())) days"
-        if let range {
-            text += " (\(Int(range.lowerBound.rounded())) to \(Int(range.upperBound.rounded())) days)"
-        }
-        return text
-    }
-
     private func recoverySection(_ model: BeliefScreenModel) -> some View {
         let r = model.recovery
         return VStack(alignment: .leading, spacing: 10) {
             header("RECOVERY SPEED")
             card {
-                Text("Fitness lasts \(days(r.fitnessDays, range: r.fitnessRange))")
+                Text(r.fitnessLine)
                     .styled(.monoS).foregroundStyle(Color.ink)
-                Text("Fatigue lasts \(days(r.fatigueDays, range: r.fatigueRange))")
+                Text(r.fatigueLine)
                     .styled(.monoS).foregroundStyle(Color.ink)
                 Text(r.detail).styled(.body).foregroundStyle(Color.ink2)
                     .fixedSize(horizontal: false, vertical: true)

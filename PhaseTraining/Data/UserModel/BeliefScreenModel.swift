@@ -36,6 +36,18 @@ struct BeliefScreenModel: Equatable {
         let observations: Int
         let qualifyingWeeks: Int
 
+        /// The range leads and the point value follows (4.7): a steady block
+        /// cannot separate nearby constants, so the point leans on the prior.
+        var fitnessLine: String { Self.line("Fitness", fitnessDays, fitnessRange) }
+        var fatigueLine: String { Self.line("Fatigue", fatigueDays, fatigueRange) }
+
+        static func line(_ name: String, _ value: Double, _ range: ClosedRange<Double>?) -> String {
+            let point = Int(value.rounded())
+            guard let range else { return "\(name) lasts \(point) days" }
+            return "\(name) lasts \(Int(range.lowerBound.rounded())) to "
+                + "\(Int(range.upperBound.rounded())) days, best guess \(point)"
+        }
+
         var detail: String {
             if isLearned {
                 return "Learned from \(observations) top sets over \(qualifyingWeeks) weeks."
