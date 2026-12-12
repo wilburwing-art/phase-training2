@@ -195,6 +195,7 @@ final class MemoryStore: ObservableObject {
         // Motion files from builds before 11d 4.5 sit in Application Support,
         // outside both stores above.
         LegacyMotionStore.removeAll()
+        DiagnosticPayloadStore.removeAll()
         // EVERY pending notification, not just the weekly one. The doc comment
         // above claims this wipe covers "any pending local notification", but
         // it named a single hardcoded identifier — so erasing all data (or

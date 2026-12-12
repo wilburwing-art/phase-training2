@@ -74,6 +74,7 @@ struct ProfileScreen: View {
     #if DEBUG
     @State private var presentingMuscleChipGenerator = false
     @State private var presentingTwinScorecard = false
+    @State private var presentingDiagnostics = false
     #endif
 
     // Danger zone: confirm before the irreversible full data wipe.
@@ -288,6 +289,10 @@ struct ProfileScreen: View {
                                     value: "DEBUG",
                                     icon: "waveform.path.ecg",
                                     action: { presentingTwinScorecard = true })
+                        SettingsRow(label: "Crash & hang reports",
+                                    value: "DEBUG",
+                                    icon: "ladybug",
+                                    action: { presentingDiagnostics = true })
                         #endif
                     }
 
@@ -416,6 +421,9 @@ struct ProfileScreen: View {
                 .environmentObject(planStore)
                 .environmentObject(sessionStore)
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $presentingDiagnostics) {
+            DiagnosticReportsSheet()
         }
         #endif
         // iOS-level surfaces — owned by the parent screen so they survive

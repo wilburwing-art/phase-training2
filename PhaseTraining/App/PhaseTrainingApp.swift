@@ -36,6 +36,7 @@ struct PhaseTrainingApp: App {
     init() {
         // Before any view: a Live Activity button can launch the app in the background.
         RestActivityButtonActions.install()
+        MetricKitSubscriber.shared.start()
         if ProcessInfo.processInfo.arguments.contains("--ui-test-reset") {
             // Same canonical wipe the production "Erase all my data" action
             // uses, so the two can't drift. Unlike the old inline key list,
