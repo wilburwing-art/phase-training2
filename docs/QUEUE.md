@@ -14,6 +14,8 @@ when it ticks the item.
 1. docs/PLAN-backlog-2026-11-voice.md
 2. docs/PLAN-gap-backlog-2026-11e.md
 3. docs/PLAN-backlog-2026-12-user-model.md
+4. docs/PLAN-gap-backlog-2026-11d.md
+5. docs/PLAN-gap-backlog-2026-12.md
 
 ## Done
 
@@ -21,6 +23,5 @@ Backlogs with every item ticked, newest first, with the date.
 
 - docs/PLAN-backlog-2026-12-showcase.md (2026-12-11)
 - docs/PLAN-gap-backlog-2026-11c.md (2026-12-11)
-- docs/PLAN-gap-backlog-2026-11d.md (2026-11-21)
 - docs/PLAN-gap-backlog-2026-11b.md
 - docs/PLAN-gap-backlog-2026-11.md
