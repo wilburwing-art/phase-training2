@@ -2,7 +2,7 @@
 //
 // A mirror of today's session: sets are marked done here and the phone folds
 // them in. The rest countdown, the weight and rep nudge and "Start on watch"
-// (the Health workout with heart rate) are step 2. Labeled motion is step 3.
+// (the Health workout with heart rate) are step 2.
 
 import SwiftUI
 
