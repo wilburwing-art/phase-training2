@@ -40,6 +40,20 @@ enum LiftTrendPredictions {
         }
     }
 
+    /// 4.8: clear `actual` and `scoredAt` on every scored prediction
+    /// `shouldReopen` picks, so the next `score` rescores it. Open ones are
+    /// returned unchanged.
+    static func reopen(_ predictions: [FrozenLiftPrediction],
+                       where shouldReopen: (FrozenLiftPrediction) -> Bool) -> [FrozenLiftPrediction] {
+        predictions.map { p in
+            guard p.actual != nil, shouldReopen(p) else { return p }
+            var open = p
+            open.actual = nil
+            open.scoredAt = nil
+            return open
+        }
+    }
+
     /// Drop every open prediction frozen in an earlier training week than
     /// `now`, then for each `StrengthRateFit.mainLifts` lift with no prediction
     /// (open or scored) frozen in `now`'s training week, freeze one from

@@ -260,6 +260,81 @@ final class UserModelCorrectionTests: XCTestCase {
         XCTAssertNil(plan.strengthFitTask)
     }
 
+    // MARK: - Lift-trend rescore (4.8)
+
+    func test_reopen_clearsOnlyPickedScoredPredictions() {
+        let scoredA = FrozenLiftPrediction(lift: .squat, frozenAt: at(0), mid: 300, low: 290, high: 310,
+                                           lastValue: 295, actual: 280, scoredAt: at(2))
+        let scoredB = FrozenLiftPrediction(lift: .bench, frozenAt: at(0), mid: 200, low: 190, high: 210,
+                                           lastValue: 195, actual: 205, scoredAt: at(4))
+        let open = FrozenLiftPrediction(lift: .deadlift, frozenAt: at(0), mid: 400, low: 390, high: 410,
+                                        lastValue: 395)
+        let all = LiftTrendPredictions.reopen([scoredA, scoredB, open]) { _ in true }
+        XCTAssertNil(all[0].actual)
+        XCTAssertNil(all[0].scoredAt)
+        XCTAssertNil(all[1].actual)
+        XCTAssertEqual(all[2], open, "an open prediction is returned unchanged")
+        let picked = LiftTrendPredictions.reopen([scoredA, scoredB]) { $0.lift == .bench }
+        XCTAssertEqual(picked[0], scoredA, "an unpicked scored prediction keeps its score")
+        XCTAssertNil(picked[1].actual)
+    }
+
+    /// A squat prediction frozen Tuesday three weeks back scores on Wednesday
+    /// (285 lb). Correcting that Wednesday rescores it on the next clean
+    /// squat, Monday two weeks back (280 lb); deleting the correction puts the
+    /// Wednesday score back.
+    func test_store_correctionRescoresAPredictionScoredOnACoveredDay() async throws {
+        let defaults = freshDefaults()
+        let now = wednesday
+        let plan = wiredStore(defaults, before: now)
+        let wed3 = now.addingTimeInterval(-21 * day)
+        let mon2 = now.addingTimeInterval(-16 * day)
+        let store = UserModelStore(defaults: defaults)
+        store.predictions = [FrozenLiftPrediction(lift: .squat, frozenAt: now.addingTimeInterval(-22 * day),
+                                                  mid: 300, low: 290, high: 310, lastValue: 280)]
+        plan.refreshLiftTrendPredictions(now: now, freeze: false)
+        let first = try XCTUnwrap(UserModelStore(defaults: defaults).predictions.first)
+        XCTAssertEqual(try XCTUnwrap(first.scoredAt).timeIntervalSince1970, wed3.timeIntervalSince1970, accuracy: 1)
+        let firstActual = try XCTUnwrap(first.actual)
+
+        plan.addCorrection(start: wed3, end: wed3, reason: .loggingError, now: now)
+        await plan.strengthFitTask?.value
+        let rescored = try XCTUnwrap(UserModelStore(defaults: defaults).predictions.first)
+        XCTAssertEqual(try XCTUnwrap(rescored.scoredAt).timeIntervalSince1970, mon2.timeIntervalSince1970,
+                       accuracy: 1, "rescored on the next clean set")
+        XCTAssertLessThan(try XCTUnwrap(rescored.actual), firstActual, "280 lb scores below 285 lb")
+        XCTAssertEqual(rescored.id, first.id)
+
+        let id = try XCTUnwrap(UserModelStore(defaults: defaults).corrections.first).id
+        plan.removeCorrection(id: id, now: now)
+        await plan.strengthFitTask?.value
+        let restored = try XCTUnwrap(UserModelStore(defaults: defaults).predictions.first)
+        XCTAssertEqual(try XCTUnwrap(restored.scoredAt).timeIntervalSince1970, wed3.timeIntervalSince1970,
+                       accuracy: 1, "a deleted correction rescores against the day it hid")
+        XCTAssertEqual(restored.actual, firstActual)
+    }
+
+    /// A correction outside a prediction's scoring window leaves its score alone.
+    func test_store_correctionElsewhereKeepsTheScore() async throws {
+        let defaults = freshDefaults()
+        let now = wednesday
+        let plan = wiredStore(defaults, before: now)
+        let store = UserModelStore(defaults: defaults)
+        store.predictions = [FrozenLiftPrediction(lift: .squat, frozenAt: now.addingTimeInterval(-22 * day),
+                                                  mid: 300, low: 290, high: 310, lastValue: 280)]
+        plan.refreshLiftTrendPredictions(now: now, freeze: false)
+        let first = try XCTUnwrap(UserModelStore(defaults: defaults).predictions.first)
+
+        plan.addCorrection(start: now.addingTimeInterval(-9 * day), end: now.addingTimeInterval(-7 * day),
+                           reason: .travel, now: now)
+        await plan.strengthFitTask?.value
+        XCTAssertEqual(UserModelStore(defaults: defaults).predictions.first, first)
+        let id = try XCTUnwrap(UserModelStore(defaults: defaults).corrections.first).id
+        plan.removeCorrection(id: id, now: now)
+        await plan.strengthFitTask?.value
+        XCTAssertEqual(UserModelStore(defaults: defaults).predictions.first, first)
+    }
+
     // MARK: - Belief page
 
     func test_beliefModel_listsCorrectionsNewestFirst() {
