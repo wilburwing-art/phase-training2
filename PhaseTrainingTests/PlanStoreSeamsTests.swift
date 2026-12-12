@@ -756,6 +756,36 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertLessThanOrEqual(eased.estimatedMinutes, short.estimatedMinutes)
     }
 
+    /// User model 2.31: a check-in rebuilds a focus-chip day as a session of
+    /// that focus. Before, the rebuild went back to the rotation session
+    /// while the reason line still named the chip. The first ski lift is a
+    /// push session in the rotation, so a Legs chip on it shows the
+    /// difference.
+    func test_focusChipDay_keepsItsFocusThroughACheckIn() throws {
+        var memory = try sportMemory("alpine-skiing", .offSeason, lifts: 4)
+        let store = makeStore()
+        let today = monday()
+        let lift = try XCTUnwrap(store.generate(from: memory, today: today).days.first { $0.kind == .lift })
+        func leading(_ w: GeneratedWorkout?) -> Set<String> {
+            Set((w?.exercises ?? []).prefix(3).flatMap { CoachDatabase.shared.patternsForExercise($0.exerciseId) })
+        }
+        XCTAssertFalse(leading(lift.generatedWorkout).isDisjoint(with: SportSeasonGenerator.pushPatterns),
+                       "fixture: the rotation day leads with pressing")
+        store.setLiftFocus(.legs, on: lift.date, memory: memory, today: today)
+        let picked = try XCTUnwrap(day(store, lift.date))
+        XCTAssertEqual(picked.generatedReason, "You set this day as legs", "fixture")
+        XCTAssertTrue(leading(picked.generatedWorkout).isDisjoint(with: SportSeasonGenerator.pushPatterns), "fixture")
+
+        memory.soreness = [SorenessEntry(date: lift.date, energy: "normal", soreness: "high",
+                                         areas: ["biceps", "triceps"], timeBudget: nil)]
+        store.applyRecovery(memory: memory, today: lift.date)
+        let rebuilt = try XCTUnwrap(day(store, lift.date)?.generatedWorkout)
+        XCTAssertFalse((rebuilt.blockedAreas ?? []).isEmpty, "the check-in rebuilt the day")
+        XCTAssertTrue(leading(rebuilt).isDisjoint(with: SportSeasonGenerator.pushPatterns),
+                      "the leg day still leads without pressing: \(rebuilt.exercises.map(\.name))")
+        XCTAssertEqual(rebuilt.focus, .legs)
+    }
+
     /// Overrides and plans saved before 2.14 decode without the new fields.
     func test_heldDeal_legacyPayloadsDecode() throws {
         let memory = skiMemory()

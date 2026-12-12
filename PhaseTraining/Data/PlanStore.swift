@@ -902,7 +902,7 @@ final class PlanStore: ObservableObject {
                 guard let workout = Planner.rebuildLift(
                     day, in: plan, minutes: day.durationMinutes, memory: memory,
                     tone: overrides.weekTone, deloadWeek: isArcDeloadWeek,
-                    recentlyPicked: recentIds, context: ctx
+                    recentlyPicked: recentIds, context: ctx, base: chipStrategy(on: day.date)
                 ) else { continue }
                 plan.days[idx].generatedWorkout = workout
                 plan.days[idx].title = workout.title
@@ -922,7 +922,7 @@ final class PlanStore: ObservableObject {
                 day, in: plan, minutes: day.durationMinutes, memory: memory,
                 tone: overrides.weekTone, deloadWeek: isArcDeloadWeek,
                 recentlyPicked: recentIds.subtracting(existing.exercises.map(\.exerciseId)),
-                context: ctx
+                context: ctx, base: chipStrategy(on: day.date)
             ) else { continue }
             plan.days[idx].generatedWorkout = workout
             plan.days[idx].title = workout.title

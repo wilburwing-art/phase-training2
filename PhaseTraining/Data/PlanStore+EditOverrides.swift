@@ -294,7 +294,8 @@ extension PlanStore {
         func rebuilt(_ minutes: Int?) -> GeneratedWorkout? {
             Planner.rebuildLift(day, in: plan, minutes: minutes, memory: memory,
                                 tone: overrides.weekTone, deloadWeek: isArcDeloadWeek,
-                                recentlyPicked: recentPicks?.recentlyPickedIds() ?? [], context: context)
+                                recentlyPicked: recentPicks?.recentlyPickedIds() ?? [], context: context,
+                                base: chipStrategy(on: day.date))
         }
         func rows(_ w: GeneratedWorkout?) -> [String]? {
             w?.exercises.map { "\($0.exerciseId) \($0.sets) \($0.reps)" }

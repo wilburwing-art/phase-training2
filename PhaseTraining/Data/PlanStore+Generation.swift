@@ -322,7 +322,17 @@ extension PlanStore {
             tone: overrides.weekTone, deloadWeek: isArcDeloadWeek,
             recentlyPicked: recentPicks?.recentlyPickedIds() ?? [],
             context: buildGeneratorContext(memory: memory, today: day.date),
+            base: chipStrategy(on: day.date),
             hashSeed: "\(memory.planInputsHash)-regen-\(salt)"
         )
+    }
+
+    /// The strategy a rebuilt lift day starts from: the day's focus chip, if
+    /// it has one, so a rebuild keeps the session the chip built (user model
+    /// 2.31).
+    func chipStrategy(on date: Date) -> GeneratorStrategy {
+        var strategy = GeneratorStrategy.auto
+        strategy.focus = overrides.override(on: date)?.liftFocus?.asWorkoutFocus
+        return strategy
     }
 }
