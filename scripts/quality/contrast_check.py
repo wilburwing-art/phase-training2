@@ -110,7 +110,7 @@ def report(repo: Path) -> tuple[str, int]:
         out.append("None under 4.5.")
 
     out += ["", f"BASELINE contrast: text_pairs_failing={fails['text']} border_pairs_below={fails['border']} "
-                f"fg_opacity_sites_under_4.5={fails['opacity']} fg_opacity_sites={len(fg_sites)} fill_opacity_sites={len(sites) - len(fg_sites)}"]
+                f"fg_opacity_sites_under_aa={fails['opacity']} fg_opacity_sites={len(fg_sites)} fill_opacity_sites={len(sites) - len(fg_sites)}"]
     return "\n".join(out), fails["text"] + fails["opacity"]
 
 

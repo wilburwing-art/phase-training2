@@ -21,6 +21,13 @@ LENSES
 7. Generator eval: run SeasonInvariantTests, GeneratorWeekInvariantTests, FilterCompositionTests and SeasonFidelityTest, and read the latest docs/retro/*-checks.md drift section (skill phase-training-generator-eval-method-portfolio; the sweep in phase-training-generator-sweep-report was deleted and is design notes only).
 8. Coverage: untested logic files, by coverage and not by canonical name (skill phase-training-test-by-coverage-not-canonical-name).
 
+BASELINES FIRST
+Run `python3 scripts/quality/lens_baselines.py --net` (add `--lens <name>`
+for a single lens) before fanning out. Pass each scout its lens's line from
+this run and its last Baseline cell in docs/gap-lens-yield.md, and have it
+say which numbers moved and why before it lists findings. A number that
+moved with no finding to explain it is itself a finding.
+
 Fan lenses out to scouts (Haiku), one per lens, each returning a ranked
 finding list with file and line. Cap at two builders or runners on a
 simulator at once, per the slots in /next.
@@ -62,8 +69,9 @@ YIELD (every run, including runs that write no backlog doc)
   lens run plus a Total row (the 2026-11d header is the model).
 - Append one row per lens run to docs/gap-lens-yield.md:
   date, short commit, lens (lowercase name from LENSES), produced, survived,
-  queued, backlog suffix (or `none`), and the lens's BASELINE line (or
-  `none`). Commit it with the run.
+  queued, backlog suffix (or `none`), and the lens's line from
+  lens_baselines.py without the `BASELINE <lens>:` prefix. Commit it with
+  the run.
 
 OUTPUT
 1. docs/PLAN-gap-backlog-<YYYY-MM>[b,c...].md in the format of the existing

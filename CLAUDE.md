@@ -43,6 +43,7 @@ iOS training app (SwiftUI) with a watchOS companion. Targets: `PhaseTraining`, `
 | generator | Session structure, prescription and constraint violations | `SeasonInvariantTests`, `GeneratorWeekInvariantTests`, `FilterCompositionTests`, `SeasonFidelityTest`; `phase-training-generator-eval-method-portfolio` |
 | coverage | Types and functions with no test reference | `phase-training-test-by-coverage-not-canonical-name`; grep `PhaseTrainingTests/` per type |
 
+- Each lens has a numeric baseline: `python3 scripts/quality/lens_baselines.py` (one `BASELINE <lens>:` line each; `--net` adds rival app versions). `/gaps` records it per run in `docs/gap-lens-yield.md`; `/retro` grades lenses with `scripts/quality/lens_yield.py`.
 - Backlog location: `docs/PLAN-gap-backlog-<YYYY-MM>.md`, suffix `b`, `c`, `d` for later runs in the month. `/next` picks work from `docs/QUEUE.md` (pins first, then backlogs top to bottom). `/gaps` and `/spec` add new backlogs to its bottom; reorder by hand.
 - Blocked markers: an item that needs an owner decision, device action, account, key or entitlement says so in its own text, with "(owner decision)" in the bold title for Phase 0 lines. Work parked for lack of a plan goes under `## Not scheduled`.
 - Drop a finding already in any earlier backlog file, ticked or open.

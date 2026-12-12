@@ -7,6 +7,7 @@
 #    generator on purpose; the report lists how many grid days changed and the first few.
 # 2. coach.db checks: validate_coverage, verify_coachdb_sync, audit_inherited_injury_fit, test_build_db.
 # 3. Today screenshots at default and AX5 text size from the HEAD build.
+# 4. Gap lens baselines (scripts/quality/lens_baselines.py) on the working tree, for /retro to diff.
 set -u
 REPO="$HOME/repos/phase-training2"
 SIM="${CHECKS_SIM:-87E0E3A5-E510-4B51-A555-4014497E1BB0}"   # iPhone 17 Pro, kept out of /next's two slots
@@ -111,3 +112,8 @@ if [[ -d "$APP" ]]; then
 else
   echo "\nNo HEAD build this week (no app code changed or the build failed); none taken." >> "$OUT"
 fi
+
+echo "\n## 4. Gap lens baselines\n" >> "$OUT"
+echo '```' >> "$OUT"
+python3 "$REPO/scripts/quality/lens_baselines.py" --repo "$REPO" --net >> "$OUT" 2>&1 || echo "lens_baselines.py exit $?" >> "$OUT"
+echo '```' >> "$OUT"
