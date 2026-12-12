@@ -2,18 +2,18 @@ import XCTest
 
 /// Missed lift day through the real UI, plus the convert-rest-day flow.
 ///
-/// Seeded via `--seed-missed-consolidation-demo`: a PAST missed Push day in a
+/// Seeded via `--seed-missed-drop-demo`: a PAST missed Push day in a
 /// 4-lift week, so the reshuffle drop rule fires. The foreground autopilot
 /// logs the miss as dropped on launch, the weekly check-in lists it read-only,
 /// and no lift day is removed or consolidated.
-final class ConsolidateFlowTests: XCTestCase {
+final class MissedDropFlowTests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [
             "--ui-test-onboarded",
             "--ui-test-reset",
-            "--seed-missed-consolidation-demo",
+            "--seed-missed-drop-demo",
         ]
         app.launch()
         return app

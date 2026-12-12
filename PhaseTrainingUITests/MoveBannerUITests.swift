@@ -10,7 +10,7 @@ final class MoveBannerUITests: XCTestCase {
         app.launchArguments += [
             "--ui-test-onboarded",
             "--ui-test-reset",
-            "--seed-missed-consolidation-demo",
+            "--seed-missed-drop-demo",
             // A supported primary sport, as every onboarded user has. Without
             // one the move's regenerate titles each lift "Rest" (11c 5.4).
             "--seed-ski-primary",

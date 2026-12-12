@@ -6,7 +6,7 @@ when-to-use: cold-launch-only missing UI in phase-training2, or adding/​debugg
 
 # RootTabView deferred deps aren't @Published
 
-## The trap (found fixing ConsolidateFlowTests, 2026-06-04)
+## The trap (found fixing ConsolidateFlowTests, now MissedDropFlowTests, 2026-06-04)
 `RootTabView.body`'s `.task { }` does `planStore.sessionStore = sessionStore`
 (+ recentPicks / memoryStore / sportLogStore / customStore). Kept off
 `PlanStore.init` on purpose (one-arg constructible for tests/previews). But:
@@ -32,9 +32,9 @@ sessionStore set. Alternative (heavier): make the dep `@Published`.
 ## Debug technique that isolated it (do this FIRST)
 Before touching UI, reproduce the UI-derived logic at the STORE level in a fast
 unit test (seconds vs a 5-min XCUITest). Mirror the XCUITest's seed exactly and
-assert the gates directly — for the consolidate banner:
+assert the gates directly — for the old consolidate banner (removed 2026-12-12):
 `pendingMissedWorkouts().last` (detect) → `proposeMissedReshuffle == nil`
-(reshuffle drop) → `shouldOfferConsolidation == true` (offer). All three passed
+(reshuffle drop) → the consolidation offer check (removed 2026-12-12). All three passed
 → logic was correct → the bug HAD to be UI render-timing → non-@Published dep.
 Reuse the `PlanStoreMissedWorkoutTests` harness (`freshStore(today:)`,
 `focusedLiftDay`, `restDay`, set `store.sessionStore` before `setPlan`).

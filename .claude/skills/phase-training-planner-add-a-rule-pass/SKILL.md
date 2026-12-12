@@ -66,7 +66,7 @@ session even when a seed difference changes one exercise. Pinned
 spaces, both starting at 0, which is how a Week-tab drag produced two
 "Session 1" days (`testSwappedLiftDayDoesNotDuplicateAnotherLiftDay`).
 
-The same holds in the app: `--seed-missed-consolidation-demo` seeds a profile
+The same holds in the app: `--seed-missed-drop-demo` seeds a profile
 with no sport, so the first edit that regenerates the week turns every lift day
 into "Rest" with no exercises. A UI test screenshot after any Week edit with
 that seed shows empty lift rows; that is the seed, not the change under test.

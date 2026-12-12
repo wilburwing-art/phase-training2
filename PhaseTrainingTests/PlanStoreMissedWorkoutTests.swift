@@ -175,7 +175,7 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
         return m
     }
 
-    /// Reproduces the ConsolidateFlowTests XCUITest seed at the PlanStore level
+    /// Reproduces the MissedDropFlowTests XCUITest seed at the PlanStore level
     /// (fast): 4 lifts incl a PAST missed push → the push is the only pending
     /// miss and the reshuffle drop rule finds no slot for it.
     func test_seedScenario_pendingMissHasNoReshuffleSlot() {

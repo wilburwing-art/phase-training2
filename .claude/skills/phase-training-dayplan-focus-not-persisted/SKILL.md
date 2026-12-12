@@ -18,7 +18,7 @@ persisted plan keeps only:
 `GeneratedWorkout` has `title, summary, exercises, estimatedMinutes,
 provenance, refinedByLLMAt` — **no `focus` field**.
 
-So e.g. `WeekConsolidator.consolidate(_ focuses: [WorkoutFocus], to:)` can't
+So e.g. the consolidator (`WeekConsolidator`, removed 2026-12-12) could not
 be fed from a live week without first recovering each lift day's focus.
 
 ## Two ways to recover it (pick deliberately)
@@ -39,6 +39,6 @@ harness. Confirm with the user before the migration since it touches
 persisted plan data.
 
 ## Where this came up
-D3's decision + generation layer (`WeekConsolidator`,
-`generateConsolidated`) is complete, but the PlanStore apply path stalled on
+D3's decision + generation layer (`WeekConsolidator`, removed 2026-12-12,
+and `generateConsolidated`) was complete, but the PlanStore apply path stalled on
 this: consolidating a *live* week needs the current lift days' focuses.

@@ -809,15 +809,15 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertEqual(old.weekTone, .busy)
     }
 
-    /// 2026-11c 5.4: the `--seed-missed-consolidation-demo` week (persisted
+    /// 2026-11c 5.4: the `--seed-missed-drop-demo` week (persisted
     /// plan, lift days titled by focus, no lift index), then a lift moved onto
     /// a rest day. The move regenerates the week, so with no primary sport
     /// every lift took the generator's "no-supported-sport" fallback, titled
     /// "Rest". With a supported sport, as every onboarded user has, no lift
     /// day reads "Rest".
-    /// The `--seed-missed-consolidation-demo` week: lift days carry no
+    /// The `--seed-missed-drop-demo` week: lift days carry no
     /// `liftIndex`, as the seed writes them.
-    private func missedConsolidationSeedStore(tag: String = #function) throws -> (PlanStore, (Int) -> Date) {
+    private func missedDropSeedStore(tag: String = #function) throws -> (PlanStore, (Int) -> Date) {
         let cal = Calendar.current
         let today = monday()
         func date(_ o: Int) -> Date { cal.date(byAdding: .day, value: o, to: today)! }
@@ -841,8 +841,8 @@ final class PlanStoreSeamsTests: XCTestCase {
         return (store, date)
     }
 
-    func test_swap_inMissedConsolidationSeedWeek_liftDaysKeepWorkoutTitles() throws {
-        let (store, date) = try missedConsolidationSeedStore()
+    func test_swap_inMissedDropSeedWeek_liftDaysKeepWorkoutTitles() throws {
+        let (store, date) = try missedDropSeedStore()
         store.swap(sourceDate: date(0), targetDate: date(1), memory: skiMemory(), today: monday())
 
         let lifts = try XCTUnwrap(store.plan?.days).filter { $0.kind == .lift }
@@ -855,8 +855,8 @@ final class PlanStoreSeamsTests: XCTestCase {
 
     /// 11c 5.6: a lift moved in a week saved without lift indices keeps its
     /// session, so the target reads as a move rather than a kind override.
-    func test_swap_inMissedConsolidationSeedWeek_targetReadsAsMovedWorkout() throws {
-        let (store, date) = try missedConsolidationSeedStore()
+    func test_swap_inMissedDropSeedWeek_targetReadsAsMovedWorkout() throws {
+        let (store, date) = try missedDropSeedStore()
         store.swap(sourceDate: date(0), targetDate: date(1), memory: skiMemory(), today: monday())
 
         let target = try XCTUnwrap(day(store, date(1)))

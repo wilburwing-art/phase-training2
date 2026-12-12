@@ -1,7 +1,7 @@
 ---
 name: phase-training-planstore-mutation-seams-and-week-caps
-description: Two phase-training2 PlanStore facts that bite when adding a plan-mutating feature. (1) The PlanEdit/apply() seam can only change a day's KIND — it has NO op to set a day's generatedWorkout content. To set/replace a day's workout you must use the direct-mutation pattern (mutate plan.days[idx], then self.plan = plan; savePlan()) like regenerateToday/consolidateWeek. (2) A per-week capped action (reshuffle, consolidation) needs ~6 plumbing sites, easy to half-wire. Trigger when building a feature that regenerates/replaces workouts in the WeekPlan, or adds a per-week-capped plan action, in phase-training2.
-when-to-use: Adding any PlanStore feature that rewrites a day's workout (consolidation, regenerate variants, merge/swap a day's exercises) or that needs a weekly-capped, rollover-resetting counter.
+description: Two phase-training2 PlanStore facts that bite when adding a plan-mutating feature. (1) The PlanEdit/apply() seam can only change a day's KIND — it has NO op to set a day's generatedWorkout content. To set/replace a day's workout you must use the direct-mutation pattern (mutate plan.days[idx], then self.plan = plan; savePlan()) like applyRecovery. (2) A per-week capped action (reshuffle) needs ~6 plumbing sites, easy to half-wire. Trigger when building a feature that regenerates/replaces workouts in the WeekPlan, or adds a per-week-capped plan action, in phase-training2.
+when-to-use: Adding any PlanStore feature that rewrites a day's workout (recovery rebuilds, regenerate variants, merge/swap a day's exercises) or that needs a weekly-capped, rollover-resetting counter.
 ---
 
 # PlanStore: mutation seams + weekly caps
@@ -13,8 +13,8 @@ whose **kind changed** (via `composeWorkout`). There is **no PlanEdit to
 replace a same-kind day's workout content**. So "regenerate / merge / swap
 this day's exercises" can't go through propose()/apply().
 
-**Use the direct-mutation pattern instead** (regenerateToday:~933,
-consolidateWeek):
+**Use the direct-mutation pattern instead** (`PlanStore.applyRecovery`,
+`PlanStore.swift:869`; consolidateWeek, the old second example, was removed 2026-12-12):
 ```swift
 guard var plan = plan else { return }
 plan.days[idx].generatedWorkout = workout

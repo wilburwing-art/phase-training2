@@ -159,55 +159,15 @@ accessory volume before compound volume. Consolidation has its **own
 weekly cap (1/week)**, separate from the 2-reshuffle budget, since it's
 a bigger structural change.
 
-Status (2026-06-04): the **decision core shipped** —
-`WeekConsolidator.consolidate(_:to:)` maps a week's lift-day focuses down
-to a smaller day count with best-practice merges (opposite-region pairing
-so a merged day balances upper+lower; 4-day U/L collapses by dropping
-repeats), preserving every focus's coverage and clamping to the ceil(N/2)
-floor (a merged day holds ≤2 focuses). Covered by 7 unit tests.
-
-The **eligibility trigger** also shipped:
-`MissedWorkoutAutopilot.shouldOfferConsolidation` returns true only when a
-reshuffle finds no clean slot for a *non-budget* reason (week-full ≥4 lifts,
-or no valid rest day) — budget-exhausted and missing-day cases return false
-(PRD §6 Q4). It composes `proposeReshuffle` so the "is there a slot?" logic
-stays in one place. 5 unit tests. With `WeekConsolidator`, D3's **decision
-layer is now complete** (when to consolidate + how).
-
-The **merged-focus generator** also shipped:
-`WorkoutGenerator.generateConsolidated(_:…)` turns a `ConsolidatedDay` into
-a workout — a solo day is an ordinary forced-focus lift; a merged day
-generates the primary recipe plus the secondary focus's lead compound,
-grafted as an extra slot (the core loop's `extraSlots` param). The budget
-drop trims the primary's optional accessories first, so both focuses'
-compounds survive. 2 tests; ordinary generation is byte-identical
-(extraSlots defaults to empty).
-
-The **focus-recovery blocker is resolved**: `GeneratedWorkout.focus` is now
-persisted (set wherever `WorkoutGenerator.generate` produces a lift day; nil
-for templates / legacy plans), so the apply path reads each live lift day's
-actual focus instead of re-deriving it (no era-`splitPreference` drift —
-see `phase-training-dayplan-focus-not-persisted`).
-
-The **apply path + 1/week cap shipped**: `PlanStore.consolidateWeek(...)`
-re-plans the today-onward lift days to N-1 (drop one future lift day, graft
-its focus onto a survivor), regenerates survivors via `generateConsolidated`,
-drops the surplus day to rest, and persists — direct mutation mirroring
-`regenerateToday` (the `PlanEdit` seam has no set-workout op). Gated by
-`midWeekConsolidationCount` / `weeklyConsolidationCap = 1`, reset on weekly
-rollover like the reshuffle counter. 3 tests.
-
-The **D2 consultative-miss UI shipped**: `MissedWorkoutBanner` takes an
-`onConsolidate` callback and shows a "Consolidate" primary button (summary
-"No room to move it — consolidate the week instead?") when
-`PlanStore.shouldOfferConsolidation` is true; `TodayScreen` wires it to
-`consolidateWeek` and then clears the miss.
-
-**D3 is complete end-to-end**: decision (`WeekConsolidator`) → eligibility
-(`shouldOfferConsolidation`) → merged generation (`generateConsolidated`) →
-focus persistence (`GeneratedWorkout.focus`) → apply + 1/week cap
-(`consolidateWeek`) → UI. The non-UI stack is unit-tested; the UI compiles
-but its interaction wants a manual run / XCUITest to confirm visually.
+**Removed 2026-12-12 (user model 2.30).** D3 shipped on 2026-06-04 and was
+deleted after no screen had offered "Consolidate" since user model 2.3. All
+of it is removed: `WeekConsolidator` (removed), the eligibility check
+`shouldOfferConsolidation` (removed), `generateConsolidated` (removed),
+`consolidateWeek` and `consolidateMissed` with the 1/week cap (removed), and
+the banner's Consolidate button. A missed lift day in a full week is now
+dropped by the autopilot and listed read-only in the weekly check-in.
+`GeneratedWorkout.focus` stays: other readers use it. `Resolution.consolidated`
+stays so old history rows decode.
 
 ### D4 — "Workouts need to be better"
 

@@ -54,7 +54,7 @@ builders (history/PRs/soreness), the `build_workout` LLM tool (`CoachTools.swift
    (b) full teardown = also delete the adaptive/LLM layer + its Planner/PlanStore/Coach threading. This
    is a product call — confirm with the owner, don't infer.
 3. `WorkoutFocus` (day type), `GeneratedWorkout/Exercise`, `DemographicProfile`, `WeeklyShape`,
-   `WeekConsolidator` are SHARED with the season engine — keep them.
+   are SHARED with the season engine — keep them. (`WeekConsolidator` was on this list; it was removed 2026-12-12.)
 
 Pairs with [[phase-training-delete-primaryfocus-goal-axis]] and
 [[phase-training-season-prescription-demand-scheme]].

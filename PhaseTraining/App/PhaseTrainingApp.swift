@@ -118,12 +118,12 @@ struct PhaseTrainingApp: App {
         if ProcessInfo.processInfo.arguments.contains("--seed-rest-day-demo") {
             Self.seedRestDayDemo()
         }
-        //   --seed-missed-consolidation-demo → a PAST missed push day in a
+        //   --seed-missed-drop-demo → a PAST missed push day in a
         //     week-full plan (4 lifts → reshuffle drop-rule fires), with
-        //     focus-tagged future lifts, so TodayScreen's missed-workout banner
-        //     offers "Consolidate" (D3). Drives the consolidate flow.
-        if ProcessInfo.processInfo.arguments.contains("--seed-missed-consolidation-demo") {
-            Self.seedMissedConsolidationDemo()
+        //     focus-tagged future lifts, so the autopilot drops the miss on
+        //     launch and the weekly check-in lists it read-only.
+        if ProcessInfo.processInfo.arguments.contains("--seed-missed-drop-demo") {
+            Self.seedMissedDropDemo()
         }
         //   --seed-missed-move-demo → a PAST missed push day in a 3-lift week
         //     whose only valid rest target is +2, so the autopilot moves it on
@@ -761,11 +761,11 @@ struct PhaseTrainingApp: App {
         }
     }
 
-    /// --seed-missed-consolidation-demo: a week with a PAST missed push day
+    /// --seed-missed-drop-demo: a week with a PAST missed push day
     /// (no logged session) and 4 total lift days, so the missed-workout
     /// reshuffle drop-rule fires (≥4 lifts → no clean slot). The 3 future
     /// lift days carry a persisted `focus`.
-    private static func seedMissedConsolidationDemo() {
+    private static func seedMissedDropDemo() {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         func date(_ o: Int) -> Date { cal.date(byAdding: .day, value: o, to: today) ?? today }
