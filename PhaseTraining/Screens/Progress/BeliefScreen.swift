@@ -2,6 +2,7 @@
 // Phase 4). Form, recovery speed and the days you keep (backlog
 // 2026-12-user-model 4.2). The model is computed once per open.
 
+import Charts
 import SwiftUI
 
 struct BeliefScreen: View {
@@ -24,6 +25,7 @@ struct BeliefScreen: View {
                             formSection(model)
                             recoverySection(model)
                             adherenceSection(model)
+                            liftTrendSection(model)
                         } else {
                             ProgressView().frame(maxWidth: .infinity)
                         }
@@ -171,5 +173,63 @@ struct BeliefScreen: View {
                 }
             }
         }
+    }
+
+    private func liftTrendSection(_ model: BeliefScreenModel) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header("LIFT TRENDS")
+            ForEach(model.liftTrends, id: \.lift) { row in
+                card {
+                    Text(row.lift.label).styled(.displayS).foregroundStyle(Color.ink)
+                    if let gateText = row.gateText {
+                        Text(gateText).styled(.body).foregroundStyle(Color.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        trendChart(row)
+                        if let caption = row.caption {
+                            Text(caption).styled(.body).foregroundStyle(Color.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("belief-lift-\(row.lift.rawValue)")
+            }
+        }
+    }
+
+    private func trendChart(_ row: BeliefScreenModel.LiftTrendRow) -> some View {
+        Chart {
+            ForEach(row.band) { b in
+                AreaMark(x: .value("date", b.date), yStart: .value("low", b.low), yEnd: .value("high", b.high),
+                         series: .value("series", "band"))
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(Color.accent.opacity(0.18))
+                LineMark(x: .value("date", b.date), y: .value("predicted", b.mid),
+                         series: .value("series", "predicted"))
+                    .interpolationMethod(.monotone)
+                    .foregroundStyle(Color.accent)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round, dash: [4, 3]))
+            }
+            ForEach(row.points) { p in
+                PointMark(x: .value("date", p.date), y: .value("logged", p.value))
+                    .foregroundStyle(Color.ink)
+                    .symbolSize(24)
+            }
+        }
+        .chartYScale(domain: .automatic(includesZero: false))
+        .frame(height: 140)
+        .accessibilityLabel(trendChartLabel(row))
+    }
+
+    private func trendChartLabel(_ row: BeliefScreenModel.LiftTrendRow) -> String {
+        var parts = ["\(row.lift.label) trend chart"]
+        if let p = row.points.last {
+            parts.append("Latest logged estimate \(Int(p.value.rounded())) \(row.unit)")
+        }
+        if let b = row.band.last {
+            parts.append("Latest prediction \(Int(b.mid.rounded())) \(row.unit), range \(Int(b.low.rounded())) to \(Int(b.high.rounded()))")
+        }
+        return parts.joined(separator: ". ")
     }
 }

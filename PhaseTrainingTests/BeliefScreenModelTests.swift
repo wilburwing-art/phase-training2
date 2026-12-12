@@ -143,4 +143,82 @@ final class BeliefScreenModelTests: XCTestCase {
         XCTAssertEqual(m.weakSlots[0].slot.weekday, .thursday)
         XCTAssertFalse(m.isColdStart)
     }
+
+    // MARK: - Lift trends (4.3)
+
+    private func pred(_ lift: StrengthStandards.CanonicalLift, daysAgo: Int, mid: Double = 200,
+                      lastValue: Double, actual: Double? = 200) -> FrozenLiftPrediction {
+        let frozen = now.addingTimeInterval(-Double(daysAgo) * 86_400)
+        return FrozenLiftPrediction(lift: lift, frozenAt: frozen, mid: mid, low: mid - 10, high: mid + 10,
+                                    lastValue: lastValue, slopePerDay: 0, actual: actual,
+                                    scoredAt: actual == nil ? nil : frozen.addingTimeInterval(86_400))
+    }
+    private func trendModel(_ preds: [FrozenLiftPrediction], obs: [StrengthObservation] = [],
+                            imperial: Bool = true) -> BeliefScreenModel {
+        BeliefScreenModel(loadEvents: [], fit: nil, observations: 0, qualifyingWeeks: 0,
+                          adherence: adherence(), now: now, calendar: denver,
+                          strengthObservations: obs, predictions: preds, usesImperial: imperial)
+    }
+    private func ob(_ lift: StrengthStandards.CanonicalLift, daysAgo: Int, _ e1RM: Double) -> StrengthObservation {
+        StrengthObservation(lift: lift, date: now.addingTimeInterval(-Double(daysAgo) * 86_400), e1RM: e1RM)
+    }
+    /// Trend error 0, last-value error 10: the gate passes at 30 pairs.
+    private func passing(_ lift: StrengthStandards.CanonicalLift, n: Int = 30) -> [FrozenLiftPrediction] {
+        (0..<n).map { pred(lift, daysAgo: 100 + $0, lastValue: 210) }
+    }
+
+    func test_liftTrends_noData_everyMainLiftGated() {
+        let m = trendModel([])
+        XCTAssertEqual(m.liftTrends.map(\.lift), [.bench, .squat, .deadlift, .ohp])
+        for row in m.liftTrends {
+            XCTAssertEqual(row.gateText, "0 of 30 checks so far")
+            XCTAssertNil(row.caption)
+            XCTAssertTrue(row.points.isEmpty && row.band.isEmpty)
+        }
+    }
+
+    func test_liftTrends_fewPairs_gated() {
+        let preds = (0..<5).map { pred(.squat, daysAgo: 10 + $0, lastValue: 210) }
+        let obs = [ob(.squat, daysAgo: 3, 220)]
+        let row = trendModel(preds, obs: obs).liftTrends[1]
+        XCTAssertEqual(row.lift, .squat)
+        XCTAssertEqual(row.gateText, "5 of 30 checks so far")
+        XCTAssertTrue(row.points.isEmpty && row.band.isEmpty)
+        XCTAssertNil(row.caption)
+    }
+
+    func test_liftTrends_thirtyPairsTrendNotBetter_gated() {
+        let preds = (0..<30).map { pred(.squat, daysAgo: 10 + $0, mid: 210, lastValue: 205) }
+        let row = trendModel(preds).liftTrends[1]
+        XCTAssertFalse(row.scorecard.passes)
+        let text = try? XCTUnwrap(row.gateText)
+        XCTAssertTrue(text?.contains("30 checks") == true)
+        XCTAssertTrue(text?.contains("has not beaten") == true)
+        XCTAssertTrue(row.points.isEmpty && row.band.isEmpty)
+        XCTAssertNil(row.caption)
+    }
+
+    func test_liftTrends_passing_windowedPointsAndBand() {
+        let preds = passing(.bench) + [pred(.bench, daysAgo: 20, lastValue: 210),
+                                       pred(.bench, daysAgo: 50, lastValue: 210)]
+        let obs = [ob(.bench, daysAgo: 10, 230), ob(.bench, daysAgo: 60, 215), ob(.bench, daysAgo: 90, 150),
+                   ob(.bench, daysAgo: -2, 300), ob(.squat, daysAgo: 5, 999)]
+        let row = trendModel(preds, obs: obs).liftTrends[0]
+        XCTAssertNil(row.gateText)
+        XCTAssertEqual(row.caption, "Off by about 0 lb on average, against 10 lb for your last lift.")
+        XCTAssertEqual(row.points.map(\.value), [215, 230])
+        XCTAssertEqual(row.band.count, 2)
+        XCTAssertTrue(row.band[0].date < row.band[1].date)
+        XCTAssertEqual(row.band[0].low, 190)
+        XCTAssertEqual(row.band[0].high, 210)
+    }
+
+    func test_liftTrends_kgConvertsPointsBandAndCaption() {
+        let preds = passing(.bench) + [pred(.bench, daysAgo: 20, lastValue: 210)]
+        let row = trendModel(preds, obs: [ob(.bench, daysAgo: 10, 220)], imperial: false).liftTrends[0]
+        XCTAssertEqual(row.points.first?.value ?? 0, BodyMetrics.lbToKg(220), accuracy: 1e-9)
+        XCTAssertEqual(row.band.first?.mid ?? 0, BodyMetrics.lbToKg(200), accuracy: 1e-9)
+        XCTAssertEqual(row.band.first?.high ?? 0, BodyMetrics.lbToKg(210), accuracy: 1e-9)
+        XCTAssertEqual(row.caption, "Off by about 0 kg on average, against 5 kg for your last lift.")
+    }
 }

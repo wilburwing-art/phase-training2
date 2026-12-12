@@ -16,6 +16,9 @@ extension PlanStore {
                                  fit: UserModelStore(defaults: defaults).fit,
                                  observations: observations.count,
                                  qualifyingWeeks: StrengthRateFit.qualifyingWeeks(loadEvents: events),
-                                 adherence: adherence, now: now)
+                                 adherence: adherence, now: now,
+                                 strengthObservations: observations,
+                                 predictions: UserModelStore(defaults: defaults).predictions,
+                                 usesImperial: memory.usesImperial)
     }
 }

@@ -56,17 +56,48 @@ struct BeliefScreenModel: Equatable {
         let reason: String
     }
 
+    struct LiftTrendRow: Equatable {
+        struct ChartPoint: Equatable, Identifiable {
+            let date: Date
+            let value: Double
+            var id: Date { date }
+        }
+        struct BandPoint: Equatable, Identifiable {
+            let date: Date
+            let low: Double
+            let mid: Double
+            let high: Double
+            var id: Date { date }
+        }
+
+        let lift: StrengthStandards.CanonicalLift
+        let scorecard: LiftTrendScorecard
+        /// "lb" or "kg".
+        let unit: String
+        /// Empty unless the gate passed. Display unit.
+        let points: [ChartPoint]
+        /// Empty unless the gate passed. Display unit.
+        let band: [BandPoint]
+        /// Nil when the gate passed.
+        let gateText: String?
+        /// Nil when the gate has not passed.
+        let caption: String?
+    }
+
     let form: [FormRow]
     let recovery: Recovery
     let pooled: AdherenceModel.Rate
     let weekdays: [AdherenceRow]
     let lengths: [AdherenceRow]
     let weakSlots: [AdherenceModel.WeakSlot]
+    let liftTrends: [LiftTrendRow]
 
     var isColdStart: Bool { form.allSatisfy { $0.value == nil } && pooled.samples == 0 }
 
     init(loadEvents: [QualityLoadEvent], fit: UserModelFit?, observations: Int,
-         qualifyingWeeks: Int, adherence: AdherenceModel, now: Date, calendar: Calendar = .current) {
+         qualifyingWeeks: Int, adherence: AdherenceModel, now: Date, calendar: Calendar = .current,
+         strengthObservations: [StrengthObservation] = [], predictions: [FrozenLiftPrediction] = [],
+         usesImperial: Bool = true) {
         let learnedStrength: FormParams? = fit?.strengthIsLearned == true ? fit?.strength : nil
         let params: [Quality: FormParams] = learnedStrength.map { [.strength: $0] } ?? [:]
         let readings = QualityForm.form(events: loadEvents, at: now, params: params, calendar: calendar)
@@ -122,5 +153,32 @@ struct BeliefScreenModel: Equatable {
             adherence.lengths[bucket].map { row(label: lengthLabels[bucket] ?? bucket.label, rate: $0) }
         }
         weakSlots = adherence.weakSlots()
+
+        let windowStart = now.addingTimeInterval(-LiftTrend.windowDays * 86_400)
+        let unit = usesImperial ? "lb" : "kg"
+        func shown(_ lb: Double) -> Double { usesImperial ? lb : BodyMetrics.lbToKg(lb) }
+        liftTrends = StrengthRateFit.mainLifts.map { lift in
+            let card = LiftTrendScorecard.from(predictions, lift: lift)
+            guard card.passes else {
+                let text = card.pairs < LiftTrendScorecard.requiredPairs
+                    ? "\(card.pairs) of \(LiftTrendScorecard.requiredPairs) checks so far"
+                    : "\(card.pairs) checks so far. The trend has not beaten your last lift yet."
+                return LiftTrendRow(lift: lift, scorecard: card, unit: unit, points: [], band: [],
+                                    gateText: text, caption: nil)
+            }
+            let points = strengthObservations
+                .filter { $0.lift == lift && $0.date > windowStart && $0.date <= now }
+                .sorted { $0.date < $1.date }
+                .map { LiftTrendRow.ChartPoint(date: $0.date, value: shown($0.e1RM)) }
+            let band = predictions
+                .filter { $0.lift == lift && $0.frozenAt > windowStart && $0.frozenAt <= now }
+                .sorted { $0.frozenAt < $1.frozenAt }
+                .map { LiftTrendRow.BandPoint(date: $0.frozenAt, low: shown($0.low), mid: shown($0.mid),
+                                              high: shown($0.high)) }
+            let caption = "Off by about \(Int(shown(card.trendMAE).rounded())) \(unit) on average, "
+                + "against \(Int(shown(card.lastValueMAE).rounded())) \(unit) for your last lift."
+            return LiftTrendRow(lift: lift, scorecard: card, unit: unit, points: points, band: band,
+                                gateText: nil, caption: caption)
+        }
     }
 }
