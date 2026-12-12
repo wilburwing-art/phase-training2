@@ -31,7 +31,7 @@ ios-audit-finding-false-positives apply to every finding. Open the cited
 code and confirm it. Drop findings that are already shipped, already in an
 earlier docs/PLAN-gap-backlog-*.md (ticked or open), or contradicted by
 the code. Record how many findings each lens produced and how many
-survived.
+survived (see YIELD below).
 
 STANDING RULES TO CHECK AGAINST
 Written programs first: the engine ranks, moves and scales authored
@@ -47,20 +47,35 @@ summing only the files listed under Backlogs in docs/QUEUE.md. Room =
 queue only the top <room> as build items. Every other survivor goes under
 `## Not scheduled` in the same doc, one line each with its evidence, so a
 later run can promote it without re-auditing. If room is 0, write no new
-doc: post the open count and the top three findings you would have
-queued, then stop.
+doc: append the YIELD rows, commit docs/gap-lens-yield.md, post the open
+count and the top three findings you would have queued, then stop.
 
 STABILITY
 If a finding matches an earlier backlog item or Not scheduled line
 (ticked or open), drop it; do not reword it into a new item. If no
-finding survives, write no doc and post "no new gaps" with the counts.
+finding survives, write no backlog doc; append the YIELD rows, commit
+docs/gap-lens-yield.md, and post "no new gaps" with the counts.
+
+YIELD (every run, including runs that write no backlog doc)
+- The backlog doc carries a "Finding counts" table right after its header,
+  columns `| Lens | Produced | Survived | Dropped, and why |`, one row per
+  lens run plus a Total row (the 2026-11d header is the model).
+- Append one row per lens run to docs/gap-lens-yield.md:
+  date, short commit, lens (lowercase name from LENSES), produced, survived,
+  queued, backlog suffix (or `none`), and the lens's BASELINE line (or
+  `none`). Commit it with the run.
 
 OUTPUT
 1. docs/PLAN-gap-backlog-<YYYY-MM>[b,c...].md in the format of the existing
-   gap backlogs: a short header naming the lenses and the date, then phases
+   gap backlogs: a short header naming the lenses and the date, the Finding
+   counts table, then phases
    in dependency order. Each item is a checkbox with an hour estimate, the
    files and types it touches, the skill to load, the test classes that show
-   it is done, and logic (builder-heavy) or UI (builder). Size items so one
+   it is done, and logic (builder-heavy) or UI (builder). The bold title's
+   parenthesis ends with `lens <name>` naming the lens that found it, as in
+   `**1.1 Weekly shape tests (3 h, Tests, builder, lens coverage).**`; a
+   finding two lenses raised names both (`lens screens+accessibility`).
+   /retro traces each lens's shipped and reworked items by this tag. Size items so one
    /next session finishes one item (about 2 to 10 h). Split anything larger.
    Each named test class must exist
    (`grep -rlE "(class|struct) <Name>\b" PhaseTrainingTests PhaseTrainingUITests`).
@@ -75,7 +90,7 @@ OUTPUT
    its bold heading (`after 4.1`, `after 2026-11c 1.2`, `after Phase 4`),
    the form /next resolves. A dependency written only in the item's prose
    is invisible to the pick.
-3. Add the doc to the bottom of Backlogs in docs/QUEUE.md. Commit both
-   and push to main. Then post the finding counts, the item
-   count, the total hours and the first item /next will pick, in three
-   lines at most.
+3. Add the doc to the bottom of Backlogs in docs/QUEUE.md. Commit it,
+   docs/QUEUE.md and docs/gap-lens-yield.md by path and push to main.
+   Then post the finding counts, the item count, the total hours and the
+   first item /next will pick, in three lines at most.
