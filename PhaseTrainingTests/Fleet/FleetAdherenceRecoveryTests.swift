@@ -16,6 +16,15 @@
 // athlete's `attendance_by_weekday` is a flat base no day was drawn at, so
 // it is not read here (backlog 1.15).
 //
+// What is scored (backlog 1.14, Phase 0 "Adherence shrinkage" answered B).
+// The model shrinks each weekday toward the pooled rate by 12 pseudo-days, so
+// a planted 0.32 Monday with 12 samples reads about 0.6. The test scores the
+// raw weekday rate (happened / samples) against the planted rate, and checks
+// that a weekday carries at least one weak slot when both its planted rate
+// and its raw sample sit `weakMargin`+ under the pooled rate. Planted weak
+// alone is not enough: a-0002 Saturday is planted 0.54 against a pooled 0.72
+// and its 13 draws came out 10 kept (0.77), so no model could flag it.
+//
 // Tolerance per weekday: the larger of 0.10 and 2 binomial standard errors at
 // the planted rate and that weekday's clean count. Weekdays with fewer than
 // 10 clean planned days are printed and not scored.
@@ -34,10 +43,7 @@ final class FleetAdherenceRecoveryTests: XCTestCase {
     ]
     /// Misses with a filed cause. Strict: the test fails once one passes, so
     /// the entry comes out with the fix.
-    private static let knownMisses: [String: String] = [
-        "a-0001 mon": "1.14: the weekday rate is shrunk toward the pooled rate by 12 pseudo-days, "
-            + "so a planted 0.32 weak day with 12 samples reads about 0.6",
-    ]
+    private static let knownMisses: [String: String] = [:]
 
     private func athlete(_ id: String) throws -> FleetAthlete {
         let name = "fleet-v2-52w-s1-\(id)"
@@ -61,6 +67,7 @@ final class FleetAdherenceRecoveryTests: XCTestCase {
     func testWeekdayRatesRecoverThePlantedBase() throws {
         let calendar = FleetContract.calendar
         var scored = 0
+        var plantedWeak = 0
         for id in Self.ids {
             let a = try athlete(id)
             let h = try FleetConverter.convert(a, calendar: calendar)
@@ -82,8 +89,10 @@ final class FleetAdherenceRecoveryTests: XCTestCase {
             let pAttend = try XCTUnwrap(a.truth.attendanceP, "\(id): truth carries no attendance_p")
             XCTAssertEqual(pAttend.count, h.dates.count, "\(id): one attendance_p per day")
             let bursty = a.truth.habits.contains("bursty-attendance")
+            let pooled = model.adherence.pooled.rate
+            let weakWeekdays = Set(model.adherence.weakSlots().map(\.slot.weekday))
             print("[1.12] \(id) \(a.persona): trend \(fmt(trend))/26w\(bursty ? ", bursty" : ""),"
-                  + " pooled \(fmt(model.adherence.pooled.rate))")
+                  + " pooled \(fmt(pooled))")
             for weekday in Weekday.allCases {
                 let key = Self.weekdayKeys[weekday]!
                 let days = h.dates.filter { d in
@@ -103,12 +112,22 @@ final class FleetAdherenceRecoveryTests: XCTestCase {
                 let tolerance = max(Self.toleranceFloor,
                                     2 * (planted * (1 - planted) / Double(days.count)).squareRoot())
                 let rate = try XCTUnwrap(model.adherence.weekdays[weekday], "\(id) \(key): no rate")
-                let miss = abs(rate.rate - planted)
-                print("[1.12]   \(key): planted \(fmt(planted)) measured \(fmt(rate.rate))"
-                      + " (raw \(rate.happened)/\(rate.samples)) tolerance \(fmt(tolerance)) miss \(fmt(miss))")
+                let raw = Double(rate.happened) / Double(rate.samples)
+                let miss = abs(raw - planted)
+                let isWeak = pooled - planted >= AdherenceModel.weakMargin
+                    && pooled - raw >= AdherenceModel.weakMargin
+                print("[1.12]   \(key): planted \(fmt(planted)) raw \(rate.happened)/\(rate.samples) = \(fmt(raw))"
+                      + " (shrunk \(fmt(rate.rate))) tolerance \(fmt(tolerance)) miss \(fmt(miss))"
+                      + (isWeak ? ", weak, flagged \(weakWeekdays.contains(weekday))" : ""))
                 scored += 1
                 let label = "\(id) \(key)"
-                let message = "\(label): planted \(fmt(planted)), measured \(fmt(rate.rate))"
+                if isWeak {
+                    plantedWeak += 1
+                    XCTAssertTrue(weakWeekdays.contains(weekday),
+                                  "\(label): planted \(fmt(planted)) and raw \(fmt(raw)) sit under pooled"
+                                  + " \(fmt(pooled)) and no weak slot names this weekday")
+                }
+                let message = "\(label): planted \(fmt(planted)), raw \(fmt(raw))"
                 let check = { XCTAssertLessThanOrEqual(miss, tolerance, message) }
                 if let reason = Self.knownMisses[label] {
                     XCTExpectFailure(reason, strict: true) { check() }
@@ -118,6 +137,7 @@ final class FleetAdherenceRecoveryTests: XCTestCase {
             }
         }
         XCTAssertGreaterThanOrEqual(scored, 12, "too few weekdays scored to call this recovery")
+        XCTAssertGreaterThanOrEqual(plantedWeak, 1, "no weak weekday, so the weak-slot check ran on nothing")
     }
 
     /// No planted fitness or fatigue days exist, so the strength fit is only
