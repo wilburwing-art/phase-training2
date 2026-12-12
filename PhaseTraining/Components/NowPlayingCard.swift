@@ -36,6 +36,21 @@ struct NowPlayingCard: View {
                     .clipShape(Capsule())
                     .accessibilityIdentifier("now-playing-allow")
             }
+        case .denied:
+            row {
+                artworkSlot(nil)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Apple Music is playing")
+                        .styled(.body)
+                        .foregroundStyle(Color.ink)
+                    Text("Music access is off. Turn it on in Settings to see the track here")
+                        .styled(.monoXS)
+                        .foregroundStyle(Color.ink3)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                OpenSettingsButton(id: "now-playing-open-settings")
+            }
         case .track(let track, let isPlaying):
             row {
                 artworkSlot(track.artwork)
@@ -111,6 +126,7 @@ struct NowPlayingCard: View {
     return VStack(spacing: 12) {
         NowPlayingCard(model: NowPlayingModel(player: fake))
         NowPlayingCard(model: NowPlayingModel(player: FakeMusicPlayer(playbackState: .playing)))
+        NowPlayingCard(model: NowPlayingModel(player: FakeMusicPlayer(playbackState: .playing, authorization: .denied)))
     }
     .padding(20)
     .background(Color.bg.ignoresSafeArea())

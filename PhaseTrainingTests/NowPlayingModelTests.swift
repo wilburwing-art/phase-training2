@@ -29,15 +29,25 @@ final class NowPlayingModelTests: XCTestCase {
         XCTAssertEqual(model.state, .track(song, isPlaying: true))
     }
 
-    func test_denyingAccess_hidesAndStaysHidden() async {
+    func test_denyingAccess_showsDeniedAndStaysDenied() async {
         let player = FakeMusicPlayer(playbackState: .playing, track: song)
         player.grantOnRequest = false
         let model = NowPlayingModel(player: player)
         model.requestAccess()
         for _ in 0..<20 where model.state == .needsPermission { await Task.yield() }
-        XCTAssertEqual(model.state, .hidden)
+        XCTAssertEqual(model.state, .denied)
         player.emit()
-        XCTAssertEqual(model.state, .hidden, "a denied library never asks again from the card")
+        XCTAssertEqual(model.state, .denied, "a denied library never asks again from the card")
+    }
+
+    func test_deniedWhilePlaying_isDenied() {
+        let model = NowPlayingModel(player: FakeMusicPlayer(playbackState: .playing, authorization: .denied))
+        XCTAssertEqual(model.state, .denied)
+    }
+
+    func test_deniedButStopped_isHidden() {
+        let model = NowPlayingModel(player: FakeMusicPlayer(playbackState: .stopped, authorization: .denied))
+        XCTAssertEqual(model.state, .hidden)
     }
 
     func test_pauseAndStopFromTheMusicApp_followTheNotification() {

@@ -66,6 +66,7 @@ struct LogScreen: View {
         nonmutating set { workout.rest = newValue }
     }
     @State private var didLoad = false
+    @State var liveActivityOff = false
     @State private var showCancelConfirm = false
     /// Finish commits irreversibly — CompleteScreen saves on .onAppear
     /// ("Finish IS the save"). The button sits directly beside "Log all" in the
@@ -152,6 +153,7 @@ struct LogScreen: View {
             // Lock Screen / Dynamic Island rest timer. One report covers start,
             // +15, -15, a new rest and skip; the expiry notification is untouched.
             RestActivityCenter.shared.sync(workout.liveActivitySnapshot())
+            liveActivityOff = RestActivityCenter.shared.hostUnavailable
         }
         .onReceive(store.$active) { external in
             // A change that did not come from this screen: the watch marked a

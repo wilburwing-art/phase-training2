@@ -26,6 +26,7 @@ struct CheckInEventsScreen: View {
     @State private var pickingDate: Date? = nil
     /// B3 — result line under the calendar button; nil until the first tap.
     @State private var calendarNote: String? = nil
+    @State private var calendarDenied = false
     @State private var readingCalendar = false
     /// Event waiting on the "Remove event?" alert. nil = no alert.
     @State private var pendingDelete: WeekEvent? = nil
@@ -108,6 +109,9 @@ struct CheckInEventsScreen: View {
                     .foregroundStyle(Color.ink2)
                     .accessibilityIdentifier("checkin-find-travel-result")
             }
+            if calendarDenied {
+                OpenSettingsButton(id: "checkin-calendar-open-settings")
+            }
         }
     }
 
@@ -115,9 +119,11 @@ struct CheckInEventsScreen: View {
         readingCalendar = true
         Task { @MainActor in
             defer { readingCalendar = false }
-            switch await CalendarTravelReader.findTravel(weekStart: weekStart) {
+            let result = await CalendarTravelReader.findTravel(weekStart: weekStart)
+            if case .denied = result { calendarDenied = true } else { calendarDenied = false }
+            switch result {
             case .denied:
-                calendarNote = "Calendar access is off. You can turn it on in iOS Settings, or add travel days below."
+                calendarNote = "Calendar access is off. Turn it on in Settings, or add travel days below."
             case .failed:
                 calendarNote = "Couldn't read your calendar. Add travel days below."
             case .found(let days):

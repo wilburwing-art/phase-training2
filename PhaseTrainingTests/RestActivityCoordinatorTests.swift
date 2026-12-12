@@ -133,6 +133,18 @@ final class RestActivityCoordinatorTests: XCTestCase {
         XCTAssertNil(c.current)
     }
 
+    func test_unavailableHost_issuesNothingAndFlagsIt() {
+        let (c, host) = make()
+        host.isAvailable = false
+        c.sync(snap(), now: t0)
+        XCTAssertTrue(host.calls.isEmpty)
+        XCTAssertTrue(c.hostUnavailable)
+        host.isAvailable = true
+        c.sync(snap(), now: t0)
+        XCTAssertEqual(host.calls.count, 1)
+        XCTAssertFalse(c.hostUnavailable)
+    }
+
     func test_failedStart_leavesNoActivityAndRetriesNextTime() {
         let (c, host) = make()
         host.startSucceeds = false

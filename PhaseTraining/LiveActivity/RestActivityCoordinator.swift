@@ -31,6 +31,8 @@ protocol RestActivityHost: AnyObject {
 final class RestActivityCoordinator {
     private let host: RestActivityHost
     private(set) var current: RestActivityState?
+    /// True when the last rest reported found Live Activities switched off.
+    private(set) var hostUnavailable = false
     private var currentWorkout: String?
 
     init(host: RestActivityHost) { self.host = host }
@@ -39,6 +41,7 @@ final class RestActivityCoordinator {
     /// (two when a different workout replaces a leftover activity).
     func sync(_ rest: RestSnapshot?, now: Date = Date()) {
         guard let rest else { end(); return }
+        hostUnavailable = !host.isAvailable
         guard host.isAvailable else { return }
         let state = RestActivityState(exerciseName: rest.exerciseName,
                                       setNumber: rest.setNumber,

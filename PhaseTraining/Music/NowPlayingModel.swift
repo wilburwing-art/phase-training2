@@ -6,7 +6,7 @@
 // "controls the Music app's state": transport commands need no
 // authorisation; reading the now-playing item needs media-library access
 // and NSAppleMusicUsageDescription, so the first time music is playing the
-// card asks before it shows a title. Denied means hidden, nothing else.
+// card asks before it shows a title. Denied while music plays shows a card with an Open Settings button.
 //
 // Same seam shape as HealthKitImporter's HKHealthStoreInterface: the model
 // talks to a protocol, production passes the MediaPlayer wrapper, tests and
@@ -124,11 +124,13 @@ final class MPMusicPlayerWrapper: SystemMusicPlayerInterface {
 @MainActor
 final class NowPlayingModel: ObservableObject {
     enum State: Equatable {
-        /// Nothing playing, or access denied: no card.
+        /// Nothing playing: no card.
         case hidden
         /// Music is playing but the library is not yet authorised, so the
         /// title cannot be read. The card offers "Show controls".
         case needsPermission
+        /// Music is playing but library access is off; the card offers Open Settings.
+        case denied
         case track(NowPlayingTrack, isPlaying: Bool)
     }
 
@@ -158,7 +160,7 @@ final class NowPlayingModel: ObservableObject {
         guard playback != .stopped else { state = .hidden; return }
         switch player.authorization {
         case .denied:
-            state = .hidden
+            state = .denied
         case .notDetermined:
             state = .needsPermission
         case .authorized:

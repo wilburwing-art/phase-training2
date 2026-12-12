@@ -283,6 +283,15 @@ extension LogScreen {
                 // log-rest-time, log-rest-preset-30, …) so the UI tests can't
                 // find the chips inside.
                 .onAppear { /* TimelineView re-renders trigger checkExpiry */ }
+                if liveActivityOff {
+                    HStack(spacing: 8) {
+                        Text("Live Activities are off, so the timer is not on the Lock Screen.")
+                            .styled(.monoXS)
+                            .foregroundStyle(Color.ink3)
+                        Spacer(minLength: 0)
+                        OpenSettingsButton(id: "log-rest-open-settings")
+                    }
+                }
             } else if isFlashing {
                 // Brief "DONE" flash after expiry — show 0:00 in the expired
                 // style for ~1.2s, then disappear.
