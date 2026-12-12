@@ -39,8 +39,8 @@ iOS training app (SwiftUI) with a watchOS companion. Targets: `PhaseTraining`, `
 | competitive | Features rival apps ship that this app lacks, filtered by the privacy stance in `PLAN-next-gen.md` | `GAP_ANALYSIS.md`, `FUNCTIONAL_GAP_ANALYSIS.md` as a starting inventory, then `WebSearch` |
 | reach | Capabilities users cannot find or enable (permissions, settings, entry points, widgets) | read `Info.plist`, `Project.yml`, entry-point views |
 | screens | Per-screen critique against one shared rubric | `app-part-by-part-critique`, `phase-training-tab-time-horizon-rule`, `phase-training-tap-budget-is-a-floor` |
-| accessibility | Labels, traits, Dynamic Type, announcements, confirm dialogs, watch parity | grep `accessibility`, `UIAccessibility.post`, `isSelected`, `confirmationDialog` under `PhaseTraining/` and `PhaseTrainingWatch/` |
-| generator | Session structure, prescription and constraint violations | `phase-training-generator-eval-method-portfolio`, `phase-training-generator-sweep-report` |
+| accessibility | Contrast, labels, traits, Dynamic Type, announcements, confirm dialogs, watch parity | `scripts/quality/contrast_check.py`; grep `accessibility`, `UIAccessibility.post`, `isSelected`, `confirmationDialog` under `PhaseTraining/` and `PhaseTrainingWatch/` |
+| generator | Session structure, prescription and constraint violations | `SeasonInvariantTests`, `GeneratorWeekInvariantTests`, `FilterCompositionTests`, `SeasonFidelityTest`; `phase-training-generator-eval-method-portfolio` |
 | coverage | Types and functions with no test reference | `phase-training-test-by-coverage-not-canonical-name`; grep `PhaseTrainingTests/` per type |
 
 - Backlog location: `docs/PLAN-gap-backlog-<YYYY-MM>.md`, suffix `b`, `c`, `d` for later runs in the month. `/next` picks work from `docs/QUEUE.md` (pins first, then backlogs top to bottom). `/gaps` and `/spec` add new backlogs to its bottom; reorder by hand.

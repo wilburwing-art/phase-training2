@@ -9,8 +9,9 @@ description: >
   does the generator sweep miss", "how do I validate generator quality beyond the
   sweep", or critiques the harness/methodology itself. ALSO trigger before running
   or citing GeneratorSweepReportTest / GeneratorInvariantTest / the eval-rig — all
-  three were DELETED in 449bd8d (2026-06-27) and the season engine, the only
-  generator left, has no property-based or invariant coverage at all.
+  three were DELETED in 449bd8d (2026-06-27). Their successors for the season
+  engine are SeasonInvariantTests, GeneratorWeekInvariantTests and
+  FilterCompositionTests; the dead-knob sweep has none.
 when-to-use: choosing the next generator-eval method or judging the sweep's limits — NOT building the sweep (see phase-training-generator-sweep-report for that)
 ---
 

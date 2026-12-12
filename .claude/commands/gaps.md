@@ -17,8 +17,8 @@ LENSES
 3. Competitive: what Strong, Hevy, JuggernautAI, Boostcamp and Lattice ship that this app lacks.
 4. Reach: first-run and setup paths where a feature exists but the user is never prompted to it.
 5. Screen critique: one pass per tab (skill app-part-by-part-critique).
-6. Accessibility: contrast, VoiceOver labels, Dynamic Type, tap targets.
-7. Generator eval: sweep and invariants (skills phase-training-generator-eval-method-portfolio, phase-training-generator-sweep-report).
+6. Accessibility: contrast (run `python3 scripts/quality/contrast_check.py`; do not redo the arithmetic by hand), VoiceOver labels, Dynamic Type, tap targets.
+7. Generator eval: run SeasonInvariantTests, GeneratorWeekInvariantTests, FilterCompositionTests and SeasonFidelityTest, and read the latest docs/retro/*-checks.md drift section (skill phase-training-generator-eval-method-portfolio; the sweep in phase-training-generator-sweep-report was deleted and is design notes only).
 8. Coverage: untested logic files, by coverage and not by canonical name (skill phase-training-test-by-coverage-not-canonical-name).
 
 Fan lenses out to scouts (Haiku), one per lens, each returning a ranked

@@ -1,7 +1,9 @@
 ---
 name: phase-training-generator-sweep-report
 description: >
-  Build or use the WorkoutGenerator controlled-variable sweep report — a fast
+  DELETED 2026-06-27 (449bd8d): design notes for porting the WorkoutGenerator
+  controlled-variable sweep report, plus the list of generator checks that run
+  today. Originally: a fast
   local inner loop for validating generator changes by sweeping one input at a
   time and diffing the output side-by-side. Trigger when the user wants to
   "shorten the validation loop", "stress-test the generator", "see how each
@@ -11,12 +13,21 @@ description: >
 when-to-use: validating WorkoutGenerator behavior locally without round-tripping through eval-rig
 ---
 
-This already exists in phase-training2: `scripts/generator-sweep.sh` runs
-`PhaseTrainingTests/GeneratorSweepReportTest.swift`, which writes
-`/tmp/generator-sweep/report.html` (side-by-side, opens automatically) AND
-`/tmp/generator-sweep/report.md` (paste-friendly twin — one labeled block per
-variant, no side-by-side table since MD cells can't hold nested lists). Reuse it; don't rebuild. One
-command: `scripts/generator-sweep.sh`.
+**Deleted in `449bd8d` (2026-06-27).** `scripts/generator-sweep.sh` and
+`GeneratorSweepReportTest.swift` went out with the legacy selection engine and
+were never ported to the season engine. Everything below is the design to port
+from (`git show 449bd8d^:PhaseTrainingTests/GeneratorSweepReportTest.swift`
+recovers the file). It is not a command you can run.
+
+What runs today for the generator lens of `/gaps`:
+- `-only-testing:PhaseTrainingTests/SeasonInvariantTests`: per-day properties over the sport grid
+- `-only-testing:PhaseTrainingTests/GeneratorWeekInvariantTests`: whole-week properties through `Planner.generate`
+- `-only-testing:PhaseTrainingTests/FilterCompositionTests`: equipment x injury x phase cross product
+- `-only-testing:PhaseTrainingTests/SeasonFidelityTest`: writes `/tmp/season-fidelity/report.md` with every session, for grading by eye
+- `scripts/eval/weekly_checks.sh` section 1: grid days changed since last week's main
+
+A dead-knob check (the sweep's one unique job) has no successor. That is an
+open gap in the generator lens, listed in `phase-training-generator-eval-method-portfolio`.
 
 ## What it is
 An XCTest (same headless-export-bridge pattern as `EvalRigExportSmokeTest`)
