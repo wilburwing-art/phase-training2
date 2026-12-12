@@ -25,7 +25,7 @@ Specced in `docs/PLAN-voice.md` (2026-11-18); build steps in `docs/PLAN-backlog-
 
 ---
 
-## Showcase routines (specced)
+## Showcase routines (shipped 2026-12-11)
 
 Specced in `docs/PLAN-showcase.md` (2026-12-02); build steps in `docs/PLAN-backlog-2026-12-showcase.md`.
 
