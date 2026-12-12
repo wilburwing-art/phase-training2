@@ -138,6 +138,12 @@ struct RestTimerState: Equatable {
     /// notification's own sound.
     static func scheduleExpiryNotification(after seconds: Int, now: Date, cue: String? = nil) {
         guard seconds > 0 else { return }
+        // "Workout timers" off in Reminders: no banner. The in-app countdown
+        // and the on-screen spoken cue are unaffected.
+        guard NotificationBudget.authorize(cls: .operational) else {
+            cancelExpiryNotification()
+            return
+        }
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [expiryNotificationId])
         let fireAt = now.addingTimeInterval(TimeInterval(seconds))

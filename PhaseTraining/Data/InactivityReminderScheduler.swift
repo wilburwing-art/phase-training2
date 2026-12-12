@@ -42,6 +42,11 @@ enum InactivityReminderScheduler {
             guard settings.authorizationStatus == .authorized else { return }
             // A cancel (or a newer schedule) happened while we were awaiting.
             guard isCurrent(generation) else { return }
+            // "Workout timers" off in Reminders: drop any pending nudge too.
+            guard NotificationBudget.authorize(cls: .operational) else {
+                center.removePendingNotificationRequests(withIdentifiers: [identifier])
+                return
+            }
 
             let content = UNMutableNotificationContent()
             content.title = "Still training?"

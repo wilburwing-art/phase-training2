@@ -75,16 +75,16 @@ struct RemindersEditorSheet: View {
                             .styled(.micro)
                             .foregroundStyle(Color.ink3)
                             .padding(.top, 8)
-                        ForEach([NotificationBudget.Class.missedWorkout,
-                                 NotificationBudget.Class.coachMilestone],
+                        ForEach([NotificationBudget.Class.coachMilestone,
+                                 NotificationBudget.Class.operational],
                                 id: \.self) { cls in
                             Toggle(isOn: classBinding(cls)) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(cls.label)
                                         .styled(.body)
                                         .foregroundStyle(Color.ink)
-                                    Text(cls == .missedWorkout
-                                         ? "When the autopilot spots a missed workout"
+                                    Text(cls == .operational
+                                         ? "\"Rest's up\" and \"Still training?\" during a workout"
                                          : "PRs, goal progress, streak celebrations")
                                         .font(.monoXS)
                                         .foregroundStyle(Color.ink3)

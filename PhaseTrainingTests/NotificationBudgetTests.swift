@@ -2,7 +2,7 @@
 //
 // Coverage:
 //   - Daily cap: 3 delivered → 4th blocked; counters are per-day.
-//   - Operational class bypasses the cap (rest timers must always fire).
+//   - Operational class bypasses the cap; its Settings toggle still blocks it.
 //   - Suppression: 3 dismissals of a class in the window → blocked;
 //     older dismissals fall out of the window.
 //   - Per-class kill switch: disabled → blocked regardless of budget.
@@ -75,18 +75,35 @@ final class NotificationBudgetTests: XCTestCase {
     // MARK: - Kill switch
 
     func test_disabledClass_isBlocked_evenUnderBudget() {
-        NotificationBudget.setEnabled(false, for: .missedWorkout, defaults: defaults)
-        XCTAssertFalse(NotificationBudget.authorize(cls: .missedWorkout, now: day, defaults: defaults))
-        XCTAssertFalse(NotificationBudget.isEnabled(.missedWorkout, defaults: defaults))
+        NotificationBudget.setEnabled(false, for: .weeklyPlan, defaults: defaults)
+        XCTAssertFalse(NotificationBudget.authorize(cls: .weeklyPlan, now: day, defaults: defaults))
+        XCTAssertFalse(NotificationBudget.isEnabled(.weeklyPlan, defaults: defaults))
         // Re-enable.
-        NotificationBudget.setEnabled(true, for: .missedWorkout, defaults: defaults)
-        XCTAssertTrue(NotificationBudget.authorize(cls: .missedWorkout, now: day, defaults: defaults))
+        NotificationBudget.setEnabled(true, for: .weeklyPlan, defaults: defaults)
+        XCTAssertTrue(NotificationBudget.authorize(cls: .weeklyPlan, now: day, defaults: defaults))
+    }
+
+    /// The "Workout timers" toggle: the cap exemption does not override the
+    /// user's off switch (rest timer and inactivity nudge both ask).
+    func test_disabledOperational_isBlocked() {
+        NotificationBudget.setEnabled(false, for: .operational, defaults: defaults)
+        XCTAssertFalse(NotificationBudget.authorize(cls: .operational, now: day, defaults: defaults))
+        NotificationBudget.setEnabled(true, for: .operational, defaults: defaults)
+        XCTAssertTrue(NotificationBudget.authorize(cls: .operational, now: day, defaults: defaults))
+    }
+
+    /// A disabled class stored before `.missedWorkout` was removed decodes
+    /// without it and leaves the other classes alone.
+    func test_unknownStoredClass_isIgnored() {
+        defaults.set(["missedWorkout", "coachMilestone"], forKey: NotificationBudget.disabledClassesKey)
+        XCTAssertEqual(NotificationBudget.disabledClasses(defaults: defaults), [.coachMilestone])
+        XCTAssertTrue(NotificationBudget.authorize(cls: .operational, now: day, defaults: defaults))
     }
 
     // MARK: - Priority order
 
-    func test_priorityOrder_missedBeforeWeeklyBeforeMilestone() {
-        XCTAssertLessThan(NotificationBudget.Class.missedWorkout.priority,
+    func test_priorityOrder_operationalBeforeWeeklyBeforeMilestone() {
+        XCTAssertLessThan(NotificationBudget.Class.operational.priority,
                           NotificationBudget.Class.weeklyPlan.priority)
         XCTAssertLessThan(NotificationBudget.Class.weeklyPlan.priority,
                           NotificationBudget.Class.coachMilestone.priority)

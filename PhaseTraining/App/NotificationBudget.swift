@@ -3,7 +3,7 @@
 //
 // Before this module, every notification source scheduled its pushes
 // independently. A heavy day could stack a weekly-plan nudge + a
-// missed-workout push + a coach milestone + a rest-timer alert — four
+// coach milestone + a rest-timer alert + an inactivity nudge — four
 // interruptions in an afternoon, and the user's finger drifts toward
 // Settings → Notifications → Off. The budget exists to keep the app
 // sounding AT MOST 3 times per day, spend the budget on the most
@@ -12,8 +12,7 @@
 //
 // Design (spec PLAN-weekly-coach.md §7):
 //   - Hard cap: 3 delivered pushes per calendar day.
-//   - Priority order on overflow: missed-workout > weekly plan > coach
-//     milestone. In-app banners are unaffected (they don't count — the
+//   - Priority order on overflow: weekly plan > coach milestone. In-app banners are unaffected (they don't count — the
 //     cap exists to protect the user's attention OFF the screen).
 //   - Suppression: 3 dismissals of the same class within 14 days stops
 //     that class firing (the user has voted with their swipes).
@@ -38,14 +37,12 @@ enum NotificationBudget {
     /// Push notification classes. Order matters: this is the priority
     /// order used to spend the daily budget (most important first).
     enum Class: String, Codable, CaseIterable {
-        case missedWorkout   // autopilot found a missed day — action needed
         case weeklyPlan      // Sunday "plan your week" nudge
         case coachMilestone  // PRs, goal progress, streak celebrations
         case operational     // rest-timer expiry, inactivity nudge — session-scoped
 
         var label: String {
             switch self {
-            case .missedWorkout:  return "Missed workout alerts"
             case .weeklyPlan:     return "Weekly plan reminder"
             case .coachMilestone: return "Coach milestones"
             case .operational:    return "Workout timers"
@@ -53,15 +50,14 @@ enum NotificationBudget {
         }
 
         /// Priority for daily-budget overflow. Lower = spent first.
-        /// Operational (rest timer / inactivity) is always allowed — it
-        /// only fires while a workout is literally in flight, and
-        /// suppressing it would break the workout UX the user chose.
+        /// Operational (rest timer / inactivity) skips the daily cap: it
+        /// only fires while a workout is in flight. The Settings toggle
+        /// still turns it off.
         var priority: Int {
             switch self {
             case .operational:    return 0
-            case .missedWorkout:  return 1
-            case .weeklyPlan:     return 2
-            case .coachMilestone: return 3
+            case .weeklyPlan:     return 1
+            case .coachMilestone: return 2
             }
         }
     }
