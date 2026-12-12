@@ -21,6 +21,7 @@ extension PlanStore {
             displaced: displaced,
             abandoned: abandoned,
             targetMinutes: memoryStore?.memory.sessionMinutes,
+            switchedRoutineId: overrides.customRoutineId(for: dayStart),
             now: now)
         // B1a — shadow twin. History excludes this session; the model adds it
         // back only to read the actual it is scored against.

@@ -142,6 +142,7 @@ struct CheckInPatternsScreen: View {
         case .droppedExercise: return "arrow.uturn.down"
         case .viewedRoutine:   return "bookmark"
         case .equipmentUnavailable: return "dumbbell"
+        case .switchedRoutine: return "pin"
         }
     }
 }

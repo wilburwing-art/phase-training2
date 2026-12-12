@@ -24,6 +24,8 @@ enum SuggestionRule: String, Codable, CaseIterable {
     case viewedRoutine
     /// Workouts keep getting stopped because equipment was not there.
     case equipmentUnavailable
+    /// The same saved workout keeps replacing the planned session.
+    case switchedRoutine
 }
 
 enum SuggestionAction: Codable, Hashable {
@@ -37,6 +39,10 @@ enum SuggestionAction: Codable, Hashable {
     /// Open the saved equipment for review. Writes nothing: the user edits
     /// the list in `EquipmentEditorSheet`, so no workout is changed here.
     case reviewEquipment
+    /// Put a saved workout first in Today's wheel and the override sheet.
+    /// Writes no workout: the accepted decision is the pin
+    /// (`PatternEngine.pinnedRoutineIds`).
+    case pinRoutine(id: String, name: String)
 }
 
 struct Suggestion: Identifiable, Hashable {
@@ -60,15 +66,19 @@ struct SuggestionDecision: Codable, Hashable {
     /// 26 weeks, the same window as weeklyCheckIns. An accepted
     /// `droppedExercise:` stop outlives the window while its exercise is
     /// still sunk in `affinities`: it is the row
-    /// `PatternEngine.stoppedExercises` lists for undo.
+    /// `PatternEngine.stoppedExercises` lists for undo. An accepted
+    /// `switchedRoutine:` pin also outlives it: the decision is the pin's only
+    /// record, and there is at most one per saved workout.
     static func prune(_ decisions: [SuggestionDecision],
                       affinities: [String: Int] = [:],
                       now: Date = Date()) -> [SuggestionDecision] {
         let cutoff = now.addingTimeInterval(-26 * 7 * 86_400)
         let prefix = "\(SuggestionRule.droppedExercise.rawValue):"
+        let pinPrefix = "\(SuggestionRule.switchedRoutine.rawValue):"
         let folded = AthleteState.lowercasedAffinities(affinities)
         return decisions.filter { d in
             if d.at >= cutoff { return true }
+            if d.accepted, d.suggestionId.hasPrefix(pinPrefix) { return true }
             guard d.accepted, d.suggestionId.hasPrefix(prefix) else { return false }
             let subject = String(d.suggestionId.dropFirst(prefix.count))
             guard let score = folded[subject] else { return false }
@@ -118,6 +128,7 @@ enum PatternEngine {
     static let equipmentAbandonsNeeded = 2
     static let dropsNeeded = 3
     static let routineVisitsNeeded = 3
+    static let switchesNeeded = 3
 
     struct Inputs {
         var outcomes: [DayOutcome]
@@ -126,6 +137,9 @@ enum PatternEngine {
         var sessionMinutes: Int
         var affinities: [String: Int]
         var savedRoutineNames: Set<String>
+        /// Saved workouts, id to name. Only these count as switch targets:
+        /// sample and showcase stops are demos.
+        var savedRoutines: [String: String] = [:]
         var decisions: [SuggestionDecision]
     }
 
@@ -138,7 +152,8 @@ enum PatternEngine {
         for (candidate, qualifies) in sessionLengthCandidates(input, cutoff: cutoff)
             + equipmentCandidates(input, cutoff: cutoff)
             + droppedCandidates(input, cutoff: cutoff)
-            + routineCandidates(input, cutoff: cutoff) {
+            + routineCandidates(input, cutoff: cutoff)
+            + switchedCandidates(input, cutoff: cutoff) {
             guard allowed(candidate, qualifies: qualifies, decisions: input.decisions, now: now) else { continue }
             out.append(candidate)
             if out.count == maxSuggestions { break }
@@ -294,6 +309,62 @@ enum PatternEngine {
                     eventDates: value.dates.sorted(by: >))
                 return (s, { $0.count >= routineVisitsNeeded })
             }
+    }
+
+    // MARK: - Rule: the same saved workout keeps replacing the plan
+
+    private static func switchedCandidates(_ input: Inputs, cutoff: Date) -> [Candidate] {
+        // Trained switches only: a stop scrolled to and never logged leaves no outcome.
+        let pinned = Set(pinnedRoutineIds(decisions: input.decisions))
+        var sessions: [String: [TimeInterval: Date]] = [:]
+        for o in input.outcomes where o.date >= cutoff && o.kind == .switched {
+            guard let id = o.switchedRoutineId, input.savedRoutines[id] != nil,
+                  !pinned.contains(id) else { continue }
+            sessions[id, default: [:]][o.sessionId] = o.date
+        }
+        return sessions
+            .filter { $0.value.count >= switchesNeeded }
+            .sorted { $0.value.count != $1.value.count
+                ? $0.value.count > $1.value.count : $0.key < $1.key }
+            .compactMap { id, bySession in
+                guard let name = input.savedRoutines[id] else { return nil }
+                let s = Suggestion(
+                    id: "\(SuggestionRule.switchedRoutine.rawValue):\(id)",
+                    rule: .switchedRoutine,
+                    title: "You keep switching to \(name).",
+                    evidence: "Picked over the planned session \(bySession.count) times in the last 4 weeks.",
+                    acceptLabel: "Put it first in my workouts",
+                    action: .pinRoutine(id: id, name: name),
+                    eventDates: bySession.values.sorted(by: >))
+                return (s, { $0.count >= switchesNeeded })
+            }
+    }
+
+    // MARK: - Pinned saved workouts
+
+    /// Saved-workout ids from accepted `switchedRoutine:` decisions, newest
+    /// accept first, deduped.
+    static func pinnedRoutineIds(decisions: [SuggestionDecision]) -> [String] {
+        let prefix = "\(SuggestionRule.switchedRoutine.rawValue):"
+        var seen = Set<String>()
+        return decisions
+            .filter { $0.accepted && $0.suggestionId.hasPrefix(prefix) }
+            .sorted { $0.at > $1.at }
+            .map { String($0.suggestionId.dropFirst(prefix.count)) }
+            .filter { seen.insert($0).inserted }
+    }
+
+    /// Pinned saved workouts first in pin order (only those still saved),
+    /// then the rest newest first.
+    static func rankedSavedRoutines(_ routines: [CustomRoutine],
+                                    decisions: [SuggestionDecision]) -> [CustomRoutine] {
+        let byId = Dictionary(routines.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let pinned = pinnedRoutineIds(decisions: decisions).compactMap { byId[$0] }
+        let pinnedIds = Set(pinned.map(\.id))
+        let rest = routines
+            .filter { !pinnedIds.contains($0.id) }
+            .sorted { $0.createdAt > $1.createdAt }
+        return pinned + rest
     }
 
     // MARK: - Helpers

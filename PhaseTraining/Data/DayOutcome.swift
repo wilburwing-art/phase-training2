@@ -57,6 +57,10 @@ struct DayOutcome: Codable, Identifiable, Hashable {
     /// Nil for season-engine and custom sessions, and on outcomes recorded
     /// before 2026-09-26.
     var plannedRoutineId: Int? = nil
+    /// The saved-workout id a `.switched` session ran (`CustomRoutine.id`, or
+    /// a `sample:` / `showcase:` stop id from the day's override). Nil for
+    /// every other kind, and on outcomes recorded before 2026-12-12.
+    var switchedRoutineId: String? = nil
     /// The planner's own exercises. When the day was switched this is the
     /// DISPLACED original, not the workout the switch put there.
     var plannedExercises: [String]
@@ -93,12 +97,15 @@ extension DayOutcome {
 
     /// Pure derivation. `plannedDay` is the plan's day for the session's date
     /// (nil when the plan has none); `displaced` is the planner's original when
-    /// the day was switched away from it.
+    /// the day was switched away from it. `switchedRoutineId` is the day's
+    /// override id (`WeekOverrides.customRoutineId(for:)`), recorded only when
+    /// the session classifies as `.switched`.
     static func derive(session: SavedSession,
                        plannedDay: DayPlan?,
                        displaced: DisplacedPlan?,
                        abandoned: Bool,
                        targetMinutes: Int?,
+                       switchedRoutineId: String? = nil,
                        now: Date = Date(),
                        calendar: Calendar = .current) -> DayOutcome {
         let original: GeneratedWorkout? = displaced?.workout ?? plannedDay?.generatedWorkout
@@ -171,6 +178,17 @@ extension DayOutcome {
         // Abandonment overrides the classification but keeps the diff, so a
         // reader can still see WHAT was cut before the stop.
         if abandoned { outcome.kind = .abandoned }
+
+        // A wheel switch logs the regenerated day's `gen-<hash>` template id,
+        // so the override id is the only record of which workout ran. The
+        // OverrideTodaySheet "start now" path sets no override and logs the
+        // saved routine's `custom-<id>` template id instead.
+        if outcome.kind == .switched {
+            let customPrefix = "custom-"
+            outcome.switchedRoutineId = switchedRoutineId
+                ?? (session.templateId.hasPrefix(customPrefix)
+                    ? String(session.templateId.dropFirst(customPrefix.count)) : nil)
+        }
         return outcome
     }
 }

@@ -2,7 +2,8 @@
 // dismiss a suggestion. Every accept goes through a seam that already exists:
 // MemoryStore.update for sessionMinutes and exerciseAffinities, and
 // CustomRoutineStore.save for a saved routine. Reviewing equipment writes
-// nothing here; the check-in screen opens the equipment editor.
+// nothing here; the check-in screen opens the equipment editor. Pinning a
+// saved workout writes nothing either: the recorded decision is the pin.
 
 import Foundation
 
@@ -20,6 +21,8 @@ extension PlanStore {
             sessionMinutes: memory.sessionMinutes,
             affinities: memory.exerciseAffinities,
             savedRoutineNames: Set(customStore?.routines.map(\.name) ?? []),
+            savedRoutines: Dictionary((customStore?.routines ?? []).map { ($0.id, $0.name) },
+                                      uniquingKeysWith: { first, _ in first }),
             decisions: memory.suggestionDecisions)
         return PatternEngine.suggestions(input, now: now)
     }
@@ -50,6 +53,11 @@ extension PlanStore {
         case .reviewEquipment:
             // Nothing to write. The screen opens EquipmentEditorSheet; the
             // accept is recorded so the card returns only on new stops.
+            break
+        case .pinRoutine:
+            // Nothing to write. The accepted decision `record` stores is the
+            // pin: `PatternEngine.rankedSavedRoutines` reads it to order
+            // Today's wheel and the override sheet.
             break
         }
         record(s, accepted: true, now: now)

@@ -168,6 +168,61 @@ final class DayOutcomeTests: XCTestCase {
         XCTAssertEqual(Set(o.dropped), ["Romanian Deadlift", "Walking Lunge"])
     }
 
+    // MARK: - Which workout a switch ran
+
+    func test_switchedDay_recordsTheOverrideId() {
+        let custom = GeneratedWorkout(title: "My Pull Day", summary: "custom",
+                                      exercises: [gex("z", "Pull-Up")], estimatedMinutes: 30, provenance: "test")
+        let displaced = DisplacedPlan(kind: .lift, title: "Lower A", workout: plannedWorkout,
+                                      reason: nil, routineId: nil)
+        let o = DayOutcome.derive(session: session([logged("gex-z", "Pull-Up", done: 3, total: 3)],
+                                                   templateId: "gen-wheel"),
+                                  plannedDay: liftDay(custom), displaced: displaced,
+                                  abandoned: false, targetMinutes: 45,
+                                  switchedRoutineId: "abc", now: day)
+        XCTAssertEqual(o.kind, .switched)
+        XCTAssertEqual(o.switchedRoutineId, "abc")
+    }
+
+    func test_startNowCustomRoutine_recordsTheTemplateIdWithoutPrefix() {
+        let o = derive(session([logged("cex-1", "Pull-Up", done: 3, total: 3)], templateId: "custom-xyz"))
+        XCTAssertEqual(o.kind, .switched)
+        XCTAssertEqual(o.switchedRoutineId, "xyz")
+    }
+
+    func test_switchToNonCustomTemplate_withoutOverride_recordsNil() {
+        let o = derive(session([logged("lib-1", "Deadlift", done: 3, total: 3)], templateId: "routine-42"))
+        XCTAssertEqual(o.kind, .switched)
+        XCTAssertNil(o.switchedRoutineId)
+    }
+
+    func test_asPlanned_recordsNil_evenWithAnOverrideId() {
+        let o = DayOutcome.derive(session: session(faithfulRows), plannedDay: liftDay(), displaced: nil,
+                                  abandoned: false, targetMinutes: 45, switchedRoutineId: "abc", now: day)
+        XCTAssertEqual(o.kind, .asPlanned)
+        XCTAssertNil(o.switchedRoutineId)
+    }
+
+    func test_abandonedSwitch_recordsNil() {
+        let o = DayOutcome.derive(session: session([logged("cex-1", "Pull-Up", done: 1, total: 3)],
+                                                   templateId: "custom-xyz"),
+                                  plannedDay: liftDay(), displaced: nil,
+                                  abandoned: true, targetMinutes: 45, switchedRoutineId: "abc", now: day)
+        XCTAssertEqual(o.kind, .abandoned)
+        XCTAssertNil(o.switchedRoutineId)
+    }
+
+    func test_outcomeWrittenBeforeSwitchedRoutineId_stillDecodes() throws {
+        let data = try PlanStore.encoder().encode([derive(session(faithfulRows))])
+        var rows = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        XCTAssertNil(rows[0]["switchedRoutineId"])
+        rows[0].removeValue(forKey: "switchedRoutineId")
+        let old = try JSONSerialization.data(withJSONObject: rows)
+        let decoded = try PlanStore.decoder().decode([DayOutcome].self, from: old)
+        XCTAssertEqual(decoded.count, 1)
+        XCTAssertNil(decoded[0].switchedRoutineId)
+    }
+
     // MARK: - PlanStore log
 
     private func freshDefaults() -> UserDefaults {

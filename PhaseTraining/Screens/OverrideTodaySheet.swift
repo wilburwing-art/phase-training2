@@ -83,7 +83,9 @@ struct OverrideTodaySheet: View {
                         if !customStore.routines.isEmpty {
                             sectionHeader("YOUR WORKOUTS")
                             VStack(spacing: 8) {
-                                ForEach(customStore.routines) { custom in
+                                ForEach(PatternEngine.rankedSavedRoutines(
+                                    customStore.routines,
+                                    decisions: memoryStore.memory.suggestionDecisions)) { custom in
                                     customRow(custom)
                                 }
                             }

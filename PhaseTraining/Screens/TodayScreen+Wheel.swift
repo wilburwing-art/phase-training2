@@ -22,7 +22,8 @@ extension TodayScreen {
     static var wheelCap: Int { 10 }
 
     /// Planned session first, then the showcase routines, then saved workouts
-    /// (most recent first), then season samples, cut at `wheelCap`.
+    /// (pinned from the weekly check-in first, then most recent first), then
+    /// season samples, cut at `wheelCap`.
     var wheelOptions: [WorkoutWheelOption] {
         var planned = WorkoutWheelOption(
             id: WorkoutWheelOption.plannedId,
@@ -44,8 +45,8 @@ extension TodayScreen {
         let showcase = ShowcaseRoutines.ids.compactMap { id in
             showcaseWorkout(routineId: id).map { WorkoutWheelOption.showcase(routineId: id, workout: $0) }
         }
-        let saved = customStore.routines
-            .sorted { $0.createdAt > $1.createdAt }
+        let saved = PatternEngine.rankedSavedRoutines(customStore.routines,
+                                                      decisions: memoryStore.memory.suggestionDecisions)
             .prefix(max(0, Self.wheelCap - 1 - showcase.count))
             .map(WorkoutWheelOption.saved)
         let fixed = 1 + showcase.count + saved.count

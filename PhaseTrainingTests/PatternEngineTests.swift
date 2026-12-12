@@ -1,7 +1,8 @@
 // PatternEngineTests.swift — A4: suggestions from repeated behavior.
 //
 // Rules at, below and past their thresholds (session length, equipment
-// stops, dropped exercise, viewed routine); the 28-day window; the cap;
+// stops, dropped exercise, viewed routine, switched-to saved workout and its
+// pin ranking); the 28-day window; the cap;
 // stable ids; dismiss cooldown and post-accept suppression; each accept action
 // through PlanStore; the bundled-to-saved routine copy; the check-in counter
 // with the new step; and the coach block leaving browse data out.
@@ -38,9 +39,17 @@ final class PatternEngineTests: XCTestCase {
     private func inputs(outcomes: [DayOutcome] = [], abandoned: [AbandonedWorkoutEntry] = [],
                         explore: [ExploreSession] = [], minutes: Int = 45,
                         affinities: [String: Int] = [:], saved: Set<String> = [],
+                        savedRoutines: [String: String] = [:],
                         decisions: [SuggestionDecision] = []) -> PatternEngine.Inputs {
         .init(outcomes: outcomes, abandoned: abandoned, explore: explore, sessionMinutes: minutes,
-              affinities: affinities, savedRoutineNames: saved, decisions: decisions)
+              affinities: affinities, savedRoutineNames: saved, savedRoutines: savedRoutines,
+              decisions: decisions)
+    }
+
+    private func switched(_ daysAgo: Double, to routineId: String?) -> DayOutcome {
+        var o = outcome(daysAgo, kind: .switched)
+        o.switchedRoutineId = routineId
+        return o
     }
 
     private func run(_ i: PatternEngine.Inputs) -> [Suggestion] { PatternEngine.suggestions(i, now: now) }
@@ -159,6 +168,76 @@ final class PatternEngineTests: XCTestCase {
         XCTAssertTrue(run(inputs(explore: v, saved: ["ski legs"])).isEmpty)
     }
 
+    // MARK: - Same saved workout keeps replacing the plan
+
+    private let pullDay = ["r-pull": "Pull Day"]
+
+    func test_switchedRoutine_firesAtThreeTrainedSwitches() throws {
+        let o = [switched(1, to: "r-pull"), switched(4, to: "r-pull"), switched(9, to: "r-pull"),
+                 outcome(2)]
+        let all = run(inputs(outcomes: o, savedRoutines: pullDay))
+        let hits = all.filter { $0.rule == .switchedRoutine }
+        XCTAssertEqual(hits.count, 1)
+        let s = try XCTUnwrap(hits.first)
+        XCTAssertEqual(s.id, "switchedRoutine:r-pull")
+        XCTAssertEqual(s.action, .pinRoutine(id: "r-pull", name: "Pull Day"))
+        XCTAssertEqual(s.eventDates, [daysAgo(1), daysAgo(4), daysAgo(9)])
+    }
+
+    func test_switchedRoutine_twoSwitchesIsBelowThreshold() {
+        let o = [switched(1, to: "r-pull"), switched(4, to: "r-pull")]
+        XCTAssertTrue(run(inputs(outcomes: o, savedRoutines: pullDay)).isEmpty)
+    }
+
+    func test_switchedRoutine_sampleAndShowcaseStopsNeverCount() {
+        let samples = (1...3).map { switched(Double($0), to: "sample:offSeason") }
+        let showcase = (4...6).map { switched(Double($0), to: "showcase:12") }
+        XCTAssertTrue(run(inputs(outcomes: samples + showcase, savedRoutines: pullDay)).isEmpty)
+    }
+
+    func test_switchedRoutine_ignoresOtherKindsAndOldSwitches() {
+        var abandoned = switched(1, to: "r-pull")
+        abandoned.kind = .abandoned
+        let o = [abandoned, switched(2, to: "r-pull"), switched(30, to: "r-pull")]
+        XCTAssertTrue(run(inputs(outcomes: o, savedRoutines: pullDay)).isEmpty)
+    }
+
+    func test_switchedRoutine_acceptedPin_isNotOfferedAgain_andRanksFirst() {
+        let pin = SuggestionDecision(suggestionId: "switchedRoutine:r-pull", accepted: true, at: daysAgo(10))
+        let threeMore = [switched(1, to: "r-pull"), switched(2, to: "r-pull"), switched(3, to: "r-pull")]
+        XCTAssertTrue(run(inputs(outcomes: threeMore, savedRoutines: pullDay, decisions: [pin])).isEmpty)
+
+        let pulled = CustomRoutine(id: "r-pull", name: "Pull Day", exercises: [], createdAt: daysAgo(60))
+        let newer = CustomRoutine(id: "r-new", name: "Legs", exercises: [], createdAt: daysAgo(1))
+        let middle = CustomRoutine(id: "r-mid", name: "Push", exercises: [], createdAt: daysAgo(20))
+        XCTAssertEqual(PatternEngine.rankedSavedRoutines([middle, newer, pulled], decisions: [pin]).map(\.id),
+                       ["r-pull", "r-new", "r-mid"])
+        XCTAssertEqual(PatternEngine.rankedSavedRoutines([middle, newer, pulled], decisions: []).map(\.id),
+                       ["r-new", "r-mid", "r-pull"])
+    }
+
+    func test_pinnedRoutineIds_newestAcceptFirst_dedupedAndAcceptedOnly() {
+        let decisions = [
+            SuggestionDecision(suggestionId: "switchedRoutine:a", accepted: true, at: daysAgo(30)),
+            SuggestionDecision(suggestionId: "switchedRoutine:b", accepted: true, at: daysAgo(10)),
+            SuggestionDecision(suggestionId: "switchedRoutine:a", accepted: true, at: daysAgo(5)),
+            SuggestionDecision(suggestionId: "switchedRoutine:c", accepted: false, at: daysAgo(1)),
+            SuggestionDecision(suggestionId: "droppedExercise:a", accepted: true, at: daysAgo(1)),
+        ]
+        XCTAssertEqual(PatternEngine.pinnedRoutineIds(decisions: decisions), ["a", "b"])
+        let onlyB = CustomRoutine(id: "b", name: "B", exercises: [], createdAt: daysAgo(3))
+        XCTAssertEqual(PatternEngine.rankedSavedRoutines([onlyB], decisions: decisions).map(\.id), ["b"],
+                       "a pin whose workout was deleted is skipped")
+    }
+
+    func test_prune_keepsOldAcceptedPin_dropsOldDismissedOne() {
+        let old = 30.0 * 7
+        let pin = decision("switchedRoutine:r-pull", daysAgo: old)
+        XCTAssertEqual(SuggestionDecision.prune([pin], now: now), [pin])
+        XCTAssertTrue(SuggestionDecision.prune([decision("switchedRoutine:r-pull", accepted: false, daysAgo: old)],
+                                               now: now).isEmpty)
+    }
+
     // MARK: - Cap, order, decisions
 
     func test_capsAtThree() {
@@ -250,6 +329,25 @@ final class PatternEngineTests: XCTestCase {
         XCTAssertEqual(r.memory.memory.equipment, before)
         XCTAssertEqual(r.memory.memory.suggestionDecisions.map(\.suggestionId), ["equipmentUnavailable"])
         XCTAssertTrue(r.plan.currentSuggestions(now: now).isEmpty)
+    }
+
+    func test_accept_pinRoutine_endToEnd_writesNoWorkoutAndReordersSavedWorkouts() throws {
+        let r = rig()
+        let older = CustomRoutine(id: "r-pull", name: "Pull Day", exercises: [], createdAt: daysAgo(60))
+        let newer = CustomRoutine(id: "r-new", name: "Legs", exercises: [], createdAt: daysAgo(1))
+        r.custom.save(older)
+        r.custom.save(newer)
+        r.plan.dayOutcomes = [switched(1, to: "r-pull"), switched(3, to: "r-pull"), switched(5, to: "r-pull")]
+        let s = try XCTUnwrap(r.plan.currentSuggestions(now: now).first)
+        XCTAssertEqual(s.action, .pinRoutine(id: "r-pull", name: "Pull Day"))
+        let before = r.custom.routines
+        XCTAssertTrue(r.plan.acceptSuggestion(s, now: now))
+        XCTAssertEqual(r.custom.routines, before)
+        XCTAssertEqual(r.memory.memory.suggestionDecisions.map(\.suggestionId), ["switchedRoutine:r-pull"])
+        XCTAssertTrue(r.plan.currentSuggestions(now: now).isEmpty)
+        XCTAssertEqual(PatternEngine.rankedSavedRoutines(r.custom.routines,
+                                                         decisions: r.memory.memory.suggestionDecisions).map(\.id),
+                       ["r-pull", "r-new"])
     }
 
     func test_accept_unknownRoutine_failsAndRecordsNothing() {
