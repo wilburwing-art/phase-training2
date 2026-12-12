@@ -45,8 +45,15 @@ struct BeliefEntryRow: View {
         }
     }
 
+    private var requirePro: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--ui-test-require-pro") { return true }
+        #endif
+        return UserModelEntitlement.proRequired
+    }
+
     private var isLocked: Bool {
-        UserModelEntitlement.destination(pro: proEntitled) == .paywall
+        UserModelEntitlement.destination(pro: proEntitled, requirePro: requirePro) == .paywall
     }
 
     private var subtitle: String {
@@ -54,7 +61,7 @@ struct BeliefEntryRow: View {
     }
 
     private func open() {
-        switch UserModelEntitlement.destination(pro: proEntitled) {
+        switch UserModelEntitlement.destination(pro: proEntitled, requirePro: requirePro) {
         case .page: presentingPage = true
         case .paywall: presentingPaywall = true
         }

@@ -170,6 +170,12 @@ struct PhaseTrainingApp: App {
         if ProcessInfo.processInfo.arguments.contains("--seed-progress-demo") {
             Self.seedProgressDemo()
         }
+        //   --seed-belief-demo → pairs with --seed-progress-demo and runs after it:
+        //     an as-planned outcome for each of the six recent sessions and one
+        //     bench test result, so every section of the belief page has data.
+        if ProcessInfo.processInfo.arguments.contains("--seed-belief-demo") {
+            Self.seedBeliefDemo()
+        }
         //   --seed-body-only-demo → body-weight + body-composition logs and
         //     NO saved sessions. Progress gates per card rather than per tab
         //     precisely for this user; the whole screen used to collapse to
@@ -553,8 +559,33 @@ struct PhaseTrainingApp: App {
     /// Exercise names resolve in coach.db so the muscle-balance and
     /// strength-ratio cards aren't empty.
     private static func seedProgressDemo() {
+        let sessions = seedProgressSessions()
+
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .secondsSince1970
+        if let data = try? enc.encode(sessions) {
+            UserDefaults.standard.set(data, forKey: "pt_sessions")
+            // Belt and braces: --ui-test-reset already clears this, but a run
+            // without it would otherwise skip the import and show an empty tab.
+            UserDefaults.standard.removeObject(forKey: "pt_sessions_migrated_v1")
+        }
+
+        var memory = TrainingMemory()
+        memory.liftDaysPerWeek = 3
+        memory.gender = .male
+        memory.weightKg = BodyMetrics.lbToKg(180)
+        memory.bodyWeightLog = seedBodyWeightLog()
+        memory.bodyCompositionLog = seedBodyCompositionLog()
+        writeSeedMemory(memory)
+    }
+
+    /// The seven sessions behind `seedProgressDemo`. Dated off one clock fixed
+    /// for the process, so `seedBeliefDemo` rebuilds the same ids.
+    private static let seedProgressClock = Date()
+
+    private static func seedProgressSessions() -> [SavedSession] {
         let cal = Calendar.current
-        let now = Date()
+        let now = seedProgressClock
 
         // (days back, bench, squat) — monotonically increasing so every
         // session after the first lands PRs.
@@ -574,7 +605,7 @@ struct PhaseTrainingApp: App {
         // rest "better", so Progress renders "5 of your last 6 left you
         // feeling better".
         let moods: [String?] = [nil, "better", "better", "same", "better", "better", "better"]
-        let sessions: [SavedSession] = progression.enumerated().map { idx, entry in
+        return progression.enumerated().map { idx, entry in
             let (daysBack, bench, squat) = entry
             let start = cal.date(byAdding: .day, value: -daysBack, to: now) ?? now
             return SavedSession(
@@ -590,23 +621,46 @@ struct PhaseTrainingApp: App {
                 endTime: start.addingTimeInterval(3300), duration: 3300
             )
         }
+    }
 
-        let enc = JSONEncoder()
-        enc.dateEncodingStrategy = .secondsSince1970
-        if let data = try? enc.encode(sessions) {
-            UserDefaults.standard.set(data, forKey: "pt_sessions")
-            // Belt and braces: --ui-test-reset already clears this, but a run
-            // without it would otherwise skip the import and show an empty tab.
-            UserDefaults.standard.removeObject(forKey: "pt_sessions_migrated_v1")
+    /// --seed-belief-demo: outcomes and one test result for the belief page.
+    /// Pairs with --seed-progress-demo and runs after it. Writes an as-planned
+    /// lift outcome for each of the six sessions inside the 90-day window
+    /// (the 100-day one is outside it) and a bench test result on the 175 lb
+    /// session, four days back, with the prediction a few lb under the e1RM.
+    private static func seedBeliefDemo() {
+        let cal = Calendar.current
+        let recent = seedProgressSessions().suffix(6)
+        let outcomes = recent.map { session in
+            DayOutcome(
+                sessionId: session.id,
+                date: cal.startOfDay(for: session.startTime),
+                kind: .asPlanned,
+                plannedDayKind: .lift,
+                plannedTitle: session.name,
+                plannedExercises: session.exercises.map(\.name),
+                plannedWorkingSets: 6,
+                plannedMinutes: nil,
+                targetMinutes: nil,
+                loggedTemplateId: session.templateId,
+                loggedTitle: session.name,
+                loggedExercises: session.exercises.map(\.name),
+                completedWorkingSets: 6,
+                durationMinutes: 55,
+                swaps: [], dropped: [], added: [],
+                recordedAt: session.endTime
+            )
+        }
+        if let data = try? PlanStore.encoder().encode(outcomes) {
+            UserDefaults.standard.set(data, forKey: PlanStore.dayOutcomesKey)
         }
 
-        var memory = TrainingMemory()
-        memory.liftDaysPerWeek = 3
-        memory.gender = .male
-        memory.weightKg = BodyMetrics.lbToKg(180)
-        memory.bodyWeightLog = seedBodyWeightLog()
-        memory.bodyCompositionLog = seedBodyCompositionLog()
-        writeSeedMemory(memory)
+        guard let test = recent.first(where: { $0.exercises.first?.sets.first?.weight == "175" }) else { return }
+        let e1RM = StrengthStandards.epley1RM(weight: 175, reps: 5)
+        UserModelStore(defaults: .standard).testResults = [
+            TestResult(lift: .bench, date: test.startTime, weight: 175, reps: 5,
+                       e1RM: e1RM, sessionId: test.id, predicted: e1RM - 6)
+        ]
     }
 
     /// --seed-body-only-demo: the body logs from `seedProgressDemo` with no
