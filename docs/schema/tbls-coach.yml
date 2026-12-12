@@ -3,7 +3,7 @@
 #   tbls lint -c docs/schema/tbls-coach.yml
 name: coach.db
 desc: Bundled read-only exercise catalog, built by scripts/db/build_db.py from db/source/*.json.
-dsn: sqlite://./db/coach.db
+dsn: sqlite://./PhaseTraining/Resources/coach.db
 docPath: docs/schema/coach
 
 er:

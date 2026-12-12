@@ -7,7 +7,10 @@ String constant in PhaseTraining/. This script adds two coverage columns:
   In backup  the key's literal appears in BackupManager.swift, which is how
              BackupManager.snapshot reads UserDefaults.
 
-    uv run scripts/schema/userdefaults_registry.py build/sourcery/userdefaults-keys.tsv
+    uv run scripts/schema/userdefaults_registry.py build/sourcery/userdefaults-keys.tsv [out.md]
+
+The optional second argument writes somewhere other than docs/schema/userdefaults-keys.md
+(gen_docs.sh --check diffs a temp copy against the committed file).
 """
 
 import sys
@@ -23,6 +26,7 @@ MIGRATED_TO_USER_DB = {"pt_sessions": "sessions", "pt_custom_routines": "user_ro
 
 def main() -> None:
     tsv = Path(sys.argv[1])
+    out = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else OUT
     backup_src = BACKUP.read_text()
     rows = []
     for line in tsv.read_text().splitlines():
@@ -54,9 +58,9 @@ def main() -> None:
     ]
     for key, owner, const, wiped, backup in rows:
         lines.append(f"| `{key}` | {owner} | `{const}` | {'yes' if wiped else '**no**'} | {backup} |")
-    OUT.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n")
 
-    print(f"{OUT.relative_to(REPO)}: {len(rows)} keys")
+    print(f"{out}: {len(rows)} keys")
     if not_wiped:
         print("  not wiped:", ", ".join(not_wiped))
     if not_backed:

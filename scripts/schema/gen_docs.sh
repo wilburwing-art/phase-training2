@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate the schema docs under docs/schema/ from the real databases.
 #   scripts/schema/gen_docs.sh          regenerate
-#   scripts/schema/gen_docs.sh --check  fail if committed docs are stale (tbls diff, Sourcery codable-models.md)
+#   scripts/schema/gen_docs.sh --check  fail if committed docs are stale (tbls diff, Sourcery codable-models.md and userdefaults-keys.md)
 # Needs: tbls (brew install k1LoW/tap/tbls), sourcery, d2 (brew), uv, node (npx for Liam).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -17,6 +17,12 @@ if [[ "${1:-}" == "--check" ]]; then
     --output "$check_dir" --disableCache --quiet
   if ! diff -u docs/schema/codable-models.md "$check_dir/codable-models.md"; then
     echo "docs/schema/codable-models.md is stale: run scripts/schema/gen_docs.sh" >&2
+    exit 1
+  fi
+  uv run scripts/schema/userdefaults_registry.py "$check_dir/userdefaults-keys.tsv" \
+    "$check_dir/userdefaults-keys.md" >/dev/null
+  if ! diff -u docs/schema/userdefaults-keys.md "$check_dir/userdefaults-keys.md"; then
+    echo "docs/schema/userdefaults-keys.md is stale: run scripts/schema/gen_docs.sh" >&2
     exit 1
   fi
   echo "schema docs are current"
