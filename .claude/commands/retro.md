@@ -26,6 +26,8 @@ One call each, from the repo root:
 - `git log -<N*2> --format='%h %ad %s%n%b' --date=format:'%m-%d %H:%M'`
 - `gh run list -b main -L 10`
 - `grep -cE '^\s*- \[ \]' docs/PLAN-gap-backlog-*.md docs/PLAN-backlog-*.md`
+- `python3 scripts/quality/lens_yield.py` (per-lens yield from
+  docs/gap-lens-yield.md and the `lens <name>` tags on gap items)
 Read `.claude/commands/next.md`, `gaps.md`, `spec.md`, `roadmap.md`,
 docs/QUEUE.md and the `## Workflow` block in CLAUDE.md. Do not open the
 raw transcripts unless a summary line needs it to settle a finding.
@@ -64,6 +66,17 @@ STEP 2: CHECK EACH OF THESE AGAINST THE EVIDENCE
      SendMessage.
    A count above zero is a finding when the cause is a command gap (a
    missing required class, a brief that left the file list open).
+10. Lens yield, from lens_yield.py. For each /gaps lens: survival
+   (survived / produced) and held (ticked items with no rework). A lens
+   whose survival sits under 50% across its last runs is producing noise:
+   name the finding class its verifier dropped most (the "Dropped, and
+   why" column of its backlogs) and propose the edit to that lens's line in
+   `.claude/commands/gaps.md` or its skill that stops it. A lens with 100%
+   survival over 10+ findings and any rework is passing its verifier too
+   easily: propose a check for the rework's cause. A lens whose BASELINE
+   line reads "too few to judge" settles nothing; say so and move on.
+   Compare against the lens_yield lines in the last report in docs/retro/.
+   At most one lens edit per retro, so its effect can be read next time.
 Drop any finding you cannot point at with a session id, a commit hash or
 a `file:line`. If nothing changed since the last report in docs/retro/,
 say "no change" with the baseline line and stop.
@@ -75,7 +88,8 @@ add or change). Name any past edit the ledger report shows made runs worse, and 
 reversing it as a finding. Then one baseline line: median minutes, turns, output
 tokens and cache reads per /next session, plus the rework, red main and
 report drift counts from check 9, so the next retro can compare. Fewer
-minutes with more rework counts as slower.
+minutes with more rework counts as slower. Then copy the eight
+`BASELINE lens_yield` lines from check 10 as they printed.
 Then the owner-decision list from check 2, oldest first, one line each.
 
 Apply nothing in this step.
