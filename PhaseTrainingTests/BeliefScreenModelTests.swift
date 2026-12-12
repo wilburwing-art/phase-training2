@@ -221,4 +221,79 @@ final class BeliefScreenModelTests: XCTestCase {
         XCTAssertEqual(row.band.first?.high ?? 0, BodyMetrics.lbToKg(210), accuracy: 1e-9)
         XCTAssertEqual(row.caption, "Off by about 0 kg on average, against 5 kg for your last lift.")
     }
+
+    // MARK: - Scorecard (4.5)
+
+    private func scoreModel(results: [TestResult] = [], preds: [FrozenLiftPrediction] = [],
+                            imperial: Bool = true) -> BeliefScreenModel {
+        BeliefScreenModel(loadEvents: [], fit: nil, observations: 0, qualifyingWeeks: 0,
+                          adherence: adherence(), now: now, calendar: denver,
+                          predictions: preds, testResults: results, usesImperial: imperial)
+    }
+    private func result(_ lift: StrengthStandards.CanonicalLift, daysAgo: Double, weight: Double = 200,
+                        reps: Int = 5, e1RM: Double, predicted: Double?) -> TestResult {
+        TestResult(lift: lift, date: now.addingTimeInterval(-daysAgo * 86_400), weight: weight, reps: reps,
+                   e1RM: e1RM, predicted: predicted)
+    }
+    private func scored(daysAgo: Double, trend: Double, last: Double, actual: Double) -> FrozenLiftPrediction {
+        let at = now.addingTimeInterval(-daysAgo * 86_400)
+        return FrozenLiftPrediction(lift: .bench, frozenAt: at.addingTimeInterval(-86_400), mid: trend, low: trend - 5,
+                                    high: trend + 5, lastValue: last, slopePerDay: 0, actual: actual, scoredAt: at)
+    }
+
+    func test_scorecard_noData_emptyWeeksAndNoChecksSummary() {
+        let m = scoreModel()
+        XCTAssertTrue(m.scorecardWeeks.isEmpty)
+        XCTAssertTrue(m.runningMAE.isEmpty)
+        XCTAssertEqual(m.scorecardSummary, "No checks scored yet. Each week the trend is frozen and checked against your next lift.")
+    }
+
+    func test_scorecard_groupsTestsByWeek_newestFirst_liftOrder() {
+        // now is Monday 05:00, so these fall in the two weeks before it.
+        let squat = result(.squat, daysAgo: 3, e1RM: 300, predicted: 290)      // Fri prior week, later date
+        let bench = result(.bench, daysAgo: 5, e1RM: 250, predicted: 260)      // Wed prior week
+        let older = result(.deadlift, daysAgo: 10, weight: 315, reps: 3, e1RM: 350, predicted: nil)
+        let future = result(.ohp, daysAgo: -1, e1RM: 100, predicted: 100)
+        let m = scoreModel(results: [older, squat, bench, future])
+        XCTAssertEqual(m.scorecardWeeks.count, 2)
+        XCTAssertTrue(m.scorecardWeeks[0].weekStart > m.scorecardWeeks[1].weekStart)
+        XCTAssertEqual(m.scorecardWeeks[0].tests.map(\.lift), [.bench, .squat])
+        XCTAssertEqual(m.scorecardWeeks[0].tests[0].text, "Tested 200 lb x 5 for 250 lb. The trend said 260 lb. 10 lb under.")
+        XCTAssertEqual(m.scorecardWeeks[0].tests[1].text, "Tested 200 lb x 5 for 300 lb. The trend said 290 lb. 10 lb over.")
+        XCTAssertEqual(m.scorecardWeeks[1].tests.map(\.lift), [.deadlift])
+        XCTAssertEqual(m.scorecardWeeks[1].tests[0].text, "Tested 315 lb x 3 for 350 lb. No trend was frozen before this test.")
+        XCTAssertNil(m.scorecardWeeks[1].tests[0].predicted)
+    }
+
+    func test_scorecard_rightOn() {
+        let m = scoreModel(results: [result(.bench, daysAgo: 5, e1RM: 250.2, predicted: 249.8)])
+        XCTAssertEqual(m.scorecardWeeks[0].tests[0].text, "Tested 200 lb x 5 for 250 lb. The trend said 250 lb. Right on.")
+    }
+
+    func test_scorecard_runningMAE_cumulative_skipsUnscored() {
+        let preds = [scored(daysAgo: 5, trend: 210, last: 220, actual: 200),   // trend 10, last 20
+                     scored(daysAgo: 20, trend: 200, last: 190, actual: 200),   // trend 0, last 10
+                     scored(daysAgo: 12, trend: 205, last: 215, actual: 200),   // trend 5, last 15
+                     pred(.bench, daysAgo: 3, lastValue: 200, actual: nil)]
+        let m = scoreModel(preds: preds)
+        XCTAssertEqual(m.runningMAE.count, 3)
+        XCTAssertTrue(m.runningMAE[0].date < m.runningMAE[1].date && m.runningMAE[1].date < m.runningMAE[2].date)
+        XCTAssertEqual(m.runningMAE.map(\.pairs), [1, 2, 3])
+        XCTAssertEqual(m.runningMAE.map(\.trendMAE), [0, 2.5, 5])
+        XCTAssertEqual(m.runningMAE.map(\.lastValueMAE), [10, 12.5, 15])
+        XCTAssertEqual(m.scorecardSummary, "Over 3 checks the trend has been off by about 5 lb, your last lift by about 15 lb.")
+    }
+
+    func test_scorecard_kgConvertsRowsAndMAE() {
+        let preds = [scored(daysAgo: 5, trend: 210, last: 220, actual: 200),
+                     scored(daysAgo: 4, trend: 210, last: 220, actual: 200)]
+        let m = scoreModel(results: [result(.bench, daysAgo: 5, weight: 220, e1RM: 250, predicted: 240)],
+                           preds: preds, imperial: false)
+        XCTAssertEqual(m.runningMAE.last?.trendMAE ?? 0, BodyMetrics.lbToKg(10), accuracy: 1e-9)
+        XCTAssertEqual(m.runningMAE.last?.lastValueMAE ?? 0, BodyMetrics.lbToKg(20), accuracy: 1e-9)
+        let k = { (v: Double) in Int(BodyMetrics.lbToKg(v).rounded()) }
+        XCTAssertEqual(m.scorecardWeeks[0].tests[0].text,
+                       "Tested \(k(220)) kg x 5 for \(k(250)) kg. The trend said \(k(240)) kg. \(k(250) - k(240)) kg over.")
+        XCTAssertTrue(m.scorecardSummary.hasSuffix("kg."))
+    }
 }

@@ -84,6 +84,35 @@ struct BeliefScreenModel: Equatable {
         let caption: String?
     }
 
+    struct ScorecardTest: Equatable, Identifiable {
+        let id: UUID
+        let lift: StrengthStandards.CanonicalLift
+        let date: Date
+        /// Display unit, the tested e1RM.
+        let actual: Double
+        /// Display unit. Nil when no trend was frozen before the test.
+        let predicted: Double?
+        let text: String
+    }
+
+    struct ScorecardWeek: Equatable, Identifiable {
+        let weekStart: Date
+        let tests: [ScorecardTest]
+        var id: Date { weekStart }
+    }
+
+    struct RunningMAEPoint: Equatable, Identifiable {
+        /// `scoredAt` of the pair that ends this point.
+        let date: Date
+        /// Cumulative count.
+        let pairs: Int
+        /// Display unit, cumulative mean.
+        let trendMAE: Double
+        let lastValueMAE: Double
+        /// Unique per point; two lifts scored from one session share `date`.
+        var id: Int { pairs }
+    }
+
     let form: [FormRow]
     let recovery: Recovery
     let pooled: AdherenceModel.Rate
@@ -93,13 +122,18 @@ struct BeliefScreenModel: Equatable {
     let liftTrends: [LiftTrendRow]
     /// The user's corrections (4.4), newest start first.
     let corrections: [ModelCorrection]
+    /// Test weeks, newest first (4.5).
+    let scorecardWeeks: [ScorecardWeek]
+    /// Cumulative MAE over every scored check, oldest first (4.5).
+    let runningMAE: [RunningMAEPoint]
+    let scorecardSummary: String
 
     var isColdStart: Bool { form.allSatisfy { $0.value == nil } && pooled.samples == 0 }
 
     init(loadEvents: [QualityLoadEvent], fit: UserModelFit?, observations: Int,
          qualifyingWeeks: Int, adherence: AdherenceModel, now: Date, calendar: Calendar = .current,
          strengthObservations: [StrengthObservation] = [], predictions: [FrozenLiftPrediction] = [],
-         corrections: [ModelCorrection] = [], usesImperial: Bool = true) {
+         corrections: [ModelCorrection] = [], testResults: [TestResult] = [], usesImperial: Bool = true) {
         self.corrections = corrections.sorted { $0.start > $1.start }
         let learnedStrength: FormParams? = fit?.strengthIsLearned == true ? fit?.strength : nil
         let params: [Quality: FormParams] = learnedStrength.map { [.strength: $0] } ?? [:]
@@ -183,5 +217,77 @@ struct BeliefScreenModel: Equatable {
             return LiftTrendRow(lift: lift, scorecard: card, unit: unit, points: points, band: band,
                                 gateText: nil, caption: caption)
         }
+
+        scorecardWeeks = Self.scorecardWeeks(testResults, now: now, calendar: calendar, unit: unit, shown: shown)
+        runningMAE = Self.runningMAE(predictions, now: now, shown: shown)
+        if let last = runningMAE.last {
+            scorecardSummary = "Over \(last.pairs) checks the trend has been off by about "
+                + "\(Int(last.trendMAE.rounded())) \(unit), your last lift by about "
+                + "\(Int(last.lastValueMAE.rounded())) \(unit)."
+        } else {
+            scorecardSummary = "No checks scored yet. Each week the trend is frozen and checked against your next lift."
+        }
+    }
+
+    private static func scorecardWeeks(_ results: [TestResult], now: Date, calendar: Calendar, unit: String,
+                                       shown: (Double) -> Double) -> [ScorecardWeek] {
+        func whole(_ v: Double) -> Int { Int(v.rounded()) }
+        func test(_ r: TestResult) -> ScorecardTest {
+            let actual = shown(r.e1RM)
+            let set = "\(whole(shown(r.weight))) \(unit) x \(r.reps)"
+            var text = "Tested \(set) for \(whole(actual)) \(unit)."
+            var predicted: Double?
+            if let p = r.predicted {
+                let shownPredicted = shown(p)
+                predicted = shownPredicted
+                text += " The trend said \(whole(shownPredicted)) \(unit)."
+                let diff = whole(actual) - whole(shownPredicted)
+                if diff > 0 {
+                    text += " \(diff) \(unit) over."
+                } else if diff < 0 {
+                    text += " \(-diff) \(unit) under."
+                } else {
+                    text += " Right on."
+                }
+            } else {
+                text += " No trend was frozen before this test."
+            }
+            return ScorecardTest(id: r.id, lift: r.lift, date: r.date, actual: actual,
+                                 predicted: predicted, text: text)
+        }
+        func liftIndex(_ lift: StrengthStandards.CanonicalLift) -> Int {
+            StrengthRateFit.mainLifts.firstIndex(of: lift) ?? StrengthRateFit.mainLifts.count
+        }
+        let grouped = Dictionary(grouping: results.filter { $0.date <= now }) {
+            calendar.dateInterval(of: .weekOfYear, for: $0.date)?.start ?? calendar.startOfDay(for: $0.date)
+        }
+        return grouped.keys.sorted(by: >).map { start in
+            let ordered = (grouped[start] ?? []).sorted {
+                let a = liftIndex($0.lift), b = liftIndex($1.lift)
+                return a != b ? a < b : $0.date < $1.date
+            }
+            return ScorecardWeek(weekStart: start, tests: ordered.map(test))
+        }
+    }
+
+    private static func runningMAE(_ predictions: [FrozenLiftPrediction], now: Date,
+                                   shown: (Double) -> Double) -> [RunningMAEPoint] {
+        let scored = predictions
+            .filter { $0.actual != nil && $0.trendValue != nil && ($0.scoredAt ?? .distantFuture) <= now }
+            .sorted {
+                let a = $0.scoredAt ?? .distantFuture, b = $1.scoredAt ?? .distantFuture
+                return a != b ? a < b : $0.frozenAt < $1.frozenAt
+            }
+        var trendError = 0.0, lastError = 0.0
+        var points: [RunningMAEPoint] = []
+        for (i, p) in scored.enumerated() {
+            guard let actual = p.actual, let trend = p.trendValue, let at = p.scoredAt else { continue }
+            trendError += abs(shown(trend) - shown(actual))
+            lastError += abs(shown(p.lastValue) - shown(actual))
+            let n = Double(i + 1)
+            points.append(RunningMAEPoint(date: at, pairs: i + 1, trendMAE: trendError / n,
+                                          lastValueMAE: lastError / n))
+        }
+        return points
     }
 }

@@ -28,6 +28,7 @@ struct BeliefScreen: View {
                             recoverySection(model)
                             adherenceSection(model)
                             liftTrendSection(model)
+                            scorecardSection(model)
                             correctionsSection(model)
                         } else {
                             ProgressView().frame(maxWidth: .infinity)
@@ -218,6 +219,75 @@ struct BeliefScreen: View {
                 .accessibilityIdentifier("belief-lift-\(row.lift.rawValue)")
             }
         }
+    }
+
+    private func scorecardSection(_ model: BeliefScreenModel) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header("SCORECARD")
+            Text(model.scorecardSummary).styled(.body).foregroundStyle(Color.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if model.runningMAE.count >= 2 {
+                maeChart(model.runningMAE, unit: model.liftTrends.first?.unit ?? "lb")
+            }
+            if model.scorecardWeeks.isEmpty {
+                emptyLine("No test weeks yet. Turn on Test weeks in Profile to check the trend against a real top set.")
+            } else {
+                ForEach(model.scorecardWeeks) { week in
+                    card {
+                        Text("Week of \(week.weekStart.formatted(.dateTime.month(.abbreviated).day()))")
+                            .styled(.displayS).foregroundStyle(Color.ink)
+                        ForEach(week.tests) { test in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(test.lift.label).styled(.micro).foregroundStyle(Color.ink3)
+                                Text(test.text).styled(.body).foregroundStyle(Color.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("belief-scorecard-test-\(test.lift.rawValue)")
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("belief-scorecard-week-\(Self.weekId(week.weekStart))")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("belief-scorecard")
+    }
+
+    private static func weekId(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar.current
+        f.timeZone = Calendar.current.timeZone
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    private func maeChart(_ points: [BeliefScreenModel.RunningMAEPoint], unit: String) -> some View {
+        Chart {
+            ForEach(points) { p in
+                LineMark(x: .value("date", p.date), y: .value("error", p.trendMAE),
+                         series: .value("series", "Trend"))
+                    .foregroundStyle(by: .value("line", "Trend"))
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
+                LineMark(x: .value("date", p.date), y: .value("error", p.lastValueMAE),
+                         series: .value("series", "Last lift"))
+                    .foregroundStyle(by: .value("line", "Last lift"))
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round, dash: [4, 3]))
+            }
+        }
+        .chartForegroundStyleScale(["Trend": Color.accent, "Last lift": Color.ink2])
+        .chartLegend(position: .bottom, alignment: .leading)
+        .chartYScale(domain: .automatic(includesZero: true))
+        .frame(height: 140)
+        .accessibilityLabel(maeChartLabel(points, unit: unit))
+    }
+
+    private func maeChartLabel(_ points: [BeliefScreenModel.RunningMAEPoint], unit: String) -> String {
+        guard let last = points.last else { return "Running error chart" }
+        return "Running error chart. Trend off by about \(Int(last.trendMAE.rounded())) \(unit), "
+            + "last lift off by about \(Int(last.lastValueMAE.rounded())) \(unit), over \(last.pairs) checks."
     }
 
     private func correctionsSection(_ model: BeliefScreenModel) -> some View {

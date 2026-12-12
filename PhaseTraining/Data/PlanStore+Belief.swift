@@ -22,6 +22,7 @@ extension PlanStore {
                                  strengthObservations: observations,
                                  predictions: store.predictions,
                                  corrections: store.corrections,
+                                 testResults: store.testResults,
                                  usesImperial: memory.usesImperial)
     }
 }
