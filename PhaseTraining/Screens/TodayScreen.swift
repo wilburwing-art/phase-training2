@@ -72,6 +72,7 @@ struct TodayScreen: View {
     /// four screens to say "actually, I want to lift".
     @State private var showTrainAnyway: Bool = false
     @State private var showingSportLog: Bool = false
+    @State private var showingOffPlanSportLog: Bool = false
     /// Drives the read-only explanation sheet for the "personalized by coach"
     /// badge — shown only when today's generated workout was LLM-refined
     /// (`refinedByLLMAt` stamped). No accept / reject: the refinement is
@@ -188,6 +189,11 @@ struct TodayScreen: View {
                                 }
                             }
                         }
+                        if effectiveKind != .sport && store.active == nil {
+                            offPlanSportLogRow
+                                .padding(.horizontal, 20)
+                                .padding(.top, 14)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 14)
@@ -285,8 +291,35 @@ struct TodayScreen: View {
                     date: Calendar.current.startOfDay(for: Date()),
                     sport: sport,
                     existing: todaySportLog,
-                    onSave: { mins, intensity, note in
+                    onSave: { _, mins, intensity, note in
                         if var existing = todaySportLog {
+                            existing.durationMinutes = mins
+                            existing.intensity = intensity
+                            existing.note = note
+                            sportLogStore.update(existing)
+                        } else {
+                            sportLogStore.log(
+                                sport: sport,
+                                on: Date(),
+                                durationMinutes: mins,
+                                intensity: intensity,
+                                note: note
+                            )
+                        }
+                    }
+                )
+            }
+        }
+        .sheet(isPresented: $showingOffPlanSportLog) {
+            if let first = offPlanSportChoices.first {
+                SportLogSheet(
+                    date: Calendar.current.startOfDay(for: Date()),
+                    sport: todaySportLog?.sport ?? first,
+                    existing: todaySportLog,
+                    sportChoices: offPlanSportChoices,
+                    onSave: { sport, mins, intensity, note in
+                        if var existing = todaySportLog {
+                            existing.sport = sport
                             existing.durationMinutes = mins
                             existing.intensity = intensity
                             existing.note = note
@@ -565,6 +598,44 @@ struct TodayScreen: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 14)
         }
+    }
+
+    /// Sports offered when logging a session the plan did not schedule:
+    /// the user's sports with the primary first, else the catalog.
+    private var offPlanSportChoices: [Sport] {
+        let memory = memoryStore.memory
+        var choices = memory.sports
+        if let primary = memory.primarySport {
+            choices.removeAll { $0 == primary }
+            choices.insert(primary, at: 0)
+        }
+        if choices.isEmpty {
+            choices = Sport.catalog.filter { $0.slug != "general-fitness" }
+        }
+        // A Health detection can log a sport the user never picked; the
+        // picker needs a tag for the entry it is editing.
+        if let logged = todaySportLog?.sport, !choices.contains(logged) {
+            choices.insert(logged, at: 0)
+        }
+        return choices
+    }
+
+    private var offPlanSportLogRow: some View {
+        let text = todaySportLog == nil ? "Log a sport day" : "Edit today's sport log"
+        return Button {
+            showingOffPlanSportLog = true
+        } label: {
+            Text(text)
+                .font(.scaled("Inter-Regular", size: 13).weight(.semibold))
+                .foregroundStyle(Color.accent)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("today-log-sport-off-plan")
+        .accessibilityLabel(text)
+        .accessibilityHint("Records a sport session for today without changing the plan")
     }
 
     private func routeToWeekRow(_ text: String, id: String) -> some View {

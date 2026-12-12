@@ -60,7 +60,7 @@ struct SportDaysSheet: View {
             Text("This removes the \(entry.sport.name) session on \(Self.dateFormatter.string(from: entry.date)) from goals and season totals. It can't be recovered.")
         }
         .sheet(item: $editing) { entry in
-            SportLogSheet(date: entry.date, sport: entry.sport, existing: entry) { mins, intensity, note in
+            SportLogSheet(date: entry.date, sport: entry.sport, existing: entry) { _, mins, intensity, note in
                 var fixed = entry
                 fixed.durationMinutes = mins
                 fixed.intensity = intensity

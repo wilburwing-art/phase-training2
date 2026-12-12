@@ -1,6 +1,7 @@
 // SportLogSheet.swift — record a sport-day session after the fact.
 //
-// Presented from TodayScreen when today is a .sport day. Captures the
+// Presented from TodayScreen on a .sport day, and with sportChoices from the
+// off-plan log row on any other day. Captures the
 // minimum useful outcome (duration, intensity, optional note) and writes
 // it through SportLogStore. Re-opening for an existing entry on the same
 // day pre-fills with the previous values and edits in place.
@@ -11,16 +12,19 @@ struct SportLogSheet: View {
     /// Day this log is for — must be start-of-day; the store normalizes
     /// again on insert in case a caller forgets.
     let date: Date
-    /// Sport from the day's plan (e.g. Climbing). Surfaced read-only on
-    /// the sheet so the user knows which day they're logging.
+    /// Sport from the day's plan (e.g. Climbing), or the default pick when
+    /// the sheet offers sportChoices.
     let sport: Sport
+    /// More than one entry turns the sport name into a picker.
+    let sportChoices: [Sport]
     /// When non-nil, the sheet edits this entry rather than creating one.
     let existing: SportLogEntry?
 
-    let onSave: (_ durationMinutes: Int, _ intensity: EventIntensity, _ note: String?) -> Void
+    let onSave: (_ sport: Sport, _ durationMinutes: Int, _ intensity: EventIntensity, _ note: String?) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
+    @State private var selectedSport: Sport
     @State private var durationMinutes: Int
     @State private var intensity: EventIntensity
     @State private var note: String
@@ -34,14 +38,17 @@ struct SportLogSheet: View {
     init(date: Date,
          sport: Sport,
          existing: SportLogEntry? = nil,
-         onSave: @escaping (Int, EventIntensity, String?) -> Void) {
+         sportChoices: [Sport] = [],
+         onSave: @escaping (Sport, Int, EventIntensity, String?) -> Void) {
         self.date = date
         self.sport = sport
         self.existing = existing
+        self.sportChoices = sportChoices
         self.onSave = onSave
         // Defaults match the "moderate hour" most hybrid athletes log if
         // they don't think about it. Pre-fill from the existing entry
         // when the user re-opens to edit.
+        _selectedSport = State(initialValue: sport)
         _durationMinutes = State(initialValue: existing?.durationMinutes ?? 60)
         _intensity = State(initialValue: existing?.intensity ?? .moderate)
         _note = State(initialValue: existing?.note ?? "")
@@ -102,10 +109,21 @@ struct SportLogSheet: View {
 
     private var sportRow: some View {
         HStack(spacing: 10) {
-            Text(sport.name.uppercased())
-                .font(.scaled("SpaceGrotesk-SemiBold", size: 13))
-                .tracking(1.2)
-                .foregroundStyle(Color.ink3)
+            if sportChoices.count > 1 {
+                Picker("Sport", selection: $selectedSport) {
+                    ForEach(sportChoices) { choice in
+                        Text(choice.name).tag(choice)
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(Color.accent)
+                .accessibilityIdentifier("sport-log-picker")
+            } else {
+                Text(selectedSport.name.uppercased())
+                    .font(.scaled("SpaceGrotesk-SemiBold", size: 13))
+                    .tracking(1.2)
+                    .foregroundStyle(Color.ink3)
+            }
             Spacer()
             Text(dateLabel)
                 .font(.monoXS)
@@ -227,7 +245,7 @@ struct SportLogSheet: View {
     private var saveButton: some View {
         Button {
             let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
-            onSave(durationMinutes, intensity, trimmed.isEmpty ? nil : trimmed)
+            onSave(selectedSport, durationMinutes, intensity, trimmed.isEmpty ? nil : trimmed)
             dismiss()
         } label: {
             Text(existing == nil ? "Save log" : "Update log")
