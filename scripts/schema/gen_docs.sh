@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate the schema docs under docs/schema/ from the real databases.
 #   scripts/schema/gen_docs.sh          regenerate
-#   scripts/schema/gen_docs.sh --check  fail if committed docs are stale (tbls diff)
+#   scripts/schema/gen_docs.sh --check  fail if committed docs are stale (tbls diff, Sourcery codable-models.md)
 # Needs: tbls (brew install k1LoW/tap/tbls), sourcery, d2 (brew), uv, node (npx for Liam).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -11,6 +11,14 @@ uv run scripts/schema/build_user_db.py
 if [[ "${1:-}" == "--check" ]]; then
   tbls diff -c docs/schema/tbls-coach.yml
   tbls diff -c docs/schema/tbls-user.yml
+  check_dir="$(mktemp -d)"
+  trap 'rm -rf "$check_dir"' EXIT
+  sourcery --sources PhaseTraining --sources Shared --templates scripts/schema/templates \
+    --output "$check_dir" --disableCache --quiet
+  if ! diff -u docs/schema/codable-models.md "$check_dir/codable-models.md"; then
+    echo "docs/schema/codable-models.md is stale: run scripts/schema/gen_docs.sh" >&2
+    exit 1
+  fi
   echo "schema docs are current"
   exit 0
 fi

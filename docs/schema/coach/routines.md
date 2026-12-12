@@ -109,6 +109,9 @@ erDiagram
   TEXT tempo
   TEXT duration
   TEXT notes
+  TEXT reps_by_week
+  TEXT sets_by_week
+  TEXT rpe
 }
 "routine_sports" {
   INTEGER routine_id PK

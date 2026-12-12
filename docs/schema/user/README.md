@@ -9,7 +9,7 @@ On-device workout history (Documents/user.db). Schema from the migrations in Pha
 | Name                                                | Columns | Comment                                                                                                                                                                                      | Type  |
 | --------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | [user_routines](user_routines.md)                   | 5       |                                                                                                                                                                                              | table |
-| [user_routine_exercises](user_routine_exercises.md) | 9       |                                                                                                                                                                                              | table |
+| [user_routine_exercises](user_routine_exercises.md) | 10      |                                                                                                                                                                                              | table |
 | [sessions](sessions.md)                             | 10      | One saved native workout. start_time (epoch seconds) is the session id, referenced from UserDefaults by DayOutcome.sessionId, WeekPlanSnapshot.actualSessionIDs and FeedbackEntry.sessionId. | table |
 | [session_exercises](session_exercises.md)           | 14      |                                                                                                                                                                                              | table |
 | [session_sets](session_sets.md)                     | 9       |                                                                                                                                                                                              | table |
@@ -46,6 +46,7 @@ erDiagram
   TEXT rest
   TEXT notes
   TEXT name
+  INTEGER superset_group
 }
 "sessions" {
   INTEGER start_time

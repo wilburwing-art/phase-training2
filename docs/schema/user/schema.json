@@ -114,6 +114,11 @@
           "type": "TEXT",
           "nullable": false,
           "comment": "Denormalized copy of the exercise name."
+        },
+        {
+          "name": "superset_group",
+          "type": "INTEGER",
+          "nullable": true
         }
       ],
       "indexes": [
@@ -168,7 +173,7 @@
           ]
         }
       ],
-      "def": "CREATE TABLE user_routine_exercises (\n              id           TEXT PRIMARY KEY,\n              routine_id   TEXT NOT NULL,\n              exercise_id  INTEGER NOT NULL,\n              position     INTEGER NOT NULL,\n              sets         INTEGER,\n              reps         TEXT,\n              rest         TEXT,\n              notes        TEXT,\n              name         TEXT NOT NULL,\n              FOREIGN KEY (routine_id) REFERENCES user_routines(id) ON DELETE CASCADE\n            )"
+      "def": "CREATE TABLE user_routine_exercises (\n              id           TEXT PRIMARY KEY,\n              routine_id   TEXT NOT NULL,\n              exercise_id  INTEGER NOT NULL,\n              position     INTEGER NOT NULL,\n              sets         INTEGER,\n              reps         TEXT,\n              rest         TEXT,\n              notes        TEXT,\n              name         TEXT NOT NULL, superset_group INTEGER,\n              FOREIGN KEY (routine_id) REFERENCES user_routines(id) ON DELETE CASCADE\n            )"
     },
     {
       "name": "sessions",

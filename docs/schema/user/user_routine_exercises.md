@@ -15,7 +15,7 @@ CREATE TABLE user_routine_exercises (
               reps         TEXT,
               rest         TEXT,
               notes        TEXT,
-              name         TEXT NOT NULL,
+              name         TEXT NOT NULL, superset_group INTEGER,
               FOREIGN KEY (routine_id) REFERENCES user_routines(id) ON DELETE CASCADE
             )
 ```
@@ -24,17 +24,18 @@ CREATE TABLE user_routine_exercises (
 
 ## Columns
 
-| Name        | Type    | Default | Nullable | Children | Parents                           | Comment                                                  |
-| ----------- | ------- | ------- | -------- | -------- | --------------------------------- | -------------------------------------------------------- |
-| id          | TEXT    |         | true     |          |                                   |                                                          |
-| routine_id  | TEXT    |         | false    |          | [user_routines](user_routines.md) |                                                          |
-| exercise_id | INTEGER |         | false    |          |                                   | coach.db exercises.id. Separate database file, so no FK. |
-| position    | INTEGER |         | false    |          |                                   |                                                          |
-| sets        | INTEGER |         | true     |          |                                   |                                                          |
-| reps        | TEXT    |         | true     |          |                                   |                                                          |
-| rest        | TEXT    |         | true     |          |                                   |                                                          |
-| notes       | TEXT    |         | true     |          |                                   |                                                          |
-| name        | TEXT    |         | false    |          |                                   | Denormalized copy of the exercise name.                  |
+| Name           | Type    | Default | Nullable | Children | Parents                           | Comment                                                  |
+| -------------- | ------- | ------- | -------- | -------- | --------------------------------- | -------------------------------------------------------- |
+| id             | TEXT    |         | true     |          |                                   |                                                          |
+| routine_id     | TEXT    |         | false    |          | [user_routines](user_routines.md) |                                                          |
+| exercise_id    | INTEGER |         | false    |          |                                   | coach.db exercises.id. Separate database file, so no FK. |
+| position       | INTEGER |         | false    |          |                                   |                                                          |
+| sets           | INTEGER |         | true     |          |                                   |                                                          |
+| reps           | TEXT    |         | true     |          |                                   |                                                          |
+| rest           | TEXT    |         | true     |          |                                   |                                                          |
+| notes          | TEXT    |         | true     |          |                                   |                                                          |
+| name           | TEXT    |         | false    |          |                                   | Denormalized copy of the exercise name.                  |
+| superset_group | INTEGER |         | true     |          |                                   |                                                          |
 
 ## Constraints
 
@@ -68,6 +69,7 @@ erDiagram
   TEXT rest
   TEXT notes
   TEXT name
+  INTEGER superset_group
 }
 "user_routines" {
   TEXT id PK

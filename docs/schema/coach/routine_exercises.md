@@ -18,6 +18,15 @@ CREATE TABLE routine_exercises (
   tempo                    TEXT,
   duration                 TEXT,
   notes                    TEXT,
+  -- JSON array of the reps text per plan week, week 1 first. NULL means the
+  -- row serves `reps` every week. Weeks past the end hold the last entry.
+  reps_by_week             TEXT,
+  -- JSON array of the set count per plan week, week 1 first. NULL means the
+  -- row serves `sets` every week. Weeks past the end hold the last entry.
+  sets_by_week             TEXT,
+  -- Target effort as the program writes it ("6-7", "7"). Filled only where
+  -- the program's own text states an RPE; NULL everywhere else.
+  rpe                      TEXT,
   UNIQUE (routine_id, position)
 )
 ```
@@ -39,6 +48,9 @@ CREATE TABLE routine_exercises (
 | tempo          | TEXT    |         | true     |          |                           |         |
 | duration       | TEXT    |         | true     |          |                           |         |
 | notes          | TEXT    |         | true     |          |                           |         |
+| reps_by_week   | TEXT    |         | true     |          |                           |         |
+| sets_by_week   | TEXT    |         | true     |          |                           |         |
+| rpe            | TEXT    |         | true     |          |                           |         |
 
 ## Constraints
 
@@ -76,6 +88,9 @@ erDiagram
   TEXT tempo
   TEXT duration
   TEXT notes
+  TEXT reps_by_week
+  TEXT sets_by_week
+  TEXT rpe
 }
 "routines" {
   INTEGER id

@@ -15,14 +15,13 @@ Bundled read-only exercise catalog, built by scripts/db/build_db.py from db/sour
 | [exercise_injury_relevance](exercise_injury_relevance.md)   | 4       |                                                                                                                                                      | table |
 | [exercise_movement_patterns](exercise_movement_patterns.md) | 2       |                                                                                                                                                      | table |
 | [exercise_muscles](exercise_muscles.md)                     | 3       |                                                                                                                                                      | table |
-| [exercise_phases](exercise_phases.md)                       | 4       |                                                                                                                                                      | table |
 | [exercise_sport_relevance](exercise_sport_relevance.md)     | 9       |                                                                                                                                                      | table |
 | [exercise_substitutions](exercise_substitutions.md)         | 5       |                                                                                                                                                      | table |
 | [exercises](exercises.md)                                   | 51      | The catalog. Ids are pinned in db/source/exercises.json and copied into user.db and UserDefaults, so an id change repoints saved routines and plans. | table |
 | [injury_sport_prevalence](injury_sport_prevalence.md)       | 4       |                                                                                                                                                      | table |
 | [movement_patterns](movement_patterns.md)                   | 5       |                                                                                                                                                      | table |
 | [muscle_groups](muscle_groups.md)                           | 6       |                                                                                                                                                      | table |
-| [routine_exercises](routine_exercises.md)                   | 11      |                                                                                                                                                      | table |
+| [routine_exercises](routine_exercises.md)                   | 14      |                                                                                                                                                      | table |
 | [routine_sports](routine_sports.md)                         | 2       |                                                                                                                                                      | table |
 | [routines](routines.md)                                     | 18      |                                                                                                                                                      | table |
 | [sport_categories](sport_categories.md)                     | 15      |                                                                                                                                                      | table |
@@ -43,7 +42,6 @@ erDiagram
 "exercise_movement_patterns" |o--|| "exercises" : "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "exercise_muscles" |o--|| "muscle_groups" : "FOREIGN KEY (muscle_group_id) REFERENCES muscle_groups (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "exercise_muscles" |o--|| "exercises" : "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
-"exercise_phases" |o--|| "exercises" : "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "exercise_sport_relevance" |o--|| "sport_categories" : "FOREIGN KEY (sport_id) REFERENCES sport_categories (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "exercise_sport_relevance" |o--|| "exercises" : "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "exercise_substitutions" |o--|| "exercises" : "FOREIGN KEY (substitute_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
@@ -107,12 +105,6 @@ erDiagram
   INTEGER exercise_id PK
   INTEGER muscle_group_id PK
   TEXT role
-}
-"exercise_phases" {
-  INTEGER exercise_id PK
-  TEXT phase PK
-  TEXT priority
-  TEXT volume_guidance
 }
 "exercise_sport_relevance" {
   INTEGER exercise_id PK
@@ -218,6 +210,9 @@ erDiagram
   TEXT tempo
   TEXT duration
   TEXT notes
+  TEXT reps_by_week
+  TEXT sets_by_week
+  TEXT rpe
 }
 "routine_sports" {
   INTEGER routine_id PK

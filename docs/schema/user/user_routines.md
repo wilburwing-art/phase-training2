@@ -64,6 +64,7 @@ erDiagram
   TEXT rest
   TEXT notes
   TEXT name
+  INTEGER superset_group
 }
 ```
 
