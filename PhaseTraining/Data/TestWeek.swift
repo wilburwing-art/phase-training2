@@ -50,6 +50,18 @@ enum TestWeek {
         return nil
     }
 
+    /// True for the barbell front squat, which `StrengthRateFit` does not
+    /// count as a squat (user model 3.8).
+    static func isFrontSquat(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return lower.contains("front squat") && lower.contains("barbell")
+    }
+
+    /// The first barbell front squat in the workout, as a squat test host.
+    static func frontSquat(in workout: GeneratedWorkout) -> (lift: Lift, exerciseName: String)? {
+        workout.exercises.first { isFrontSquat($0.name) }.map { (.squat, $0.name) }
+    }
+
     /// The deadlift variation the user logs. The newest saved session with a
     /// deadlift that has a done set decides; with none logged, the day's own
     /// exercise name decides. Trap or hex bar → the trap bar test.
@@ -76,6 +88,10 @@ enum TestWeek {
     /// lift, or whose build comes back nil or without the lift (an injury or
     /// equipment filter changed it), keeps its deload workout.
     ///
+    /// A barbell front squat day hosts the squat test only when no back squat
+    /// day in range took it (user model 3.8): a second pass after the main
+    /// one, so a week with a back squat day tests the squat there.
+    ///
     /// `alreadyTested` seeds the tested set, so a re-run after a check-in does
     /// not test a lift the week already serves. `from` skips days that start
     /// before its start of day. A day already serving a test routine keeps it.
@@ -89,23 +105,29 @@ enum TestWeek {
         var tested = alreadyTested
         let fromStart = from.map { Calendar.current.startOfDay(for: $0) }
         let order = updated.days.indices.sorted { updated.days[$0].date < updated.days[$1].date }
-        for idx in order {
-            let day = updated.days[idx]
-            guard day.kind == .lift, let workout = day.generatedWorkout,
-                  fromStart.map({ Calendar.current.startOfDay(for: day.date) >= $0 }) ?? true,
-                  day.routineId.flatMap(lift(forRoutineId:)) == nil,
-                  overrides.override(on: day.date)?.routineId == nil,
-                  overrides.customRoutineId(for: day.date) == nil,
-                  let found = lift(in: workout, excluding: tested),
-                  let slug = slug(for: found.lift, exerciseName: found.exerciseName, sessions: sessions),
-                  let routineId = routineIdBySlug[slug],
-                  let test = build(routineId, day),
-                  test.exercises.contains(where: { StrengthRateFit.mainLift(named: $0.name) == found.lift })
-            else { continue }
-            updated.days[idx].generatedWorkout = test
-            updated.days[idx].routineId = routineId
-            updated.days[idx].title = test.title
-            tested.insert(found.lift)
+        let passes: [(GeneratedWorkout, Set<Lift>) -> (lift: Lift, exerciseName: String)?] = [
+            { workout, tested in lift(in: workout, excluding: tested) },
+            { workout, tested in tested.contains(.squat) ? nil : frontSquat(in: workout) },
+        ]
+        for find in passes {
+            for idx in order {
+                let day = updated.days[idx]
+                guard day.kind == .lift, let workout = day.generatedWorkout,
+                      fromStart.map({ Calendar.current.startOfDay(for: day.date) >= $0 }) ?? true,
+                      day.routineId.flatMap(lift(forRoutineId:)) == nil,
+                      overrides.override(on: day.date)?.routineId == nil,
+                      overrides.customRoutineId(for: day.date) == nil,
+                      let found = find(workout, tested),
+                      let slug = slug(for: found.lift, exerciseName: found.exerciseName, sessions: sessions),
+                      let routineId = routineIdBySlug[slug],
+                      let test = build(routineId, day),
+                      test.exercises.contains(where: { StrengthRateFit.mainLift(named: $0.name) == found.lift })
+                else { continue }
+                updated.days[idx].generatedWorkout = test
+                updated.days[idx].routineId = routineId
+                updated.days[idx].title = test.title
+                tested.insert(found.lift)
+            }
         }
         return updated
     }
