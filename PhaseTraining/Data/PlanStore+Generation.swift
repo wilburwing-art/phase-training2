@@ -62,7 +62,9 @@ extension PlanStore {
         // User model 2.1: the slots this person keeps, for the placement
         // pass. Built fresh on every generate; it is not a plan input, so it
         // stays out of planInputsHash and never triggers a regen by itself.
+        let correctionStore = UserModelStore(defaults: defaults)
         let adherence = AdherenceModel(history: sessionLikelihoodHistory(), travel: overrides.events,
+                                       isExcluded: { correctionStore.isExcluded($0) },
                                        snapshots: pastPlans, sessions: sessionStore?.savedSessions ?? [],
                                        defaultMinutes: memory.sessionMinutes, now: today)
         let p = Planner.generate(

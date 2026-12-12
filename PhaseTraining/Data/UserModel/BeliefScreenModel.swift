@@ -91,13 +91,16 @@ struct BeliefScreenModel: Equatable {
     let lengths: [AdherenceRow]
     let weakSlots: [AdherenceModel.WeakSlot]
     let liftTrends: [LiftTrendRow]
+    /// The user's corrections (4.4), newest start first.
+    let corrections: [ModelCorrection]
 
     var isColdStart: Bool { form.allSatisfy { $0.value == nil } && pooled.samples == 0 }
 
     init(loadEvents: [QualityLoadEvent], fit: UserModelFit?, observations: Int,
          qualifyingWeeks: Int, adherence: AdherenceModel, now: Date, calendar: Calendar = .current,
          strengthObservations: [StrengthObservation] = [], predictions: [FrozenLiftPrediction] = [],
-         usesImperial: Bool = true) {
+         corrections: [ModelCorrection] = [], usesImperial: Bool = true) {
+        self.corrections = corrections.sorted { $0.start > $1.start }
         let learnedStrength: FormParams? = fit?.strengthIsLearned == true ? fit?.strength : nil
         let params: [Quality: FormParams] = learnedStrength.map { [.strength: $0] } ?? [:]
         let readings = QualityForm.form(events: loadEvents, at: now, params: params, calendar: calendar)

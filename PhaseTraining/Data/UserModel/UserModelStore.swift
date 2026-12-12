@@ -30,6 +30,16 @@ struct UserModelFit: Codable, Equatable, Sendable {
 
 enum CorrectionReason: String, Codable, CaseIterable, Sendable {
     case illness, injury, travel, loggingError
+
+    /// The reason as the belief page prints it.
+    var label: String {
+        switch self {
+        case .illness:      return "Illness"
+        case .injury:       return "Injury"
+        case .travel:       return "Travel"
+        case .loggingError: return "Logging error"
+        }
+    }
 }
 
 /// A date range the user excludes from every fit, with the reason they gave.

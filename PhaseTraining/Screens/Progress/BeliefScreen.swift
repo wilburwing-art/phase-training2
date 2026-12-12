@@ -1,6 +1,7 @@
 // BeliefScreen.swift — "What I believe about you" (PLAN-user-model.md
 // Phase 4). Form, recovery speed and the days you keep (backlog
-// 2026-12-user-model 4.2). The model is computed once per open.
+// 2026-12-user-model 4.2). The model is computed once per open and again
+// after a correction is added or deleted (4.4).
 
 import Charts
 import SwiftUI
@@ -10,6 +11,7 @@ struct BeliefScreen: View {
     @EnvironmentObject private var planStore: PlanStore
     @EnvironmentObject private var memoryStore: MemoryStore
     @State private var model: BeliefScreenModel?
+    @State private var showingCorrectionSheet = false
 
     var body: some View {
         NavigationStack {
@@ -26,6 +28,7 @@ struct BeliefScreen: View {
                             recoverySection(model)
                             adherenceSection(model)
                             liftTrendSection(model)
+                            correctionsSection(model)
                         } else {
                             ProgressView().frame(maxWidth: .infinity)
                         }
@@ -45,8 +48,27 @@ struct BeliefScreen: View {
             }
         }
         .accessibilityIdentifier("belief-screen")
-        .task {
-            model = planStore.beliefScreenModel(memory: memoryStore.memory)
+        .task { rebuildModel() }
+        .sheet(isPresented: $showingCorrectionSheet) {
+            CorrectionSheet { start, end, reason in
+                planStore.addCorrection(start: start, end: end, reason: reason)
+                rebuildAfterCorrection()
+            }
+        }
+    }
+
+    private func rebuildModel() {
+        model = planStore.beliefScreenModel(memory: memoryStore.memory)
+    }
+
+    /// After a correction changes, show the list now and the refitted
+    /// recovery speed once the detached strength fit writes.
+    private func rebuildAfterCorrection() {
+        rebuildModel()
+        guard let task = planStore.strengthFitTask else { return }
+        Task { @MainActor in
+            await task.value
+            rebuildModel()
         }
     }
 
@@ -198,6 +220,42 @@ struct BeliefScreen: View {
         }
     }
 
+    private func correctionsSection(_ model: BeliefScreenModel) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header("CORRECTIONS")
+            if model.corrections.isEmpty {
+                emptyLine("No weeks excluded. Mark a sick or travel week so the fits skip it.")
+            } else {
+                ForEach(model.corrections) { correction in
+                    let range = Self.rangeText(correction)
+                    card {
+                        HStack {
+                            Text("\(range) · \(correction.reason.label)")
+                                .styled(.body).foregroundStyle(Color.ink)
+                            Spacer()
+                            Button {
+                                planStore.removeCorrection(id: correction.id)
+                                rebuildAfterCorrection()
+                            } label: {
+                                Image(systemName: "trash").foregroundStyle(Color.ink2)
+                            }
+                            .accessibilityLabel("Delete correction \(range)")
+                        }
+                    }
+                    .accessibilityIdentifier("belief-correction-\(correction.id.uuidString)")
+                }
+            }
+            Button("That week was off") { showingCorrectionSheet = true }
+                .foregroundStyle(Color.accent)
+                .accessibilityIdentifier("belief-add-correction")
+        }
+    }
+
+    static func rangeText(_ correction: ModelCorrection) -> String {
+        let style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        return "\(correction.start.formatted(style)) to \(correction.end.formatted(style))"
+    }
+
     private func trendChart(_ row: BeliefScreenModel.LiftTrendRow) -> some View {
         Chart {
             ForEach(row.band) { b in
@@ -231,5 +289,41 @@ struct BeliefScreen: View {
             parts.append("Latest prediction \(Int(b.mid.rounded())) \(row.unit), range \(Int(b.low.rounded())) to \(Int(b.high.rounded()))")
         }
         return parts.joined(separator: ". ")
+    }
+}
+
+/// Start, end and reason for a new correction (4.4).
+private struct CorrectionSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onSave: (Date, Date, CorrectionReason) -> Void
+    @State private var start = Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? Date()
+    @State private var end = Date()
+    @State private var reason: CorrectionReason = .illness
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("Start", selection: $start, in: ...Date(), displayedComponents: .date)
+                DatePicker("End", selection: $end, in: ...Date(), displayedComponents: .date)
+                Picker("Reason", selection: $reason) {
+                    ForEach(CorrectionReason.allCases, id: \.self) { reason in
+                        Text(reason.label).tag(reason)
+                    }
+                }
+            }
+            .navigationTitle("That week was off")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(start, end, reason)
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }

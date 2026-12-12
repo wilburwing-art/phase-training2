@@ -20,10 +20,14 @@ extension PlanStore {
     /// main-thread budget. Inputs are gathered here on the main thread (about
     /// 1 ms); the fit runs detached and the write comes back on the main
     /// actor. Await `strengthFitTask` to observe the write.
-    func refreshStrengthFit(now: Date = Date()) {
+    ///
+    /// 4.4: `force` (a correction was added or removed) cancels an in-flight
+    /// fit and skips the same-week gate, so the fit reads the new corrections.
+    func refreshStrengthFit(now: Date = Date(), force: Bool = false) {
+        if force { cancelStrengthFit() }
         guard strengthFitTask == nil else { return }
         let store = UserModelStore(defaults: defaults)
-        if let fittedAt = store.fit?.fittedAt,
+        if !force, let fittedAt = store.fit?.fittedAt,
            fittedAt.startOfTrainingWeek() == now.startOfTrainingWeek() { return }
         guard let inputs = strengthFitInputs(now: now) else { return }
         let (observations, loadEvents) = inputs

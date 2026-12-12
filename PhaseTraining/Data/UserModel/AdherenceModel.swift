@@ -25,6 +25,8 @@
 //      on its own factor (backlog 1.16). Trips come from the `travel` events
 //      and from snapshot days the planner marked `travel`, since the app keeps
 //      only the current week's overrides (backlog 1.17).
+//   7. A day a user correction covers (`isExcluded`, backlog 4.4) drops out
+//      the same way: neither happened nor missed.
 // Every weak slot carries one plain-language reason.
 //
 // Pure and deterministic: every input, `now` and the calendar are passed in.
@@ -106,6 +108,7 @@ struct AdherenceModel: Equatable {
 
     init(history: SessionLikelihoodEngine.History,
          travel: [WeekEvent] = [],
+         isExcluded: (Date) -> Bool = { _ in false },
          snapshots: [WeekPlanSnapshot],
          sessions: [SavedSession],
          defaultMinutes: Int,
@@ -123,7 +126,9 @@ struct AdherenceModel: Equatable {
                 tripDays.insert(calendar.startOfDay(for: day.date))
             }
         }
-        func inWindow(_ d: Date) -> Bool { d >= windowStart && d < today && !tripDays.contains(d) }
+        func inWindow(_ d: Date) -> Bool {
+            d >= windowStart && d < today && !tripDays.contains(d) && !isExcluded(d)
+        }
         func isPlannedWorkout(_ k: DayKind) -> Bool { k == .lift || k == .sport }
 
         // Happened: the earliest-recorded lift or sport outcome per day.

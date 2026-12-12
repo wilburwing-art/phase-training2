@@ -9,16 +9,19 @@ extension PlanStore {
         let inputs = strengthFitInputs(now: now)
         let events = inputs?.loadEvents ?? []
         let observations = inputs?.observations ?? []
+        let store = UserModelStore(defaults: defaults)
         let adherence = AdherenceModel(history: sessionLikelihoodHistory(), travel: overrides.events,
+                                       isExcluded: { store.isExcluded($0) },
                                        snapshots: pastPlans, sessions: sessionStore?.savedSessions ?? [],
                                        defaultMinutes: memory.sessionMinutes, now: now)
         return BeliefScreenModel(loadEvents: events,
-                                 fit: UserModelStore(defaults: defaults).fit,
+                                 fit: store.fit,
                                  observations: observations.count,
                                  qualifyingWeeks: StrengthRateFit.qualifyingWeeks(loadEvents: events),
                                  adherence: adherence, now: now,
                                  strengthObservations: observations,
-                                 predictions: UserModelStore(defaults: defaults).predictions,
+                                 predictions: store.predictions,
+                                 corrections: store.corrections,
                                  usesImperial: memory.usesImperial)
     }
 }
