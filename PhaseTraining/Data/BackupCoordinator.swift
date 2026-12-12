@@ -64,6 +64,20 @@ final class BackupCoordinator: ObservableObject {
         }
     }
 
+    /// The last weeks of logged sets as plain text, through the same share
+    /// sheet. Like the CSV, it stamps no backup date.
+    func exportWorkoutsText(sessions: [SavedSession], prs: [PersonalRecord], usesImperial: Bool) {
+        do {
+            exportURL = try SessionTextExporter.writeTempFile(
+                SessionTextExporter.text(sessions: sessions.map(SessionTextExporter.Session.init),
+                                         prs: prs, usesImperial: usesImperial))
+            sharingBackup = false
+            presentingShare = true
+        } catch {
+            backupError = "Couldn't write the text file: \(error.localizedDescription)"
+        }
+    }
+
     func exportBackup(defaults: UserDefaults = .standard, userDB: UserDatabase = .defaultStore()) {
         do {
             let envelope = BackupManager.snapshot(defaults: defaults, userDB: userDB)

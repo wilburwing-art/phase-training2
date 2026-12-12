@@ -96,6 +96,17 @@ struct CompleteScreen: View {
     }
 
     private var prs: [PRItem] {
+        prRecords.map { record in
+            PRItem(
+                id: "\(record.exerciseName)|\(record.reps)",
+                name: record.exerciseName,
+                diff: record.previousBest.map { record.weight - $0 } ?? record.weight,
+                unit: session.exercises.first { $0.name == record.exerciseName }?.displayUnit ?? "lbs"
+            )
+        }
+    }
+
+    private var prRecords: [PersonalRecord] {
         // Cross-template + per-rep PR detection via SessionStore. A PR here
         // means "highest weight ever lifted at this rep count for this
         // exercise, matched by name across all stored sessions". Captures
@@ -106,14 +117,7 @@ struct CompleteScreen: View {
         store.personalRecords(in: session.exercises,
                               excludingSessionId: saved?.startTime.timeIntervalSince1970,
                               sessionDate: session.startTime,
-                              usesImperial: memoryStore.memory.usesImperial).map { record in
-            PRItem(
-                id: "\(record.exerciseName)|\(record.reps)",
-                name: record.exerciseName,
-                diff: record.previousBest.map { record.weight - $0 } ?? record.weight,
-                unit: session.exercises.first { $0.name == record.exerciseName }?.displayUnit ?? "lbs"
-            )
-        }
+                              usesImperial: memoryStore.memory.usesImperial)
     }
 
     private var dateLabel: String {
@@ -662,25 +666,56 @@ struct CompleteScreen: View {
         }
     }
 
-    /// Share the finished workout as a local image plus text. Hidden when no
-    /// set is done or after discard.
+    /// Share the finished workout as a local image plus summary, or as every
+    /// set in text. Hidden when no set is done or after discard.
     @ViewBuilder
     private var shareButton: some View {
         if !discarded, stats.doneSets > 0 {
-            Button(action: presentShare) {
-                HStack(spacing: 6) {
-                    Image(systemName: "square.and.arrow.up")
-                        .scaledSystemFont(13, weight: .medium)
-                    Text("Share workout")
+            VStack(spacing: 0) {
+                Button(action: presentShare) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "square.and.arrow.up")
+                            .scaledSystemFont(13, weight: .medium)
+                        Text("Share workout")
+                    }
+                    .font(.scaled("Inter-Regular", size: 13).weight(.medium))
+                    .foregroundStyle(Color.accent)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
                 }
-                .font(.scaled("Inter-Regular", size: 13).weight(.medium))
-                .foregroundStyle(Color.accent)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("complete-share")
+
+                Button(action: presentTextShare) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.plaintext")
+                            .scaledSystemFont(13, weight: .medium)
+                        Text("Share as text")
+                    }
+                    .font(.scaled("Inter-Regular", size: 13).weight(.medium))
+                    .foregroundStyle(Color.accent)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Every set as one line, for a notes app or a chat")
+                .accessibilityIdentifier("complete-share-text")
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("complete-share")
         }
+    }
+
+    /// Every done set as one line of text, with this screen's feel and note.
+    private func presentTextShare() {
+        let input = SessionTextExporter.Session(
+            name: session.name,
+            date: session.startTime,
+            durationSeconds: elapsedSeconds,
+            exercises: session.exercises,
+            feel: feel,
+            note: note
+        )
+        shareItems = [SessionTextExporter.text(sessions: [input], prs: prRecords,
+                                               usesImperial: memoryStore.memory.usesImperial)]
     }
 
     private func presentShare() {

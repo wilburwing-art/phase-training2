@@ -13,6 +13,8 @@ struct DataEditorSheet: View {
     var onImport: () -> Void
     /// Nil when there is nothing logged to export.
     var onExportCSV: (() -> Void)? = nil
+    /// Nil when nothing was logged in the last four weeks.
+    var onShareText: (() -> Void)? = nil
 
     var body: some View {
         NavigationStack {
@@ -47,6 +49,20 @@ struct DataEditorSheet: View {
                         .buttonStyle(.plain)
                         .disabled(onExportCSV == nil)
                         .accessibilityIdentifier("profile-export-csv")
+
+                        Button(action: {
+                            onShareText?()
+                            dismiss()
+                        }) {
+                            dataRow(icon: "doc.plaintext",
+                                    title: "Share as text",
+                                    subtitle: onShareText == nil
+                                        ? "No workouts in the last four weeks."
+                                        : "The last four weeks, one line per set, for a notes app or a chat.")
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(onShareText == nil)
+                        .accessibilityIdentifier("profile-share-text")
 
                         Button(action: {
                             onImport()

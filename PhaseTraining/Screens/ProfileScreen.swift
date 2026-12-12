@@ -362,6 +362,12 @@ struct ProfileScreen: View {
                     let sessions = sessionStore.savedSessions
                     let imperial = store.memory.usesImperial
                     pendingDataAction = { backup.exportWorkoutsCSV(sessions: sessions, usesImperial: imperial) }
+                },
+                onShareText: SessionTextExporter.lastWeeks(4, of: sessionStore.savedSessions).isEmpty ? nil : {
+                    let imperial = store.memory.usesImperial
+                    let sessions = SessionTextExporter.lastWeeks(4, of: sessionStore.savedSessions)
+                    let prs = sessionStore.allPersonalRecords(usesImperial: imperial)
+                    pendingDataAction = { backup.exportWorkoutsText(sessions: sessions, prs: prs, usesImperial: imperial) }
                 }
             )
         }
