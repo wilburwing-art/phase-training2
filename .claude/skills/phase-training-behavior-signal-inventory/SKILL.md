@@ -12,7 +12,7 @@ work is wiring, and the one tier with no capture is the weakest signal.
 | Tier | Signal | Lives in | Consumed by |
 |---|---|---|---|
 | Did | Completed sessions, sets, loads | `SavedSession` (SQLite via `UserDatabase+Sessions`) | priorBest / lastAttempt, coach context |
-| Did | Abandoned workout + typed `AbandonReason` | `pt_abandoned_workouts`, 90-day window | coach context only |
+| Did | Abandoned workout + typed `AbandonReason` | `pt_abandoned_workouts`, 90-day window | by reason (re-checked 2026-12-12): `timeOut` and `equipmentUnavailable` feed `PatternEngine` rules; `pain` pre-fills a coach check-in (`LogScreen.abandonWorkout`); `feltOff`, `motivation`, `other` reach only the coach context line (`CoachContext.swift:390`) |
 | Did | Planned vs actual per saved session (`DayOutcome`: asPlanned / modified / switched / unplanned / abandoned, swap pairs, drops, sets) | `pt_day_outcomes` on PlanStore, 90-day window, since 2026-09-25 | `PatternEngine` (A4): session-length and dropped-exercise rules; coach PATTERNS block |
 | Did | Missed workout + `MissResolution` | `pt_missed_workouts`; `SkipStreakDetector` | Planner softens rotation; coach |
 | Chose | Swap away X into Y | `TrainingMemory.exerciseAffinities`, `swapAwayCounts` (writers: `LogScreen`, `TodayScreen+TemplateEditor`, `ExerciseActionSheet`) | season engine, via `AthleteState.exerciseAffinities`, read straight from memory (re-checked 2026-10-28). The parked `GeneratorContext` copy stays zeroed. |
@@ -33,6 +33,10 @@ work is wiring, and the one tier with no capture is the weakest signal.
   capture and `overrides.displacedPlanByDate` resets every Monday, so a read-time derivation
   loses the switched days. Logged rows keep the planned id (`gex-<GeneratedExercise.id>`)
   through a mid-session swap, which is how swaps are paired.
+- **`feltOff` and `motivation` abandons stay coach-only (owner decision 2026-11-18, 11d Phase 0 #3).**
+  No PatternEngine rule reads them. A rule for them was offered (a candidate beside the
+  `.timeOut` rule, accepted through `acceptSuggestion`) and turned down; reopen it only with a
+  new owner decision.
 - **Sample sessions on the wheel are demos.** A switch onto one is plan rejection, never a
   preference for that sample's contents. Filter them before counting wheel switches.
 - **Explore intent converts or it does not count.** A search while swapping may be a
