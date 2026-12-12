@@ -195,7 +195,7 @@ struct ProfileScreen: View {
                                     action: { presentingFavoritesEditor = true })
                         SettingsRow(label: "Exercises to avoid",
                                     value: dislikesSummary,
-                                    icon: "hand.raised",
+                                    icon: "hand.thumbsdown",
                                     action: { presentingDislikesEditor = true })
                         SettingsRow(label: "Plate calculator",
                                     value: "Barbell math",
@@ -575,6 +575,7 @@ struct ProfileScreen: View {
         Text(text)
             .styled(.micro)
             .foregroundStyle(Color.ink3)
+            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: - Danger zone

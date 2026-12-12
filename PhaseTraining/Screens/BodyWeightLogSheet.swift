@@ -288,6 +288,7 @@ struct BodyWeightLogSheet: View {
         Text(text)
             .styled(.micro)
             .foregroundStyle(Color.ink3)
+            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: - Derived

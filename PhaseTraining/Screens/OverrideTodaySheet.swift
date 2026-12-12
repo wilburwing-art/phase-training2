@@ -257,6 +257,7 @@ struct OverrideTodaySheet: View {
         Text(s)
             .styled(.micro)
             .foregroundStyle(Color.ink3)
+            .accessibilityAddTraits(.isHeader)
             .padding(.top, 6)
     }
 

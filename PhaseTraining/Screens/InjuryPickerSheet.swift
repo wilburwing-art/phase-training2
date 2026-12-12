@@ -109,6 +109,7 @@ struct InjuryPickerSheet: View {
                 .foregroundStyle(Color.ink)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
+                .frame(minHeight: 42)
         }
         .padding(.horizontal, 14)
         .frame(height: 42)

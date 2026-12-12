@@ -279,6 +279,7 @@ struct ProgressScreen: View {
             Text(title)
                 .styled(.micro)
                 .foregroundStyle(Color.ink3)
+                .accessibilityAddTraits(.isHeader)
             content()
         }
         .padding(14)

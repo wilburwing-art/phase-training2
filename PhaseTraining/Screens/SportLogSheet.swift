@@ -221,6 +221,7 @@ struct SportLogSheet: View {
             .font(.scaled("SpaceGrotesk-SemiBold", size: 11))
             .tracking(1.2)
             .foregroundStyle(Color.ink3)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var saveButton: some View {

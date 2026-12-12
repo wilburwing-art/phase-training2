@@ -110,6 +110,7 @@ struct TabHeader: View {
                     .styled(.displayL)
                     .foregroundStyle(Color.ink)
                     .lineSpacing(-2)
+                    .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -138,12 +139,10 @@ struct TabHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
-        // One logical header for VoiceOver — eyebrow, title, subtitle, and
-        // caption read as a single element instead of four swipe stops.
-        // Combining makes the header one VoiceOver stop, but it would also
-        // swallow the wheel's adjustable action, so the wheel keeps its own
-        // element when present.
-        .accessibilityElement(children: wheel == nil ? .combine : .contain)
+        // Contain keeps the title its own element so its header trait reaches
+        // the VoiceOver rotor, and keeps the wheel's adjustable action. The
+        // eyebrow, subtitle and caption read as separate stops (11d 3.2).
+        .accessibilityElement(children: .contain)
     }
 }
 

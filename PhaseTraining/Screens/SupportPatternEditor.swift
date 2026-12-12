@@ -125,5 +125,6 @@ struct SupportPatternEditor: View {
 
     private func sectionLabel(_ text: String) -> some View {
         Text(text).styled(.micro).foregroundStyle(Color.ink3)
+            .accessibilityAddTraits(.isHeader)
     }
 }

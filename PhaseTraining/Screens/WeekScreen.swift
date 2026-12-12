@@ -14,6 +14,7 @@ struct WeekScreen: View {
     @EnvironmentObject private var memory: MemoryStore
     @EnvironmentObject private var tabSelection: TabSelectionStore
     @State private var editingDate: Date? = nil
+    @State private var movingDate: Date? = nil
     /// PR 6 (weekly-coach roadmap) — opens the WeekTone picker sheet.
     @State private var pickingWeekTone = false
     /// Date of the day row currently being dragged. Shared across rows so
@@ -32,6 +33,15 @@ struct WeekScreen: View {
         }
         .sheet(item: editingDateBinding) { wrapped in
             WeekDayEditSheet(date: wrapped.date, dayPlan: dayPlan(for: wrapped.date))
+        }
+        .sheet(item: movingDateBinding) { wrapped in
+            MoveDayPickerSheet(
+                source: wrapped.date,
+                onPick: { target in
+                    planStore.swap(sourceDate: wrapped.date, targetDate: target, memory: memory.memory)
+                    movingDate = nil
+                }
+            )
         }
         .sheet(isPresented: $pickingWeekTone) {
             WeekTonePickerSheet(
@@ -54,6 +64,13 @@ struct WeekScreen: View {
         Binding(
             get: { editingDate.map(EditingDate.init) },
             set: { editingDate = $0?.date }
+        )
+    }
+
+    private var movingDateBinding: Binding<EditingDate?> {
+        Binding(
+            get: { movingDate.map(EditingDate.init) },
+            set: { movingDate = $0?.date }
         )
     }
 
@@ -203,6 +220,9 @@ struct WeekScreen: View {
                                 moveReason: move?.note
                             )
                             .accessibilityIdentifier("week-day-row-\(idx)")
+                            .accessibilityAction(named: "Move to another day") {
+                                movingDate = day.date
+                            }
                             if let move, move.canUndo {
                                 undoButton(move: move, day: day, idx: idx)
                             }

@@ -267,6 +267,10 @@ struct InjuriesEditorSheet: View {
                 }
                 Spacer()
             }
+            Text("Severity, side and onset inform the coach only. They do not change your workouts.")
+                .font(.monoXS)
+                .foregroundStyle(Color.ink3)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
         .background(Color.surface)

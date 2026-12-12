@@ -90,6 +90,7 @@ struct SeasonsEditorSheet: View {
         Text(text)
             .styled(.micro)
             .foregroundStyle(Color.ink3)
+            .accessibilityAddTraits(.isHeader)
     }
 
     /// Which phase the date row serves, or nil when nothing counts down.
