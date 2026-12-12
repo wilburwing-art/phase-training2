@@ -134,4 +134,54 @@ final class SportLogStoreTests: XCTestCase {
         let reloaded = SportLogStore(defaults: defaults)
         XCTAssertEqual(reloaded.entries.count, 0)
     }
+
+    // MARK: - Sport days sheet (11d 5.1)
+
+    /// A Health detection writes a past-day entry (TodayScreen
+    /// resolveDetectedActivity). Deleting it from Sport days must remove
+    /// only that day, leave today's manual log, and persist.
+    func test_delete_detectedPastDayEntry_keepsOtherDays_andPersists() {
+        let defaults = freshDefaults("SportLogStoreTests.delete_detected")
+        let store = SportLogStore(defaults: defaults)
+        let cal = Calendar.current
+        let today = Date()
+        let detectedDay = cal.date(byAdding: .day, value: -3, to: today)!
+
+        store.log(sport: climbing, on: detectedDay,
+                  durationMinutes: 140, intensity: .moderate)
+        store.log(sport: climbing, on: today,
+                  durationMinutes: 60, intensity: .hard, note: "gym")
+        let detected = store.entry(on: detectedDay)!
+
+        store.delete(id: detected.id)
+
+        XCTAssertNil(store.entry(on: detectedDay))
+        XCTAssertEqual(store.entry(on: today)?.note, "gym")
+        let reloaded = SportLogStore(defaults: defaults)
+        XCTAssertNil(reloaded.entry(on: detectedDay))
+        XCTAssertEqual(reloaded.entries.count, 1)
+    }
+
+    /// Editing a past day (only reachable from Sport days) keeps the
+    /// entry on its own date and id.
+    func test_update_pastDayEntry_keepsDateAndId() {
+        let defaults = freshDefaults("SportLogStoreTests.update_past")
+        let store = SportLogStore(defaults: defaults)
+        let cal = Calendar.current
+        let pastDay = cal.date(byAdding: .day, value: -5, to: Date())!
+        store.log(sport: climbing, on: pastDay,
+                  durationMinutes: 140, intensity: .moderate)
+        var entry = store.entries[0]
+
+        entry.durationMinutes = 45
+        entry.intensity = .light
+        store.update(entry)
+
+        let reloaded = SportLogStore(defaults: defaults)
+        XCTAssertEqual(reloaded.entries.count, 1)
+        XCTAssertEqual(reloaded.entries[0].id, entry.id)
+        XCTAssertEqual(reloaded.entries[0].durationMinutes, 45)
+        XCTAssertEqual(reloaded.entries[0].intensity, .light)
+        XCTAssertEqual(reloaded.entries[0].date, cal.startOfDay(for: pastDay))
+    }
 }

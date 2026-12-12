@@ -69,6 +69,7 @@ struct ProfileScreen: View {
     @State private var presentingBodyWeightLog = false
     @State private var presentingBodyCompositionLog = false
     @State private var presentingPlateCalculator = false
+    @State private var presentingSportDays = false
     @State private var presentingSetupChecklist = false
     #if DEBUG
     @State private var presentingMuscleChipGenerator = false
@@ -84,6 +85,16 @@ struct ProfileScreen: View {
         case 0: return "None yet"
         case 1: return "1 place"
         case let n: return "\(n) places"
+        }
+    }
+
+    /// Count of logged sport days for the Profile row. sportLogStore is
+    /// private here, so this stays out of ProfileScreen+RowSummaries.swift.
+    private var sportDaysSummary: String {
+        switch sportLogStore.entries.count {
+        case 0: return "None yet"
+        case 1: return "1 logged"
+        case let n: return "\(n) logged"
         }
     }
 
@@ -107,6 +118,10 @@ struct ProfileScreen: View {
                                     value: sportsSummary,
                                     icon: "figure.run",
                                     action: { presentingSportsEditor = true })
+                        SettingsRow(label: "Sport days",
+                                    value: sportDaysSummary,
+                                    icon: "calendar.badge.checkmark",
+                                    action: { presentingSportDays = true })
                         if store.memory.skisPrimary {
                             SettingsRow(label: "Discipline",
                                         value: store.memory.primaryVariant.disciplineLabel,
@@ -372,6 +387,9 @@ struct ProfileScreen: View {
         }
         .sheet(isPresented: $presentingBodyCompositionLog) {
             BodyCompositionLogSheet().environmentObject(store)
+        }
+        .sheet(isPresented: $presentingSportDays) {
+            SportDaysSheet().environmentObject(sportLogStore)
         }
         .sheet(isPresented: $presentingPlateCalculator) {
             PlateCalculatorSheet().environmentObject(store)
