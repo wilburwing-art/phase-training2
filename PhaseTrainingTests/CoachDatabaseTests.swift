@@ -189,4 +189,27 @@ final class CoachDatabaseTests: XCTestCase {
         XCTAssertEqual(tableCount("exercises"), 1, "the probe cannot see the catalog")
         XCTAssertEqual(tableCount("exercise_phases"), 0)
     }
+
+    // MARK: - Sport info (backlog 2026-11d 5.3)
+
+    func test_sportInfo_climbingReadsSeasonMinutesAndBody() throws {
+        let info = try XCTUnwrap(CoachDatabase.shared.sportInfo(slug: "climbing"))
+        XCTAssertEqual(info.peakSeason, "year-round")
+        XCTAssertEqual(info.typicalSessionMinutes, 90)
+        XCTAssertEqual(info.governingBody, "IFSC")
+        XCTAssertEqual(info.headerLine, "Peak season year round · 90 min sessions")
+    }
+
+    func test_sportInfo_seasonOnlyAndUnknownSlug() throws {
+        let cycling = try XCTUnwrap(CoachDatabase.shared.sportInfo(slug: "cycling"))
+        XCTAssertNil(cycling.typicalSessionMinutes)
+        XCTAssertEqual(cycling.headerLine, "Peak season spring to fall")
+        XCTAssertNil(CoachDatabase.shared.sportInfo(slug: "not-a-sport"))
+    }
+
+    func test_sportInfo_headerLineNilWhenRowHasNoFacts() {
+        XCTAssertNil(SportInfo(peakSeason: nil, typicalSessionMinutes: nil, governingBody: "UCI").headerLine)
+        XCTAssertEqual(SportInfo(peakSeason: nil, typicalSessionMinutes: 120, governingBody: nil).headerLine,
+                       "120 min sessions")
+    }
 }

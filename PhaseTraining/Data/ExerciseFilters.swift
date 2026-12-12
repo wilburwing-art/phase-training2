@@ -371,6 +371,26 @@ enum WorkoutGoalTile: String, CaseIterable, Identifiable, Hashable {
 /// (CoachDatabase.listRoutineSports) — unlike WorkoutGoalTile this is NOT
 /// a static allCases enum; the slug/name come from the DB so new sports in
 /// coach.db surface without a Swift change.
+/// Sport facts from coach.db `sport_categories` (backlog 2026-11d 5.3).
+struct SportInfo: Hashable {
+    /// Raw token, e.g. "spring-fall", "year-round", "winter".
+    let peakSeason: String?
+    let typicalSessionMinutes: Int?
+    let governingBody: String?
+
+    /// Header line for the sport screen: "Peak season spring to fall · 90 min
+    /// sessions". Nil when the row has neither fact.
+    var headerLine: String? {
+        var parts: [String] = []
+        if let s = peakSeason?.trimmingCharacters(in: .whitespaces), !s.isEmpty {
+            let words = s == "year-round" ? "year round" : s.replacingOccurrences(of: "-", with: " to ")
+            parts.append("Peak season \(words)")
+        }
+        if let m = typicalSessionMinutes, m > 0 { parts.append("\(m) min sessions") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
 struct WorkoutSportTile: Identifiable, Hashable {
     let slug: String
     let name: String

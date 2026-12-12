@@ -540,6 +540,25 @@ final class CoachDatabase {
         return out
     } }
 
+    /// Peak season, typical session length and governing body for one sport,
+    /// for the sport screen header (backlog 2026-11d 5.3). Nil for an unknown
+    /// slug. Most rows leave all three columns NULL.
+    func sportInfo(slug: String) -> SportInfo? { withLock {
+        guard let db else { return nil }
+        let sql = """
+        SELECT peak_season, typical_session_minutes, governing_body
+        FROM sport_categories WHERE slug = ?
+        """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, slug, -1, SQLITE_TRANSIENT)
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+        return SportInfo(peakSeason: text(stmt, 0),
+                         typicalSessionMinutes: intOrNil(stmt, 1),
+                         governingBody: text(stmt, 2))
+    } }
+
     /// child slug -> parent slug for every sport with a parent. SportProfile
     /// walks it to find a sport's family row.
     func sportParentSlugs() -> [String: String] { withLock {

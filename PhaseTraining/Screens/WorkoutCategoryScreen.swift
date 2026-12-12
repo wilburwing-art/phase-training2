@@ -59,6 +59,13 @@ struct WorkoutCategoryScreen: View {
         }
     }
 
+    /// Peak season and typical session length for a sport tile; nil for
+    /// goal tiles and for sports whose row carries neither (backlog 11d 5.3).
+    private var sportInfoLine: String? {
+        guard case .sport(let tile) = scope else { return nil }
+        return CoachDatabase.shared.sportInfo(slug: tile.slug)?.headerLine
+    }
+
     // MARK: - Header
 
     private var header: some View {
@@ -83,6 +90,12 @@ struct WorkoutCategoryScreen: View {
                 Text(tileName)
                     .styled(.displayS)
                     .foregroundStyle(Color.ink)
+                if let line = sportInfoLine {
+                    Text(line)
+                        .styled(.monoS)
+                        .foregroundStyle(Color.ink2)
+                        .accessibilityIdentifier("workout-category-sport-info")
+                }
             }
             Spacer()
             Text("\(rows.count) WK")
