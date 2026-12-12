@@ -109,6 +109,9 @@ struct LogScreen: View {
     @State var noteTarget: ExerciseNoteTarget? = nil
     /// The exercise whose hold timer is open.
     @State var holdTarget: HoldTimerTarget? = nil
+    /// Set waiting on the "Delete set?" alert, from the row's long-press menu
+    /// or its VoiceOver action. nil = no alert.
+    @State var pendingSetDelete: PendingSetDelete? = nil
     /// Mid-workout "Add exercise" picker. true = sheet open.
     @State private var addingExercise: Bool = false
 
@@ -170,6 +173,17 @@ struct LogScreen: View {
             Button("Keep going", role: .cancel) {}
         } message: {
             Text("Your in-progress sets won't be saved.")
+        }
+        .alert("Delete set?",
+               isPresented: Binding(get: { pendingSetDelete != nil },
+                                    set: { if !$0 { pendingSetDelete = nil } }),
+               presenting: pendingSetDelete) { pending in
+            Button("Delete", role: .destructive) {
+                deleteSet(exIdx: pending.exIdx, setIdx: pending.setIdx)
+            }
+            Button("Keep", role: .cancel) {}
+        } message: { pending in
+            Text("Set \(pending.setIdx + 1) and anything logged in it will be removed.")
         }
         .alert("Log all remaining sets?", isPresented: $showLogAllConfirm) {
             Button("Log all") { logAllSetsAllExercises() }

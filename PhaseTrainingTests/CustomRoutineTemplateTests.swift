@@ -46,6 +46,40 @@ final class CustomRoutineTemplateTests: XCTestCase {
         CustomRoutine(id: id, name: name, exercises: exercises, createdAt: fixedDate)
     }
 
+    // MARK: - Edit sheet dirty flag (11d 3.1)
+
+    func test_hasUnsavedChanges_untouchedDraft_isClean() {
+        let r = makeRoutine(exercises: [makeExercise(id: "a", position: 1), makeExercise(id: "b", position: 2)])
+        XCTAssertFalse(CustomRoutineEditSheet.hasUnsavedChanges(draft: r, original: r))
+    }
+
+    func test_hasUnsavedChanges_renameOrFieldEdit_isDirty() {
+        let r = makeRoutine(exercises: [makeExercise(id: "a", position: 1)])
+        var renamed = r
+        renamed.name = "Pull Day"
+        XCTAssertTrue(CustomRoutineEditSheet.hasUnsavedChanges(draft: renamed, original: r))
+        var edited = r
+        edited.exercises[0].reps = "12"
+        XCTAssertTrue(CustomRoutineEditSheet.hasUnsavedChanges(draft: edited, original: r))
+    }
+
+    func test_hasUnsavedChanges_addRemoveOrReorder_isDirty() {
+        let a = makeExercise(id: "a", position: 1), b = makeExercise(id: "b", position: 2)
+        let r = makeRoutine(exercises: [a, b])
+        XCTAssertTrue(CustomRoutineEditSheet.hasUnsavedChanges(draft: makeRoutine(exercises: [a]), original: r))
+        XCTAssertTrue(CustomRoutineEditSheet.hasUnsavedChanges(draft: makeRoutine(exercises: [b, a]), original: r))
+    }
+
+    /// Stored positions can be 0-based or gapped; the sheet renumbers on save,
+    /// so a renumber alone leaves the draft clean and Cancel closes with no prompt.
+    func test_hasUnsavedChanges_positionRenumberOnly_isClean() {
+        let r = makeRoutine(exercises: [makeExercise(id: "a", position: 0), makeExercise(id: "b", position: 5)])
+        var draft = r
+        draft.exercises[0].position = 1
+        draft.exercises[1].position = 2
+        XCTAssertFalse(CustomRoutineEditSheet.hasUnsavedChanges(draft: draft, original: r))
+    }
+
     // MARK: - Top-level mapping
 
     func test_toWorkoutTemplate_mapsIdNameAndCategory() {

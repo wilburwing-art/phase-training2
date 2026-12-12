@@ -26,6 +26,7 @@ struct CustomRoutineEditSheet: View {
     @State private var showingPicker = false
     @State private var detailExercise: Exercise? = nil
     @State private var showingDeleteConfirm = false
+    @State private var showingDiscardConfirm = false
     /// Index into `draft.exercises` whose alternatives the user is browsing
     /// (via the row's `.controls` swap button). nil = sheet closed.
     @State private var swappingExerciseId: String? = nil
@@ -46,8 +47,10 @@ struct CustomRoutineEditSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
-                        .foregroundStyle(Color.ink2)
+                    Button("Cancel") {
+                        if isDirty { showingDiscardConfirm = true } else { dismiss() }
+                    }
+                    .foregroundStyle(Color.ink2)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") { save() }
@@ -93,7 +96,16 @@ struct CustomRoutineEditSheet: View {
             } message: {
                 Text("This removes \"\(original.name.isEmpty ? "Untitled workout" : original.name)\" permanently.")
             }
+            .alert("Discard changes?", isPresented: $showingDiscardConfirm) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text("Your edits to this workout won't be saved.")
+            }
         }
+        // Swipe-down would drop an edited draft with no prompt; with edits
+        // pending the sheet only closes through Save or Cancel.
+        .interactiveDismissDisabled(isDirty)
         .presentationBackground(Color.bg)
         .preferredColorScheme(.dark)
     }
@@ -529,6 +541,20 @@ struct CustomRoutineEditSheet: View {
     /// Starting only needs something to do. A blank name is fine — the session
     /// is not written to the library.
     private var canStart: Bool { !draft.exercises.isEmpty }
+
+    private var isDirty: Bool { Self.hasUnsavedChanges(draft: draft, original: original) }
+
+    /// True when the draft differs from the routine the sheet opened with.
+    /// Positions are compared after renumbering, the same step Save runs, so
+    /// a reorder that ends where it started reads as unchanged.
+    static func hasUnsavedChanges(draft: CustomRoutine, original: CustomRoutine) -> Bool {
+        func normalized(_ r: CustomRoutine) -> CustomRoutine {
+            var r = r
+            for i in r.exercises.indices { r.exercises[i].position = i + 1 }
+            return r
+        }
+        return normalized(draft) != normalized(original)
+    }
 
     private func save() {
         renumberPositions()

@@ -9,6 +9,12 @@ import SwiftUI
 import UIKit
 
 extension LogScreen {
+    /// A set the user asked to delete, held until they confirm.
+    struct PendingSetDelete: Equatable {
+        let exIdx: Int
+        let setIdx: Int
+    }
+
     // MARK: - Set row
 
     @ViewBuilder
@@ -126,6 +132,7 @@ extension LogScreen {
             if set.done {
                 Button("Edit set") { workout.reopenSet(exIdx: exIdx, setIdx: setIdx) }
             }
+            Button("Delete set") { pendingSetDelete = PendingSetDelete(exIdx: exIdx, setIdx: setIdx) }
         }
         .contextMenu {
             if set.done {
@@ -160,7 +167,7 @@ extension LogScreen {
                 Label("Set type · \(set.setType.label)", systemImage: set.setType.symbol)
             }
             Button(role: .destructive) {
-                deleteSet(exIdx: exIdx, setIdx: setIdx)
+                pendingSetDelete = PendingSetDelete(exIdx: exIdx, setIdx: setIdx)
             } label: {
                 Label("Delete set", systemImage: "trash")
             }

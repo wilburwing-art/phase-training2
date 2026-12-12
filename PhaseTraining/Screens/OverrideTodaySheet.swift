@@ -40,6 +40,8 @@ struct OverrideTodaySheet: View {
     /// A3 explore log. No search box here: records opens and switches.
     @State private var recorder = ExploreRecorder(surface: .overrideToday)
     @State private var editingRoutine: CustomRoutine? = nil
+    /// Saved workout waiting on the "Delete workout?" alert. nil = no alert.
+    @State private var pendingDelete: CustomRoutine? = nil
 
     var body: some View {
         NavigationStack {
@@ -120,6 +122,18 @@ struct OverrideTodaySheet: View {
         }
         .sheet(item: $editingRoutine) { routine in
             CustomRoutineEditSheet(routine: routine)
+        }
+        // Same wording as the Delete button inside CustomRoutineEditSheet.
+        .alert("Delete workout?",
+               isPresented: Binding(get: { pendingDelete != nil },
+                                    set: { if !$0 { pendingDelete = nil } }),
+               presenting: pendingDelete) { custom in
+            Button("Delete", role: .destructive) {
+                customStore.delete(custom)
+            }
+            Button("Keep", role: .cancel) {}
+        } message: { custom in
+            Text("This removes \"\(custom.name.isEmpty ? "Untitled workout" : custom.name)\" permanently.")
         }
         .onChange(of: editingRoutine) { _, routine in
             if let routine { recorder.opened(.customRoutine, id: routine.id, name: routine.name) }
@@ -210,11 +224,12 @@ struct OverrideTodaySheet: View {
                     Label("Edit", systemImage: "pencil")
                 }
                 Button(role: .destructive) {
-                    customStore.delete(custom)
+                    pendingDelete = custom
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
             }
+            .accessibilityAction(named: "Delete workout") { pendingDelete = custom }
 
             Button {
                 editingRoutine = custom

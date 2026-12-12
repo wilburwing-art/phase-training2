@@ -80,9 +80,10 @@ final class LogFlowTests: XCTestCase {
             "tapping done row should restore TextFields"
         )
 
-        // 5. Delete it via contextMenu
+        // 5. Delete it via contextMenu, then confirm (11d 3.1)
         app.staticTexts["log-set-num-0-1"].press(forDuration: 1.0)
         app.buttons["Delete set"].tap()
+        confirmDeleteSet(app)
 
         // 6. Add a fresh exercise via "+ Add exercise"
         let addBtn = app.buttons["log-add-exercise"]
@@ -430,6 +431,14 @@ final class LogFlowTests: XCTestCase {
 
     // MARK: - 7. Delete logged set
 
+    /// The menu's "Delete set" opens a "Delete set?" alert (11d 3.1); the set
+    /// goes only after its Delete button.
+    private func confirmDeleteSet(_ app: XCUIApplication) {
+        let confirm = app.alerts["Delete set?"].buttons["Delete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete set should ask before deleting")
+        confirm.tap()
+    }
+
     func testDeleteSetRenumbers() throws {
         let app = launchInLog()
         // Bench has sets 1, 2, 3. Delete set 2.
@@ -442,6 +451,7 @@ final class LogFlowTests: XCTestCase {
         let settled = NSPredicate(format: "isHittable == true")
         wait(for: [XCTNSPredicateExpectation(predicate: settled, object: delete)], timeout: 3)
         delete.tap()
+        confirmDeleteSet(app)
         // After delete, the row at idx 1 should be the former set 3 (now num=2).
         let setNum1 = app.staticTexts["log-set-num-0-1"]
         XCTAssertTrue(setNum1.waitForExistence(timeout: 2))
@@ -469,6 +479,7 @@ final class LogFlowTests: XCTestCase {
         // Delete that set.
         app.staticTexts["log-set-num-2-0"].press(forDuration: 1.0)
         app.buttons["Delete set"].tap()
+        confirmDeleteSet(app)
         // Rest card should be gone (anchored to a row that no longer exists).
         XCTAssertFalse(app.buttons["log-rest-add15"].exists,
                        "deleting the resting set should clear the rest card")

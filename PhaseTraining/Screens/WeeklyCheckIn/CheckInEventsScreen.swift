@@ -5,8 +5,8 @@
 //
 // UI: a row of date chips covering the 7 days the planner will operate over
 // (NEXT week's start … +6 — this flow plans next week, not the current one). Tap a date → EventEditorSheet → save lands in
-// draft.events. The list below shows everything currently in the draft with
-// swipe-to-delete.
+// draft.events. The list below shows everything currently in the draft, each
+// with a trash button that asks before removing.
 
 import SwiftUI
 
@@ -27,6 +27,8 @@ struct CheckInEventsScreen: View {
     /// B3 — result line under the calendar button; nil until the first tap.
     @State private var calendarNote: String? = nil
     @State private var readingCalendar = false
+    /// Event waiting on the "Remove event?" alert. nil = no alert.
+    @State private var pendingDelete: WeekEvent? = nil
 
     var body: some View {
         CheckInScaffold(
@@ -61,6 +63,17 @@ struct CheckInEventsScreen: View {
                 }
                 draft.events.append(event)
             }
+        }
+        .alert("Remove event?",
+               isPresented: Binding(get: { pendingDelete != nil },
+                                    set: { if !$0 { pendingDelete = nil } }),
+               presenting: pendingDelete) { event in
+            Button("Remove", role: .destructive) {
+                draft.events.removeAll { $0.id == event.id }
+            }
+            Button("Keep", role: .cancel) {}
+        } message: { event in
+            Text("\(event.title) on \(formattedDate(event.date)) comes off next week's plan.")
         }
     }
 
@@ -194,7 +207,7 @@ struct CheckInEventsScreen: View {
             }
             Spacer(minLength: 8)
             Button {
-                draft.events.removeAll { $0.id == event.id }
+                pendingDelete = event
             } label: {
                 Image(systemName: "trash")
                     .scaledSystemFont(14, weight: .medium, within: 32)
