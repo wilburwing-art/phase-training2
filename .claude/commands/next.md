@@ -38,6 +38,8 @@ A `pages-build-deployment` failure is red too: read
   in `gh run view <id> --log` (a skipped unit job does not count), tick it, commit, and end with
   `NEXT_STATUS: done`. That is this session's item. Push runs on main
   skip the UI suite, so a `PhaseTrainingUITests` class needs a UI run:
+  first run `gh run list -b main -w test -e workflow_dispatch -L 1 --json databaseId,headSha,status`;
+  if that run is queued or in_progress on this commit or later, wait on it. Otherwise
   start one with `gh workflow run test.yml --ref main -f ui_class=<Class>`
   (one class, one runner; `-f ui=true` runs every shard), find it
   with `gh run list -b main -w test -e workflow_dispatch -L 1`, wait on it
