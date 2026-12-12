@@ -976,7 +976,8 @@ final class PlanStore: ObservableObject {
     /// stays the same session. Skips past days, saved-workout days and any
     /// active session. A test-week day keeps its test unless the tested
     /// lift's prime mover is now blocked; then it gets the day's deload
-    /// workout back (user model 3.6).
+    /// workout back (user model 3.6) and the lift moves to a later day that
+    /// carries it (3.7).
     func applyRecovery(memory: TrainingMemory, today: Date = Date()) {
         guard var plan = plan, sessionStore?.active == nil else { return }
         let cal = Calendar.current
@@ -985,6 +986,7 @@ final class PlanStore: ObservableObject {
         let recentIds = recentPicks?.recentlyPickedIds() ?? []
         var context: GeneratorContext?
         var changed = false
+        var droppedTestDates: Set<Date> = []
         for idx in liftIdx {
             let day = plan.days[idx]
             let testLift = day.routineId.flatMap(TestWeek.lift(forRoutineId:))
@@ -1017,6 +1019,7 @@ final class PlanStore: ObservableObject {
                 plan.days[idx].generatedWorkout = workout
                 plan.days[idx].title = workout.title
                 plan.days[idx].routineId = nil
+                droppedTestDates.insert(day.date)
                 changed = true
                 continue
             }
@@ -1036,6 +1039,30 @@ final class PlanStore: ObservableObject {
             plan.days[idx].generatedWorkout = workout
             plan.days[idx].title = workout.title
             changed = true
+        }
+        if !droppedTestDates.isEmpty {
+            // User model 3.7: the dropped lift moves to a later day that
+            // carries it. Lifts still tested anywhere in the week stay
+            // tested once, and a sore day takes no other test this pass.
+            let ctx = context ?? .empty
+            let profile = DemographicProfile.from(memory)
+            let stillTested = Set(plan.days.compactMap {
+                $0.routineId.flatMap(TestWeek.lift(forRoutineId:))
+            })
+            let moved = TestWeek.apply(
+                to: plan, overrides: overrides,
+                sessions: sessionStore?.savedSessions ?? [],
+                alreadyTested: stillTested, from: todayStart
+            ) { routineId, day in
+                guard !droppedTestDates.contains(day.date) else { return nil }
+                let blocked = MuscleRecovery.status(on: day.date, exposures: ctx.muscleExposures,
+                                                    soreness: memory.soreness, feedback: memory.feedback,
+                                                    now: today).blocked
+                return TestWeek.workout(routineId: routineId, memory: memory, context: ctx,
+                                        focus: day.generatedWorkout?.focus ?? .fullBodyA,
+                                        profile: profile, blockedBuckets: blocked)
+            }
+            plan = moved
         }
         guard changed else { return }
         self.plan = plan

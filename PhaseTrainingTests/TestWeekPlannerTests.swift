@@ -233,6 +233,48 @@ final class TestWeekPlannerTests: XCTestCase {
         XCTAssertNil(out.days[0].routineId)
     }
 
+    func test_apply_alreadyTestedBlocksThatLift() {
+        let week = plan([
+            liftDay(0, "A", ["Barbell Back Squat", "Barbell Bench Press"]),
+            liftDay(2, "B", ["Barbell Back Squat"]),
+        ])
+        let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
+                                 sessions: [], alreadyTested: [.squat], build: fakeBuild)
+        XCTAssertEqual(testedLift(out.days[0]), .bench)
+        XCTAssertNil(testedLift(out.days[1]))
+        XCTAssertEqual(out.days[1].generatedWorkout, week.days[1].generatedWorkout)
+    }
+
+    func test_apply_fromLeavesEarlierDaysUntouched() {
+        let week = plan([
+            liftDay(0, "A", ["Barbell Back Squat"]),
+            liftDay(2, "B", ["Barbell Back Squat"]),
+        ])
+        let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
+                                 sessions: [], from: day(1).addingTimeInterval(3_600), build: fakeBuild)
+        XCTAssertEqual(out.days[0].generatedWorkout, week.days[0].generatedWorkout)
+        XCTAssertNil(out.days[0].routineId)
+        XCTAssertEqual(testedLift(out.days[1]), .squat)
+    }
+
+    func test_apply_dayServingATestKeepsIt() throws {
+        let week = plan([
+            liftDay(0, "A", ["Barbell Back Squat", "Barbell Bench Press"]),
+            liftDay(2, "B", ["Barbell Back Squat", "Barbell Bench Press"]),
+        ])
+        let first = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
+                                   sessions: [], build: fakeBuild)
+        XCTAssertEqual(testedLift(first.days[0]), .squat)
+        // A second pass with nothing seeded must not retest or replace it.
+        var calls = 0
+        let again = TestWeek.apply(to: first, overrides: WeekOverrides(weekStart: monday(0)),
+                                   sessions: []) { id, d in calls += 1; return self.fakeBuild(id, d) }
+        XCTAssertEqual(again.days[0], first.days[0])
+        XCTAssertEqual(testedLift(again.days[0]), .squat)
+        XCTAssertEqual(testedLift(again.days[1]), .bench)
+        XCTAssertEqual(calls, 0)
+    }
+
     // MARK: - deadliftSlug
 
     func test_deadliftSlug_trapBarLoggedMostRecently() {
@@ -316,9 +358,9 @@ final class TestWeekPlannerTests: XCTestCase {
 
     /// Alpine skiing off-season on a full gym: the season engine's lift days
     /// carry barbell main lifts.
-    private func storeMemory(optIn: Bool) -> TrainingMemory {
+    private func storeMemory(optIn: Bool, sport: String = "alpine-skiing") -> TrainingMemory {
         var m = TrainingMemory()
-        m.primarySport = Sport.resolve(slug: "alpine-skiing")
+        m.primarySport = Sport.resolve(slug: sport)
         m.seasonsBySport = [m.primarySport!: .offSeason]
         m.equipment = [.fullGym]
         m.experience = .intermediate
@@ -449,6 +491,44 @@ final class TestWeekPlannerTests: XCTestCase {
         for d in otherTests {
             XCTAssertEqual(after.days.first { $0.id == d.id }?.routineId, d.routineId, d.title)
         }
+    }
+
+    /// User model 3.7: the squat test dropped by sore legs moves to the next
+    /// lift day whose deload workout carries a squat. The sore day serves no
+    /// test and each lift is tested at most once.
+    /// Alpine skiing puts its one squat on the last lift day at any lift-day
+    /// count, so no later squat day exists. Cycling carries a squat on two.
+    private static let moveFixtureSport = "cycling"
+
+    func test_applyRecovery_soreLegsMoveTheSquatTestToTheNextSquatDay() throws {
+        let tested = makeStore()
+        let week = tested.generate(from: storeMemory(optIn: true, sport: Self.moveFixtureSport), today: monday(0))
+        let squatDay = try XCTUnwrap(week.days.first { testedLift($0) == .squat },
+                                     "fixture week serves no squat test")
+        let plainStore = makeStore()
+        let plainWeek = plainStore.generate(from: storeMemory(optIn: false, sport: Self.moveFixtureSport), today: monday(0))
+        let target = try XCTUnwrap(
+            plainWeek.days.filter { d in
+                d.kind == .lift && d.date > squatDay.date && d.routineId == nil
+                    && d.generatedWorkout?.exercises.contains { StrengthRateFit.mainLift(named: $0.name) == .squat } == true
+            }.min { $0.date < $1.date },
+            "fixture has no later lift day whose deload workout carries a squat: \(plainWeek.days.map { "\($0.kind) \($0.generatedWorkout?.exercises.map(\.name) ?? [])" })")
+        let targetWeekDay = try XCTUnwrap(week.days.first { cal.isDate($0.date, inSameDayAs: target.date) })
+        XCTAssertNil(targetWeekDay.routineId.flatMap(TestWeek.lift(forRoutineId:)).flatMap { $0 == .squat ? $0 : nil },
+                     "the target day already tests the squat")
+
+        var m = storeMemory(optIn: true, sport: Self.moveFixtureSport)
+        m.soreness = [SorenessEntry(date: cal.startOfDay(for: squatDay.date).addingTimeInterval(7 * 3_600),
+                                    soreness: "high", areas: ["quads", "glutes", "hamstrings"])]
+        tested.applyRecovery(memory: m, today: monday(0))
+
+        let after = try XCTUnwrap(tested.plan)
+        let sore = try XCTUnwrap(after.days.first { cal.isDate($0.date, inSameDayAs: squatDay.date) })
+        XCTAssertNil(sore.routineId.flatMap(TestWeek.lift(forRoutineId:)), "sore day still serves a test")
+        let moved = try XCTUnwrap(after.days.first { cal.isDate($0.date, inSameDayAs: target.date) })
+        XCTAssertEqual(testedLift(moved), .squat, "squat test did not move to \(moved.title)")
+        let lifts = after.days.compactMap(testedLift)
+        XCTAssertEqual(lifts.count, Set(lifts).count, "a lift tested twice: \(lifts)")
     }
 
     func test_store_notOptedIn_appliesPlainDeload() {

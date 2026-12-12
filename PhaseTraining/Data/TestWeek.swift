@@ -75,16 +75,25 @@ enum TestWeek {
     /// it (no picked routine, no saved workout). A day with no untested main
     /// lift, or whose build comes back nil or without the lift (an injury or
     /// equipment filter changed it), keeps its deload workout.
+    ///
+    /// `alreadyTested` seeds the tested set, so a re-run after a check-in does
+    /// not test a lift the week already serves. `from` skips days that start
+    /// before its start of day. A day already serving a test routine keeps it.
     static func apply(to plan: WeekPlan,
                       overrides: WeekOverrides,
                       sessions: [SavedSession],
+                      alreadyTested: Set<Lift> = [],
+                      from: Date? = nil,
                       build: (_ routineId: Int, _ day: DayPlan) -> GeneratedWorkout?) -> WeekPlan {
         var updated = plan
-        var tested: Set<Lift> = []
+        var tested = alreadyTested
+        let fromStart = from.map { Calendar.current.startOfDay(for: $0) }
         let order = updated.days.indices.sorted { updated.days[$0].date < updated.days[$1].date }
         for idx in order {
             let day = updated.days[idx]
             guard day.kind == .lift, let workout = day.generatedWorkout,
+                  fromStart.map({ Calendar.current.startOfDay(for: day.date) >= $0 }) ?? true,
+                  day.routineId.flatMap(lift(forRoutineId:)) == nil,
                   overrides.override(on: day.date)?.routineId == nil,
                   overrides.customRoutineId(for: day.date) == nil,
                   let found = lift(in: workout, excluding: tested),
