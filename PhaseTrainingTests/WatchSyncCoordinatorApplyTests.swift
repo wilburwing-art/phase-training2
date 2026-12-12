@@ -3,9 +3,9 @@
 // .apply against a real SessionStore (in-memory database, isolated defaults)
 // to catch a result that the reducer produced and the coordinator dropped.
 //
-// The coordinator also activates WCSession.default and prunes MotionStore in
-// its init; neither is stubbable without an app change, and neither reads or
-// writes the stores under test.
+// The coordinator also activates WCSession.default in its init; that is not
+// stubbable without an app change, and it neither reads nor writes the stores
+// under test.
 
 import XCTest
 @testable import PhaseTraining

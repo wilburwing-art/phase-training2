@@ -849,6 +849,7 @@ struct PhaseTrainingApp: App {
                     // The watch link (PLAN-watch.md). Built here rather than as
                     // a @StateObject because it needs the session store.
                     if watchSync == nil { watchSync = WatchSyncCoordinator(store: session, planStore: plan) }
+                    LegacyMotionStore.removeAll()
                     if todayWidget == nil { todayWidget = TodayWidgetPublisher(planStore: plan, store: session) }
                 }
                 .task {

@@ -49,6 +49,21 @@ final class EraseAllDataTests: XCTestCase {
                       "custom routines live in SQLite and must be gone after a full wipe")
     }
 
+    /// Builds before 11d 4.5 stored watch motion under Application
+    /// Support/Motion; erase must remove what they left behind.
+    func test_wipeAllUserData_removesLegacyMotionDirectory() throws {
+        let root = LegacyMotionStore.defaultRoot()
+        let session = root.appendingPathComponent("pt-session-1", isDirectory: true)
+        try FileManager.default.createDirectory(at: session, withIntermediateDirectories: true)
+        try Data("motion".utf8).write(to: session.appendingPathComponent("gex-57-set1.ptmotion"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.path))
+
+        MemoryStore.wipeAllUserData(defaults: freshDefaults("motion"), userDB: UserDatabase(path: ":memory:"))
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path),
+                       "the legacy motion directory should be gone after a full wipe")
+    }
+
     func test_userDatabaseWipeAll_clearsRoutines() {
         let db = UserDatabase(path: ":memory:")
         db.save(CustomRoutine(id: "r1", name: "A", exercises: [], createdAt: Date()))
