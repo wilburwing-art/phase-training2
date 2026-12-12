@@ -12,7 +12,9 @@
 // converted, each open and conversion stamped with the query in force then.
 //
 // On device only, in UserDatabase (`explore_sessions`, migration v2), pruned
-// to 90 days, cleared by wipeAll(), not in backups. Nothing reads it yet (A4).
+// to 90 days, cleared by wipeAll(), not in backups. Readers: PatternEngine (opens),
+// SignalsReadout (counts), and ExercisePickerSheet's empty-box order
+// (picker conversions, via ExerciseSearch.pickerConversionCounts).
 
 import Foundation
 

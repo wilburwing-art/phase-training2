@@ -128,19 +128,43 @@ enum ExerciseSearch {
     }
 
     /// Browse order for an EMPTY search box: exercises the user has chosen
-    /// before (positive affinity, mostly from swaps) float to the top, highest
-    /// first. Stable, so ties keep catalog order. A typed query never goes
-    /// through this: relevance beats preference once the user names something.
+    /// before float to the top, highest first. The score is the exercise's
+    /// affinity (mostly from swaps) plus its picker conversions (see
+    /// `pickerConversionCounts`), floored at zero, so a disliked exercise
+    /// needs more picks than its dislike to rise. Stable, so ties keep catalog
+    /// order. A typed query never goes through this: relevance beats
+    /// preference once the user names something.
     static func preferenceOrdered(_ exercises: [Exercise],
-                                  affinities: [String: Int]) -> [Exercise] {
+                                  affinities: [String: Int],
+                                  conversions: [Int: Int] = [:]) -> [Exercise] {
         let scores = AthleteState.lowercasedAffinities(affinities)
-        guard scores.values.contains(where: { $0 > 0 }) else { return exercises }
-        return exercises.enumerated().sorted { l, r in
-            let ls = max(0, scores[l.element.name.lowercased()] ?? 0)
-            let rs = max(0, scores[r.element.name.lowercased()] ?? 0)
-            if ls != rs { return ls > rs }
+        func score(_ ex: Exercise) -> Int {
+            max(0, (scores[ex.name.lowercased()] ?? 0) + (conversions[ex.id] ?? 0))
+        }
+        let ranked = exercises.map { ($0, score($0)) }
+        guard ranked.contains(where: { $0.1 > 0 }) else { return exercises }
+        return ranked.enumerated().sorted { l, r in
+            if l.element.1 != r.element.1 { return l.element.1 > r.element.1 }
             return l.offset < r.offset
-        }.map(\.element)
+        }.map(\.element.0)
+    }
+
+    /// Exercise id -> number of explore visits in which the user picked it in
+    /// an exercise picker (swap in, add to a session, add to a routine). One
+    /// count per visit per exercise. Import matching is left out: it names
+    /// what the user already did elsewhere, so it says nothing about what
+    /// they would pick here.
+    static func pickerConversionCounts(_ sessions: [ExploreSession]) -> [Int: Int] {
+        let kinds: Set<ExploreConversionKind> = [.swapIn, .addToSession, .addToRoutine]
+        var counts: [Int: Int] = [:]
+        for session in sessions {
+            let ids = Set(session.conversions.compactMap { c -> Int? in
+                guard c.itemKind == .exercise, kinds.contains(c.kind) else { return nil }
+                return Int(c.id)
+            })
+            for id in ids { counts[id, default: 0] += 1 }
+        }
+        return counts
     }
 
     /// Does this filter set actually remove rows? `hideOtherSports` only does

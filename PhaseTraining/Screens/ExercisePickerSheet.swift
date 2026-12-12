@@ -51,6 +51,9 @@ struct ExercisePickerSheet: View {
     /// banner tells the user, so results outside the visible filter chips
     /// don't look like a bug.
     @State private var broadenedPastFilters = false
+    /// Past picker picks per exercise id from the explore log (90-day
+    /// retention), read once per sheet. Weights the empty-box browse order.
+    @State private var conversionCounts: [Int: Int] = [:]
 
     private struct CreateRequest: Identifiable {
         let name: String
@@ -98,7 +101,8 @@ struct ExercisePickerSheet: View {
         )
         results = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? ExerciseSearch.preferenceOrdered(outcome.exercises,
-                                               affinities: memoryStore.memory.exerciseAffinities)
+                                               affinities: memoryStore.memory.exerciseAffinities,
+                                               conversions: conversionCounts)
             : outcome.exercises
         broadenedPastFilters = outcome.broadenedPastFilters
         recorder.query(query, results: results.count, tier: outcome.tier?.rawValue,
@@ -166,6 +170,8 @@ struct ExercisePickerSheet: View {
         .presentationBackground(Color.bg)
         .onAppear {
             filters = initialFilters
+            conversionCounts = ExerciseSearch.pickerConversionCounts(
+                UserDatabase.defaultStore().listExploreSessions())
             reloadResults()
         }
         .onChange(of: query) { _, _ in reloadResults() }

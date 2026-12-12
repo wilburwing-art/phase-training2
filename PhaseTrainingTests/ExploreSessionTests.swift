@@ -181,4 +181,52 @@ final class ExploreSessionTests: XCTestCase {
         XCTAssertEqual(reopened.listExploreSessions().count, 1)
         XCTAssertEqual(reopened.withLock { reopened.countLocked(table: "user_routines") }, 1)
     }
+
+    // MARK: - Reader: picker browse order (11d 6.3)
+
+    private func pickVisit(_ picks: [(ExploreConversionKind, ExploreItemKind, Int)]) -> ExploreSession {
+        ExploreSession(surface: .exercisePicker, startedAt: clock, endedAt: clock,
+                       conversions: picks.map { ExploreConversion(kind: $0.0, itemKind: $0.1, id: String($0.2),
+                                                                  name: "x", query: nil, at: clock) })
+    }
+
+    func test_pickerConversionCounts_onePerVisit_andSkipsImportsAndRoutines() {
+        let counts = ExerciseSearch.pickerConversionCounts([
+            pickVisit([(.swapIn, .exercise, 5), (.addToSession, .exercise, 5)]),
+            pickVisit([(.addToRoutine, .exercise, 5), (.matchImport, .exercise, 9)]),
+            pickVisit([(.startRoutine, .routine, 7), (.addToSession, .exercise, 6)]),
+        ])
+        XCTAssertEqual(counts, [5: 2, 6: 1])
+    }
+
+    func test_preferenceOrdered_convertedExerciseComesFirst() {
+        let all = CoachDatabase.shared.searchExercises(
+            search: nil, muscleSlugs: [], patternSlugs: [], modality: nil, difficulty: nil,
+            environment: nil, compoundOnly: nil, userSportSlugs: []).exercises
+        guard all.count > 10 else {
+            return XCTFail("catalog returned \(all.count) exercises; see CatalogAvailabilityTests")
+        }
+        let converted = all[9], liked = all[4], disliked = all[2]
+        let counts = ExerciseSearch.pickerConversionCounts([
+            pickVisit([(.addToSession, .exercise, converted.id)]),
+            pickVisit([(.addToRoutine, .exercise, converted.id)]),
+            pickVisit([(.swapIn, .exercise, disliked.id)]),
+        ])
+        let out = ExerciseSearch.preferenceOrdered(
+            all, affinities: [liked.name: 1, disliked.name: -3], conversions: counts)
+        XCTAssertEqual(out[0].id, converted.id, "two picker picks outrank one affinity point")
+        XCTAssertEqual(out[1].id, liked.id)
+        XCTAssertEqual(out.count, all.count)
+        let rest = out.dropFirst(2).map(\.id)
+        XCTAssertEqual(rest, all.map(\.id).filter { $0 != converted.id && $0 != liked.id },
+                       "a disliked exercise with one pick stays in catalog order")
+    }
+
+    func test_preferenceOrdered_noSignal_keepsCatalogOrder() {
+        let all = CoachDatabase.shared.searchExercises(
+            search: nil, muscleSlugs: [], patternSlugs: [], modality: nil, difficulty: nil,
+            environment: nil, compoundOnly: nil, userSportSlugs: []).exercises
+        XCTAssertEqual(ExerciseSearch.preferenceOrdered(all, affinities: [:], conversions: [:]).map(\.id),
+                       all.map(\.id))
+    }
 }
