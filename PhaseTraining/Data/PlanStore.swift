@@ -20,8 +20,8 @@
 //                                          subscription, PlanEdit pipeline
 //                                          (propose / apply / applyWorkoutDiff),
 //                                          drag-drop swap, drift detection,
-//                                          targeted regeneration (consolidateWeek* /
-//                                          migrateIfStale)
+//                                          targeted regeneration (migrateIfStale /
+//                                          applyRecovery)
 //   PlanStore+Generation.swift             weekly generate, custom-routine
 //                                          composition, generator-context build
 //   PlanStore+History.swift                rollover snapshots + "typical week"
@@ -49,10 +49,9 @@
 //      refinedByLLMAt stamp. That exclusion is the anti-clobber guard:
 //      removing it resurrects the "my edit silently reverts 5-10 s later"
 //      bug (phase-training-llm-refinement-clobbers-edits).
-//   4. consolidateWeekDetailed returns a ConsolidationDecline (nil = applied);
-//      consolidateWeek wraps it to keep the original Bool contract. Both use
-//      direct mutation + savePlan — the PlanEdit seam has no set-workout op,
-//      so day-content replacement must go through this pattern.
+//   4. The PlanEdit seam has no set-workout op, so day-content replacement
+//      (applyRecovery, the Today workout switch) goes through direct
+//      mutation + savePlan.
 
 import Foundation
 import Combine
@@ -92,10 +91,6 @@ final class PlanStore: ObservableObject {
     /// PR 8 — weekStart we last computed reshuffleCount against.
     /// When the active week changes, counter resets to 0.
     static let reshuffleWeekKey = "pt_reshuffle_week"
-    /// D3 — week-consolidation counter + the weekStart it's tagged against
-    /// (resets on rollover, same as the reshuffle counter). Capped at 1/week.
-    static let consolidationCountKey = "pt_consolidation_count"
-    static let consolidationWeekKey = "pt_consolidation_week"
     /// PR 9 — log of abandoned workouts (Stop early, <70% completion).
     /// Same rolling window + dedupe semantics as missedWorkoutsKey.
     static let abandonedWorkoutsKey = "pt_abandoned_workouts"
@@ -181,10 +176,6 @@ final class PlanStore: ObservableObject {
     /// applied in the current week. Resets on weekly rollover.
     /// Spec §3 rule 5 caps at 2/week.
     @Published var midWeekReshuffleCount: Int
-    /// D3 — count of week consolidations applied in the current week.
-    /// Resets on weekly rollover. Capped at 1/week (its own budget, separate
-    /// from the 2/week reshuffle cap — consolidation is a bigger change).
-    @Published var midWeekConsolidationCount: Int
 
     /// Variety memory. Wired up post-init by the App so PlanStore can stay
     /// instantiable with a single defaults param (tests, previews) while
@@ -282,12 +273,6 @@ final class PlanStore: ObservableObject {
             self.midWeekReshuffleCount = defaults.integer(forKey: Self.reshuffleCountKey)
         } else {
             self.midWeekReshuffleCount = 0
-        }
-        if let savedWeek = defaults.object(forKey: Self.consolidationWeekKey) as? Date,
-           Calendar.current.isDate(savedWeek, inSameDayAs: thisWeekStart) {
-            self.midWeekConsolidationCount = defaults.integer(forKey: Self.consolidationCountKey)
-        } else {
-            self.midWeekConsolidationCount = 0
         }
         // PR 9: load the abandonment log. Same 90-day window as misses.
         self.abandonedWorkouts = Self.loadAbandonedWorkouts(defaults, today: today)
@@ -490,10 +475,6 @@ final class PlanStore: ObservableObject {
     /// missed + abandoned events combined.
     static let weeklyReshuffleCap = 2
 
-    /// D3 — cap week consolidations at 1/week. Own budget, separate from the
-    /// reshuffle cap, since collapsing the week is a bigger structural change.
-    static let weeklyConsolidationCap = 1
-
     /// Wipe everything — dev / "Start over" flows.
     func clear() {
         cancelStrengthFit()
@@ -506,7 +487,6 @@ final class PlanStore: ObservableObject {
         dayOutcomes = []
         sessionPlaces = []
         midWeekReshuffleCount = 0
-        midWeekConsolidationCount = 0
         // A staged next week from before the erase would otherwise be
         // promoted into the fresh install on the next foreground.
         pendingPlan = nil
@@ -524,8 +504,6 @@ final class PlanStore: ObservableObject {
         defaults.removeObject(forKey: Self.lastDeloadWeekKey)
         defaults.removeObject(forKey: Self.reshuffleCountKey)
         defaults.removeObject(forKey: Self.reshuffleWeekKey)
-        defaults.removeObject(forKey: Self.consolidationCountKey)
-        defaults.removeObject(forKey: Self.consolidationWeekKey)
     }
 
     // MARK: - PlanEdit pipeline (Wilbur's phase 11)
@@ -834,96 +812,6 @@ final class PlanStore: ObservableObject {
 
     // MARK: - Targeted regeneration (Phase 15c)
     //
-
-    /// Which constraint blocked `consolidateWeek` from applying. Threaded to
-    /// the Today no-op alert so the user sees why the week couldn't absorb
-    /// the missed work.
-    enum ConsolidationDecline {
-        /// The 1/week consolidation budget is already spent.
-        case weeklyCapMet
-        /// Fewer than 2 future unprotected lift days — nothing to merge down.
-        case notEnoughLiftDays
-        /// A remaining day's focus couldn't be recovered, so merging would
-        /// risk dropping coverage.
-        case unrecoverableFocus
-    }
-
-    /// D3 — consolidate the remaining week onto fewer lift days after a missed
-    /// workout the reshuffle engine couldn't place (gated upstream by
-    /// `MissedWorkoutAutopilot.shouldOfferConsolidation`). Returns true when
-    /// it applied. Thin wrapper over `consolidateWeekDetailed` for callers
-    /// that don't need the no-op reason.
-    @discardableResult
-    func consolidateWeek(memory: TrainingMemory,
-                         today: Date = Date(),
-                         calendar: Calendar = .current) -> Bool {
-        consolidateWeekDetailed(memory: memory, today: today, calendar: calendar) == nil
-    }
-
-    /// Drops one future lift day and grafts its focus onto a survivor: the
-    /// today-onward lift days are re-planned to N-1 via `WeekConsolidator`,
-    /// each survivor is regenerated as a (possibly merged) workout via
-    /// `WorkoutGenerator.generateConsolidated`, and the surplus day drops to
-    /// rest. Direct-mutation + savePlan, mirroring `consolidateWeek` (the
-    /// `PlanEdit` seam has no set-workout op). Gated by the 1/week cap.
-    /// Returns nil when it applied, else the constraint that blocked it.
-    func consolidateWeekDetailed(memory: TrainingMemory,
-                                 today: Date = Date(),
-                                 calendar: Calendar = .current) -> ConsolidationDecline? {
-        guard midWeekConsolidationCount < Self.weeklyConsolidationCap else { return .weeklyCapMet }
-        guard var plan = plan else { return .notEnoughLiftDays }
-        let todayStart = calendar.startOfDay(for: today)
-
-        // Future lift days (today onward, unprotected), in date order.
-        let futureLiftIdx = plan.days.indices
-            .filter { plan.days[$0].kind == .lift
-                && calendar.startOfDay(for: plan.days[$0].date) >= todayStart
-                && !plan.days[$0].protected }
-            .sorted { plan.days[$0].date < plan.days[$1].date }
-        guard futureLiftIdx.count >= 2 else { return .notEnoughLiftDays }   // need ≥2 to drop one
-
-        // Recover each day's actual focus (persisted on the workout). Bail if
-        // any is missing — re-deriving would risk era-splitPreference drift.
-        let focuses = futureLiftIdx.compactMap { plan.days[$0].generatedWorkout?.focus }
-        guard focuses.count == futureLiftIdx.count else { return .unrecoverableFocus }
-
-        let target = futureLiftIdx.count - 1
-        let consolidated = WeekConsolidator.consolidate(focuses, to: target)
-        guard consolidated.count == target else { return .unrecoverableFocus }
-
-        let profile = DemographicProfile.from(memory)
-        let recentIds = recentPicks?.recentlyPickedIds() ?? []
-        let context = buildGeneratorContext(memory: memory, today: today)
-
-        // First `target` future lift days take the (merged) consolidated workouts.
-        for (i, cday) in consolidated.enumerated() {
-            let dayIdx = futureLiftIdx[i]
-            let seed = "\(memory.planInputsHash)-consolidate-\(i)"
-            let workout = WorkoutGenerator.generateConsolidated(
-                cday, liftIndex: i, totalLifts: target, memory: memory,
-                profile: profile, hashSeed: seed, recentlyPicked: recentIds,
-                context: context, date: plan.days[dayIdx].date)
-            plan.days[dayIdx].generatedWorkout = workout
-            plan.days[dayIdx].title = workout.title
-            plan.days[dayIdx].routineId = nil
-            plan.days[dayIdx].generatedReason = workout.provenance
-        }
-        // Surplus future lift day(s) → rest.
-        for j in target..<futureLiftIdx.count {
-            let dayIdx = futureLiftIdx[j]
-            plan.days[dayIdx].kind = .rest
-            plan.days[dayIdx].generatedWorkout = nil
-            plan.days[dayIdx].title = "Rest"
-            plan.days[dayIdx].routineId = nil
-            plan.days[dayIdx].generatedReason = nil
-        }
-
-        self.plan = plan
-        savePlan()
-        midWeekConsolidationCount += 1
-        saveConsolidationCount(now: today)
-        return nil
-    }
 
     /// One-shot schema migration for users upgrading from build ≤35 whose
     /// saved plan was composed by the old routine-picker (DayPlan has

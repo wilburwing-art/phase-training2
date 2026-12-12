@@ -50,27 +50,6 @@ extension PlanStore {
         return propose(edits, reasoning: "Missed workout, moved to keep coverage")
     }
 
-    /// D3 — whether the missed-workout banner should offer a CONSOLIDATE option
-    /// (vs the reshuffle / drop affordance). True only when the autopilot says
-    /// reshuffle found no clean slot for a non-budget reason, the 1/week
-    /// consolidation cap has room, AND there are ≥2 future lift days with a
-    /// recoverable focus to actually reduce (so `consolidateWeek` would apply).
-    func shouldOfferConsolidation(missedDate: Date, now: Date = Date()) -> Bool {
-        guard let plan else { return false }
-        guard midWeekConsolidationCount < Self.weeklyConsolidationCap else { return false }
-        let remainingReshuffleBudget = max(0, Self.weeklyReshuffleCap - midWeekReshuffleCount)
-        guard MissedWorkoutAutopilot.shouldOfferConsolidation(
-            missedDate: missedDate, plan: plan, overrides: overrides,
-            remainingBudget: remainingReshuffleBudget, now: now) else { return false }
-        let cal = Calendar.current
-        let todayStart = cal.startOfDay(for: now)
-        let futureLifts = plan.days.filter {
-            $0.kind == .lift && cal.startOfDay(for: $0.date) >= todayStart
-                && !$0.protected && $0.generatedWorkout?.focus != nil
-        }
-        return futureLifts.count >= 2
-    }
-
     /// Resolve every pending missed LIFT day without a tap (user model 2.2).
     /// Each miss, oldest first, is re-proposed against the plan as the
     /// previous move left it. A proposal is applied; no proposal (drop rule,
@@ -268,22 +247,6 @@ extension PlanStore {
         midWeekReshuffleCount += 1
         saveReshuffleCount(now: now)
         return entry
-    }
-
-    /// Consolidate the week around a missed day and log the miss by what
-    /// actually happened: `.consolidated` when the fold succeeded, `.dropped`
-    /// when it declined. Returns the decline reason, nil on success.
-    @discardableResult
-    func consolidateMissed(date: Date, memory: TrainingMemory,
-                           now: Date = Date()) -> ConsolidationDecline? {
-        guard let day = plan?.days.first(where: {
-            Calendar.current.isDate($0.date, inSameDayAs: date)
-        }) else { return nil }
-        let (kind, title, dayDate) = (day.kind, day.title, day.date)
-        let decline = consolidateWeekDetailed(memory: memory, today: now)
-        recordMiss(date: dayDate, kind: kind, title: title,
-                   resolution: decline == nil ? .consolidated : .dropped, now: now)
-        return decline
     }
 
     /// Persist a MissedWorkoutEntry. Removes any existing entry for

@@ -147,10 +147,10 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
         XCTAssertEqual(store.midWeekReshuffleCount, 0)
     }
 
-    // MARK: - Consolidation apply (D3)
+    // MARK: - Missed-workout seed week and the legacy `.consolidated` resolution
 
     /// A lift day carrying an explicit persisted focus (makePlan leaves focus
-    /// nil, which consolidateWeek can't recover).
+    /// nil).
     private func focusedLiftDay(_ offset: Int, _ focus: WorkoutFocus) -> DayPlan {
         let cal = Calendar.current
         return DayPlan(
@@ -175,25 +175,10 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
         return m
     }
 
-    func test_consolidateWeek_dropsOneLiftDayAndMerges() {
-        let mon = monday()
-        let store = freshStore(today: mon)
-        store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "consol-stub-\(UUID())")!)
-        let days = [focusedLiftDay(0, .push), restDay(1), focusedLiftDay(2, .pull),
-                    restDay(3), focusedLiftDay(4, .legs), restDay(5), restDay(6)]
-        store.setPlan(WeekPlan(days: days, generatedAt: Date(), inputsHash: "test"))
-
-        let applied = store.consolidateWeek(memory: hypertrophyMemory(), today: mon)
-        XCTAssertTrue(applied, "3 future lift days → consolidation applies")
-        XCTAssertEqual(store.plan?.days.filter { $0.kind == .lift }.count, 2,
-                       "one future lift day drops to rest")
-        XCTAssertEqual(store.midWeekConsolidationCount, 1)
-    }
-
     /// Reproduces the ConsolidateFlowTests XCUITest seed at the PlanStore level
-    /// (fast): 4 lifts incl a PAST missed push → the banner should offer
-    /// Consolidate. Splits "does the logic offer it" from "does the UI render it".
-    func test_seedScenario_offersConsolidate() {
+    /// (fast): 4 lifts incl a PAST missed push → the push is the only pending
+    /// miss and the reshuffle drop rule finds no slot for it.
+    func test_seedScenario_pendingMissHasNoReshuffleSlot() {
         let mon = monday()
         let store = freshStore(today: mon)
         store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "seed-stub-\(UUID())")!)
@@ -207,27 +192,6 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
 
         XCTAssertNil(store.proposeMissedReshuffle(missedDate: miss.date, now: mon),
                      "GATE 2 — 4-lift week trips the drop rule → reshuffle [] → nil")
-        XCTAssertTrue(store.shouldOfferConsolidation(missedDate: miss.date, now: mon),
-                      "GATE 3 — no clean slot + 3 future focus-tagged lifts → offer consolidate")
-    }
-
-    /// A successful consolidation used to be logged `.dropped`, the same as a
-    /// declined one, so the coach could not tell "folded in" from "could not fit".
-    func test_consolidateMissed_logsConsolidatedOnSuccess_andDroppedOnDecline() {
-        let mon = monday()
-        let store = freshStore(today: mon)
-        store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "consol-log-\(UUID())")!)
-        let days = [focusedLiftDay(-2, .push), restDay(-1), focusedLiftDay(0, .pull),
-                    restDay(1), focusedLiftDay(2, .legs), focusedLiftDay(3, .upper), restDay(4)]
-        store.setPlan(WeekPlan(days: days, generatedAt: Date(), inputsHash: "seed"))
-
-        XCTAssertNil(store.consolidateMissed(date: Calendar.current.date(byAdding: .day, value: -2, to: mon)!, memory: hypertrophyMemory(), now: mon))
-        XCTAssertEqual(store.missedWorkouts.first?.resolution, .consolidated)
-        XCTAssertEqual(store.missedWorkouts.first?.resolution.summary, "folded into the rest of the week")
-
-        // Second attempt hits the 1-a-week cap: logged as dropped, with a reason.
-        XCTAssertEqual(store.consolidateMissed(date: Calendar.current.date(byAdding: .day, value: -2, to: mon)!, memory: hypertrophyMemory(), now: mon), .weeklyCapMet)
-        XCTAssertEqual(store.missedWorkouts.map(\.resolution), [.dropped], "one entry per date, replaced")
     }
 
     func test_consolidatedResolution_roundTripsThroughCoding() throws {
@@ -235,30 +199,6 @@ final class PlanStoreMissedWorkoutTests: XCTestCase {
                                        resolution: .consolidated)
         let back = try JSONDecoder().decode(MissedWorkoutEntry.self, from: JSONEncoder().encode(entry))
         XCTAssertEqual(back.resolution, .consolidated)
-    }
-
-    func test_consolidateWeek_respectsOneWeekCap() {
-        let mon = monday()
-        let store = freshStore(today: mon)
-        store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "consol-stub-\(UUID())")!)
-        let days = [focusedLiftDay(0, .push), restDay(1), focusedLiftDay(2, .pull),
-                    restDay(3), focusedLiftDay(4, .legs), restDay(5), restDay(6)]
-        store.setPlan(WeekPlan(days: days, generatedAt: Date(), inputsHash: "test"))
-
-        XCTAssertTrue(store.consolidateWeek(memory: hypertrophyMemory(), today: mon))
-        XCTAssertFalse(store.consolidateWeek(memory: hypertrophyMemory(), today: mon),
-                       "1/week cap blocks a second consolidation")
-    }
-
-    func test_consolidateWeek_noopWithFewerThanTwoFutureLifts() {
-        let mon = monday()
-        let store = freshStore(today: mon)
-        store.sessionStore = SessionStore(defaults: UserDefaults(suiteName: "consol-stub-\(UUID())")!)
-        let days = [focusedLiftDay(0, .push), restDay(1), restDay(2),
-                    restDay(3), restDay(4), restDay(5), restDay(6)]
-        store.setPlan(WeekPlan(days: days, generatedAt: Date(), inputsHash: "test"))
-        XCTAssertFalse(store.consolidateWeek(memory: hypertrophyMemory(), today: mon),
-                       "need ≥2 future lift days to consolidate")
     }
 
     // MARK: - Typical-week prefill (PR 6 gap)

@@ -48,8 +48,6 @@ final class WorkoutGeneratorTests: XCTestCase {
 
     // MARK: - Rest differentiation (eval-rig Q7)
 
-    // MARK: - Consolidated (merged) day generation (D3)
-
     // MARK: - Profile-driven prescription
 
     /// T2.2 — 70+ programming is differentiated from 55+: lower max session

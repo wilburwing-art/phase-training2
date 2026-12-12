@@ -763,9 +763,8 @@ struct PhaseTrainingApp: App {
 
     /// --seed-missed-consolidation-demo: a week with a PAST missed push day
     /// (no logged session) and 4 total lift days, so the missed-workout
-    /// reshuffle drop-rule fires (≥4 lifts → no clean slot) and the banner
-    /// offers "Consolidate" instead. The 3 future lift days carry a persisted
-    /// `focus` so `consolidateWeek` can recover them and merge down to 2.
+    /// reshuffle drop-rule fires (≥4 lifts → no clean slot). The 3 future
+    /// lift days carry a persisted `focus`.
     private static func seedMissedConsolidationDemo() {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())

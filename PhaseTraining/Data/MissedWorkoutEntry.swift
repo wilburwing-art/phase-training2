@@ -29,10 +29,9 @@ enum MissResolution: Codable, Hashable {
     /// can tell "user chose to skip" from "autopilot couldn't fit it".
     case userDismissed
     /// The missed session's work was folded into the week's remaining lift
-    /// days (`PlanStore.consolidateWeekDetailed`). Until 2026-09-26 this was
-    /// logged as `.dropped`, so the coach could not tell "folded in" from
-    /// "could not fit". Older builds cannot decode this case; it only exists
-    /// in logs written by this build onward.
+    /// days. Written from 2026-09-26 until the consolidation path was removed
+    /// on 2026-12-12; no longer written. Kept so persisted history rows that
+    /// hold "consolidated" still decode.
     case consolidated
 }
 

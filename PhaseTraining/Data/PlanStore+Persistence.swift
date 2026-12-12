@@ -5,10 +5,9 @@
 // Lifecycle (init/reload), generation-context plumbing, PlanEdit/regeneration
 // stay in PlanStore.swift.
 //
-// Access notes from the split: `saveConsolidationCount`, `encoder()` and
-// `decoder()` were `private` when this lived in PlanStore.swift; they're
-// `internal` now because their callers (consolidateWeekDetailed; init /
-// reloadFromDefaults / apply) stayed in the core file. The pt_* key constants
+// Access notes from the split: `encoder()` and `decoder()` were `private`
+// when this lived in PlanStore.swift; they're `internal` now because their
+// callers (init / reloadFromDefaults / apply) stayed in the core file. The pt_* key constants
 // remain declared in PlanStore.swift (internal) — never rename their string
 // values, they're persisted.
 
@@ -62,13 +61,6 @@ extension PlanStore {
     func saveReshuffleCount(now: Date = Date()) {
         defaults.set(midWeekReshuffleCount, forKey: Self.reshuffleCountKey)
         defaults.set(now.startOfTrainingWeek(), forKey: Self.reshuffleWeekKey)
-    }
-
-    /// D3 — persist the per-week consolidation counter, tagged with the
-    /// training-week Monday so it resets on rollover (same as reshuffle).
-    func saveConsolidationCount(now: Date = Date()) {
-        defaults.set(midWeekConsolidationCount, forKey: Self.consolidationCountKey)
-        defaults.set(now.startOfTrainingWeek(), forKey: Self.consolidationWeekKey)
     }
 
     static func encoder() -> JSONEncoder {

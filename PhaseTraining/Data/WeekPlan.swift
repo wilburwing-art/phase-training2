@@ -139,8 +139,8 @@ struct GeneratedWorkout: Codable, Hashable {
     /// hints in future UI passes.
     var refinedByLLMAt: Date? = nil
     /// The WorkoutFocus this day was generated as (push / pull / legs / upper /
-    /// lower / fullBody). Persisted so focus-aware features (D3 consolidation,
-    /// split analytics) read the day's ACTUAL focus instead of re-deriving it —
+    /// lower / fullBody). Persisted so focus-aware features (split
+    /// analytics) read the day's ACTUAL focus instead of re-deriving it —
     /// derivation drifts from the generator's own slot assignment. nil for
     /// non-lift generations (bodyweight/outOfTown templates, hardcoded
     /// templates) and for plans saved before this field existed.

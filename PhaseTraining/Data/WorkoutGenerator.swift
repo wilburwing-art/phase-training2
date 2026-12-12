@@ -322,29 +322,6 @@ enum WorkoutGenerator {
         }
     }
 
-    /// Generate a workout for a consolidated (merged) day. The season engine has
-    /// no separate consolidation concept — a consolidated day is just one season
-    /// session — so this routes straight through `generateLift`. `day` is kept in
-    /// the signature for call-site stability; its focus pairing is unused now that
-    /// the legacy recipe path is gone.
-    static func generateConsolidated(
-        _ day: WeekConsolidator.ConsolidatedDay,
-        liftIndex: Int = 0,
-        totalLifts: Int,
-        memory: TrainingMemory,
-        profile: DemographicProfile,
-        hashSeed: String,
-        recentlyPicked: Set<Int> = [],
-        context: GeneratorContext = .empty,
-        strategy: GeneratorStrategy = .auto,
-        date: Date? = nil
-    ) -> GeneratedWorkout {
-        return generateLift(
-            liftIndex: liftIndex, totalLifts: totalLifts, memory: memory,
-            profile: profile, hashSeed: hashSeed, recentlyPicked: recentlyPicked,
-            context: context, strategy: strategy, date: date)
-    }
-
     /// True when the exercise's primary muscle group (resolved via
     /// CoachDatabase.musclesForExercise + MuscleBucket.bucket(forSlug:))
     /// matches any area on the user's most recent (≤36h) SorenessEntry at
