@@ -109,6 +109,18 @@ final class MemoryStore: ObservableObject {
         }
     }
 
+    /// Undoes a check-in pin. The dismissed decision is newer than the accept,
+    /// so `PatternEngine.pinnedRoutines` drops the workout, and it starts the
+    /// normal dismiss cooldown before the suggestion can return.
+    func unpinRoutine(id: String, now: Date = Date()) {
+        update { m in
+            m.suggestionDecisions.append(SuggestionDecision(
+                suggestionId: "\(SuggestionRule.switchedRoutine.rawValue):\(id)", accepted: false, at: now))
+            m.suggestionDecisions = SuggestionDecision.prune(m.suggestionDecisions,
+                                                             affinities: m.exerciseAffinities, now: now)
+        }
+    }
+
     /// How many times the user must swap AWAY from an exercise before its
     /// affinity is nudged down by one. A single swap-away is "not today," not a
     /// vote against the exercise; repeated swaps-away are the durable negative.

@@ -238,6 +238,71 @@ final class PatternEngineTests: XCTestCase {
                                                now: now).isEmpty)
     }
 
+    // MARK: - Unpin
+
+    private func threeSwitches() -> [DayOutcome] {
+        [switched(1, to: "r-pull"), switched(2, to: "r-pull"), switched(3, to: "r-pull")]
+    }
+
+    func test_unpin_afterPin_clearsPinAndRankingReturnsToNewestFirst() {
+        let pin = decision("switchedRoutine:r-pull", daysAgo: 20)
+        let unpin = decision("switchedRoutine:r-pull", accepted: false, daysAgo: 5)
+        XCTAssertTrue(PatternEngine.pinnedRoutineIds(decisions: [pin, unpin]).isEmpty)
+        let pulled = CustomRoutine(id: "r-pull", name: "Pull Day", exercises: [], createdAt: daysAgo(60))
+        let newer = CustomRoutine(id: "r-new", name: "Legs", exercises: [], createdAt: daysAgo(1))
+        XCTAssertEqual(PatternEngine.rankedSavedRoutines([pulled, newer], decisions: [pin, unpin]).map(\.id),
+                       ["r-new", "r-pull"])
+    }
+
+    func test_unpin_reQualifiesAfterCooldown_notBefore() {
+        let pin = decision("switchedRoutine:r-pull", daysAgo: 100)
+        let late = decision("switchedRoutine:r-pull", accepted: false, daysAgo: 60)
+        XCTAssertEqual(run(inputs(outcomes: threeSwitches(), savedRoutines: pullDay,
+                                  decisions: [pin, late])).map(\.id), ["switchedRoutine:r-pull"])
+        let recent = decision("switchedRoutine:r-pull", accepted: false, daysAgo: 10)
+        XCTAssertTrue(run(inputs(outcomes: threeSwitches(), savedRoutines: pullDay,
+                                 decisions: [pin, recent])).isEmpty)
+    }
+
+    func test_unpin_thenRepin_pinsAgain() {
+        let decisions = [decision("switchedRoutine:r-pull", daysAgo: 30),
+                         decision("switchedRoutine:r-pull", accepted: false, daysAgo: 20),
+                         decision("switchedRoutine:r-pull", daysAgo: 5)]
+        XCTAssertEqual(PatternEngine.pinnedRoutines(decisions: decisions).map(\.id), ["r-pull"])
+        XCTAssertEqual(PatternEngine.pinnedRoutines(decisions: decisions).first?.pinnedAt, daysAgo(5))
+    }
+
+    func test_prune_oldAcceptThenUnpin_bothPastWindow_bothDropped() {
+        let ds = [decision("switchedRoutine:r-pull", daysAgo: 30 * 7),
+                  decision("switchedRoutine:r-pull", accepted: false, daysAgo: 28 * 7)]
+        XCTAssertTrue(SuggestionDecision.prune(ds, now: now).isEmpty)
+    }
+
+    func test_prune_oldAcceptWithUnpinInsideWindow_dropsAcceptKeepsUnpin() {
+        let unpin = decision("switchedRoutine:r-pull", accepted: false, daysAgo: 10)
+        let kept = SuggestionDecision.prune([decision("switchedRoutine:r-pull", daysAgo: 30 * 7), unpin], now: now)
+        XCTAssertEqual(kept, [unpin])
+    }
+
+    func test_prune_savedRoutineIds_dropsDecisionsForDeletedWorkouts() {
+        let pin = decision("switchedRoutine:r-pull", daysAgo: 30 * 7)
+        let recentDismiss = decision("switchedRoutine:r-pull", accepted: false, daysAgo: 1)
+        XCTAssertTrue(SuggestionDecision.prune([pin, recentDismiss], savedRoutineIds: ["other"], now: now).isEmpty)
+        XCTAssertEqual(SuggestionDecision.prune([pin], savedRoutineIds: nil, now: now), [pin])
+        XCTAssertEqual(SuggestionDecision.prune([pin], savedRoutineIds: ["r-pull"], now: now), [pin])
+    }
+
+    func test_memoryStore_unpinRoutine_appendsOneDismissedDecision() {
+        let r = rig()
+        r.memory.update { $0.suggestionDecisions = [decision("switchedRoutine:r-pull", daysAgo: 3)] }
+        XCTAssertEqual(PatternEngine.pinnedRoutineIds(decisions: r.memory.memory.suggestionDecisions), ["r-pull"])
+        r.memory.unpinRoutine(id: "r-pull", now: now)
+        let ds = r.memory.memory.suggestionDecisions
+        XCTAssertEqual(ds.count, 2)
+        XCTAssertEqual(ds.last, SuggestionDecision(suggestionId: "switchedRoutine:r-pull", accepted: false, at: now))
+        XCTAssertTrue(PatternEngine.pinnedRoutineIds(decisions: ds).isEmpty)
+    }
+
     // MARK: - Cap, order, decisions
 
     func test_capsAtThree() {

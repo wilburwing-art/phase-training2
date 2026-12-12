@@ -72,7 +72,9 @@ extension PlanStore {
         memoryStore?.update { m in
             m.suggestionDecisions.append(SuggestionDecision(suggestionId: s.id, accepted: accepted, at: now))
             m.suggestionDecisions = SuggestionDecision.prune(m.suggestionDecisions,
-                                                             affinities: m.exerciseAffinities, now: now)
+                                                             affinities: m.exerciseAffinities,
+                                                             savedRoutineIds: customStore.map { Set($0.routines.map(\.id)) },
+                                                             now: now)
         }
     }
 }

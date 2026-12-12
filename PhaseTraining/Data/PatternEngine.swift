@@ -67,18 +67,35 @@ struct SuggestionDecision: Codable, Hashable {
     /// `droppedExercise:` stop outlives the window while its exercise is
     /// still sunk in `affinities`: it is the row
     /// `PatternEngine.stoppedExercises` lists for undo. An accepted
-    /// `switchedRoutine:` pin also outlives it: the decision is the pin's only
-    /// record, and there is at most one per saved workout.
+    /// `switchedRoutine:` pin also outlives it, but only while it is the newest
+    /// `switchedRoutine:` decision for its workout: the decision is the pin's
+    /// only record, and an older accept followed by an unpin falls to the
+    /// window rule so pruning the unpin later cannot bring the pin back. When
+    /// `savedRoutineIds` is non-nil, every `switchedRoutine:` decision for a
+    /// workout that is no longer saved is dropped; nil means unknown and keeps
+    /// the existence check out of it.
     static func prune(_ decisions: [SuggestionDecision],
                       affinities: [String: Int] = [:],
+                      savedRoutineIds: Set<String>? = nil,
                       now: Date = Date()) -> [SuggestionDecision] {
         let cutoff = now.addingTimeInterval(-26 * 7 * 86_400)
         let prefix = "\(SuggestionRule.droppedExercise.rawValue):"
         let pinPrefix = "\(SuggestionRule.switchedRoutine.rawValue):"
         let folded = AthleteState.lowercasedAffinities(affinities)
+        var newestSwitch: [String: Date] = [:]
+        for d in decisions where d.suggestionId.hasPrefix(pinPrefix) {
+            if let seen = newestSwitch[d.suggestionId], seen >= d.at { continue }
+            newestSwitch[d.suggestionId] = d.at
+        }
         return decisions.filter { d in
+            if d.suggestionId.hasPrefix(pinPrefix), let saved = savedRoutineIds,
+               !saved.contains(String(d.suggestionId.dropFirst(pinPrefix.count))) {
+                return false
+            }
             if d.at >= cutoff { return true }
-            if d.accepted, d.suggestionId.hasPrefix(pinPrefix) { return true }
+            if d.accepted, d.suggestionId.hasPrefix(pinPrefix) {
+                return newestSwitch[d.suggestionId] == d.at
+            }
             guard d.accepted, d.suggestionId.hasPrefix(prefix) else { return false }
             let subject = String(d.suggestionId.dropFirst(prefix.count))
             guard let score = folded[subject] else { return false }
@@ -342,16 +359,26 @@ enum PatternEngine {
 
     // MARK: - Pinned saved workouts
 
-    /// Saved-workout ids from accepted `switchedRoutine:` decisions, newest
-    /// accept first, deduped.
-    static func pinnedRoutineIds(decisions: [SuggestionDecision]) -> [String] {
+    /// Saved workouts whose newest `switchedRoutine:` decision is an accept,
+    /// with the accept date, newest accept first. A later dismissal is an
+    /// unpin.
+    static func pinnedRoutines(decisions: [SuggestionDecision]) -> [(id: String, pinnedAt: Date)] {
         let prefix = "\(SuggestionRule.switchedRoutine.rawValue):"
-        var seen = Set<String>()
-        return decisions
-            .filter { $0.accepted && $0.suggestionId.hasPrefix(prefix) }
-            .sorted { $0.at > $1.at }
-            .map { String($0.suggestionId.dropFirst(prefix.count)) }
-            .filter { seen.insert($0).inserted }
+        var newest: [String: SuggestionDecision] = [:]
+        for d in decisions where d.suggestionId.hasPrefix(prefix) {
+            let id = String(d.suggestionId.dropFirst(prefix.count))
+            if let seen = newest[id], seen.at >= d.at { continue }
+            newest[id] = d
+        }
+        return newest
+            .filter { $0.value.accepted }
+            .map { (id: $0.key, pinnedAt: $0.value.at) }
+            .sorted { $0.pinnedAt != $1.pinnedAt ? $0.pinnedAt > $1.pinnedAt : $0.id < $1.id }
+    }
+
+    /// Saved-workout ids that are pinned, newest accept first.
+    static func pinnedRoutineIds(decisions: [SuggestionDecision]) -> [String] {
+        pinnedRoutines(decisions: decisions).map(\.id)
     }
 
     /// Pinned saved workouts first in pin order (only those still saved),

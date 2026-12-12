@@ -24,7 +24,7 @@ struct ProfileScreen: View {
     @EnvironmentObject private var planStore: PlanStore
     @EnvironmentObject var subStore: SubscriptionStore
     @EnvironmentObject private var sessionStore: SessionStore
-    @EnvironmentObject private var customStore: CustomRoutineStore
+    @EnvironmentObject var customStore: CustomRoutineStore
     // Needed only by the erase path: these three persist themselves and would
     // otherwise write their pre-erase caches back after a wipe.
     @EnvironmentObject private var sportLogStore: SportLogStore
@@ -333,7 +333,7 @@ struct ProfileScreen: View {
             FavoritesEditorSheet().environmentObject(store)
         }
         .sheet(isPresented: $presentingDislikesEditor) {
-            DislikesEditorSheet().environmentObject(store)
+            DislikesEditorSheet().environmentObject(store).environmentObject(customStore)
         }
         .sheet(isPresented: $presentingInjuriesEditor) {
             InjuriesEditorSheet().environmentObject(store)

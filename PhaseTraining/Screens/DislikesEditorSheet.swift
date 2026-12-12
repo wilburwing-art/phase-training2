@@ -8,6 +8,7 @@ import SwiftUI
 
 struct DislikesEditorSheet: View {
     @EnvironmentObject private var store: MemoryStore
+    @EnvironmentObject private var customStore: CustomRoutineStore
     @Environment(\.dismiss) private var dismiss
     @State private var dislikeInput: String = ""
     @FocusState private var inputFocused: Bool
@@ -48,6 +49,7 @@ struct DislikesEditorSheet: View {
                             }
                         }
                         stoppedSection
+                        pinnedSection
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 18)
@@ -108,6 +110,46 @@ struct DislikesEditorSheet: View {
                     }
                 }
                 Text("You chose Stop planning it on these in a weekly check-in. Plan it again goes back to no preference.")
+                    .font(.monoXS)
+                    .foregroundStyle(Color.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var pinned: [(id: String, name: String, pinnedAt: Date)] {
+        let byId = Dictionary(customStore.routines.map { ($0.id, $0.name) },
+                              uniquingKeysWith: { first, _ in first })
+        return PatternEngine.pinnedRoutines(decisions: store.memory.suggestionDecisions)
+            .compactMap { pin in byId[pin.id].map { (id: pin.id, name: $0, pinnedAt: pin.pinnedAt) } }
+    }
+
+    @ViewBuilder
+    private var pinnedSection: some View {
+        let items = pinned
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("PINNED FROM CHECK-IN")
+                    .styled(.micro)
+                    .foregroundStyle(Color.ink3)
+                    .padding(.top, 10)
+                ForEach(items, id: \.id) { item in
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name)
+                                .styled(.body)
+                                .foregroundStyle(Color.ink)
+                            Text("Pinned \(Text(item.pinnedAt, format: .dateTime.month(.abbreviated).day()))")
+                                .font(.monoXS)
+                                .foregroundStyle(Color.ink3)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Unpin") { store.unpinRoutine(id: item.id) }
+                            .foregroundStyle(Color.accent)
+                            .accessibilityLabel("Unpin \(item.name)")
+                    }
+                }
+                Text("You chose Put it first in my workouts on these in a weekly check-in. Unpin goes back to newest first.")
                     .font(.monoXS)
                     .foregroundStyle(Color.ink3)
                     .fixedSize(horizontal: false, vertical: true)

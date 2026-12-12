@@ -106,9 +106,13 @@ extension ProfileScreen {
         let stopped = PatternEngine.stoppedExercises(
             decisions: store.memory.suggestionDecisions,
             affinities: store.memory.exerciseAffinities)
-        let count = store.memory.dislikes.count + stopped.count
+        let saved = Dictionary(customStore.routines.map { ($0.id, $0.name) },
+                               uniquingKeysWith: { first, _ in first })
+        let pinned = PatternEngine.pinnedRoutines(decisions: store.memory.suggestionDecisions)
+            .compactMap { saved[$0.id] }
+        let count = store.memory.dislikes.count + stopped.count + pinned.count
         if count == 0 { return "None" }
-        if count == 1 { return store.memory.dislikes.first ?? stopped[0].name }
+        if count == 1 { return store.memory.dislikes.first ?? stopped.first?.name ?? pinned[0] }
         return "\(count) items"
     }
 
