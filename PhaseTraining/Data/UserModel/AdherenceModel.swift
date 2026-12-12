@@ -28,6 +28,7 @@
 // Every weak slot carries one plain-language reason.
 //
 // Pure and deterministic: every input, `now` and the calendar are passed in.
+// `lengths` is the same cut by planned-length bucket, for the belief page.
 // Read by the placement pass (2.1) and the belief page (4.2), which build it
 // where they need it. Nothing persists it.
 
@@ -86,6 +87,8 @@ struct AdherenceModel: Equatable {
     let blockWeeks: [Int: Rate]
     /// Only weekdays with samples.
     let weekdays: [Weekday: Rate]
+    /// Only length buckets with samples.
+    let lengths: [LengthBucket: Rate]
 
     static func bucket(minutes: Int) -> LengthBucket {
         if minutes < shortBelowMinutes { return .short }
@@ -204,6 +207,7 @@ struct AdherenceModel: Equatable {
         }
         blockWeeks = shrunk(\.blockWeek)
         weekdays = shrunk { Weekday.from(date: $0.date, calendar: calendar) }
+        lengths = shrunk { Self.bucket(minutes: $0.minutes) }
     }
 
     /// The slot's shrunk rate; the pooled rate when the cell is empty.
@@ -216,6 +220,9 @@ struct AdherenceModel: Equatable {
 
     /// The weekday's shrunk rate across every length and kind.
     func rate(weekday: Weekday) -> Double { weekdays[weekday]?.rate ?? pooled.rate }
+
+    /// The length bucket's shrunk rate across every weekday and kind.
+    func rate(length: LengthBucket) -> Double { lengths[length]?.rate ?? pooled.rate }
 
     /// Slots with `minSamples`+ samples whose shrunk rate sits `weakMargin`+
     /// under the pooled rate. Largest gap first, then weekday, length, kind.

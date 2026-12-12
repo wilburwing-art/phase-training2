@@ -147,7 +147,7 @@ enum StrengthRateFit {
         return (0..<gridSize).map { exp(lo + (hi - lo) * Double($0) / Double(gridSize - 1)) }
     }
 
-    private static func priorBand(_ days: Double) -> ClosedRange<Double> {
+    static func priorBand(_ days: Double) -> ClosedRange<Double> {
         exp(log(days) - priorBandZ * sigma)...exp(log(days) + priorBandZ * sigma)
     }
 

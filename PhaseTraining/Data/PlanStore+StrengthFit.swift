@@ -21,25 +21,13 @@ extension PlanStore {
     /// 1 ms); the fit runs detached and the write comes back on the main
     /// actor. Await `strengthFitTask` to observe the write.
     func refreshStrengthFit(now: Date = Date()) {
-        guard let sessionStore, strengthFitTask == nil else { return }
+        guard strengthFitTask == nil else { return }
         let store = UserModelStore(defaults: defaults)
         if let fittedAt = store.fit?.fittedAt,
            fittedAt.startOfTrainingWeek() == now.startOfTrainingWeek() { return }
-        // Top sets share the load's window. `QualityLoad.build` keeps only
-        // the `FormModel.windowDays` days before `now`, so an older top set
-        // would be fitted against days with no load at all.
+        guard let inputs = strengthFitInputs(now: now) else { return }
+        let (observations, loadEvents) = inputs
         let calendar = Calendar.current
-        let cutoff = calendar.date(byAdding: .day, value: -FormModel.windowDays,
-                                   to: calendar.startOfDay(for: now)) ?? now
-        let sets = (TwinInputs.sets(from: sessionStore.savedSessions)
-            + TwinInputs.sets(from: importedSetsProvider()))
-            .filter { $0.date >= cutoff && $0.date < now }
-        let observations = StrengthRateFit.weeklyTopSets(sets: sets, isExcluded: { store.isExcluded($0) },
-                                                         calendar: calendar)
-        let loadEvents = QualityLoad.build(sessions: sessionStore.savedSessions,
-                                           importedWorkouts: importedWorkoutsProvider(),
-                                           sportLogs: sportLogStore?.entries ?? [],
-                                           now: now)
         strengthFitTask = Task { @MainActor [weak self] in
             let result = await Task.detached(priority: .utility) {
                 StrengthRateFit.fit(observations: observations, loadEvents: loadEvents, calendar: calendar)
@@ -55,6 +43,29 @@ extension PlanStore {
                 strengthFatigueDaysRange: result.fatigueDaysRange)
             self.strengthFitTask = nil
         }
+    }
+
+    /// The weekly top sets and load events the fit reads, over the form
+    /// window ending at `now`. Nil until `sessionStore` is wired.
+    func strengthFitInputs(now: Date) -> (observations: [StrengthObservation], loadEvents: [QualityLoadEvent])? {
+        guard let sessionStore else { return nil }
+        let store = UserModelStore(defaults: defaults)
+        // Top sets share the load's window. `QualityLoad.build` keeps only
+        // the `FormModel.windowDays` days before `now`, so an older top set
+        // would be fitted against days with no load at all.
+        let calendar = Calendar.current
+        let cutoff = calendar.date(byAdding: .day, value: -FormModel.windowDays,
+                                   to: calendar.startOfDay(for: now)) ?? now
+        let sets = (TwinInputs.sets(from: sessionStore.savedSessions)
+            + TwinInputs.sets(from: importedSetsProvider()))
+            .filter { $0.date >= cutoff && $0.date < now }
+        let observations = StrengthRateFit.weeklyTopSets(sets: sets, isExcluded: { store.isExcluded($0) },
+                                                         calendar: calendar)
+        let loadEvents = QualityLoad.build(sessions: sessionStore.savedSessions,
+                                           importedWorkouts: importedWorkoutsProvider(),
+                                           sportLogs: sportLogStore?.entries ?? [],
+                                           now: now)
+        return (observations, loadEvents)
     }
 
     /// Drop an in-flight fit without writing it. The next

@@ -349,6 +349,22 @@ final class AdherenceModelTests: XCTestCase {
         XCTAssertEqual(m.rate(weekday: .friday), m.pooled.rate, accuracy: 1e-12)
     }
 
+    func test_lengthRate_countsPerBucket_andShrinksTowardPooled() throws {
+        let m = model([outcome(-4, plannedMinutes: 30), outcome(-11, plannedMinutes: 60), outcome(-6)],
+                      [miss(-18, kind: .sport)], defaultMinutes: 90)
+        XCTAssertEqual(Set(m.lengths.keys), [.short, .medium, .long])
+        XCTAssertEqual(m.lengths[.short]?.happened, 1)
+        XCTAssertEqual(m.lengths[.short]?.missed, 0)
+        XCTAssertEqual(m.lengths[.medium]?.samples, 1)
+        let long = try XCTUnwrap(m.lengths[.long])
+        XCTAssertEqual(long.happened, 1)
+        XCTAssertEqual(long.missed, 1)
+        XCTAssertEqual(long.rate, (1 + 12 * m.pooled.rate) / (2 + 12), accuracy: 1e-12)
+        XCTAssertEqual(m.rate(length: .long), long.rate)
+        XCTAssertEqual(model().rate(length: .short), model().pooled.rate, accuracy: 1e-12)
+        XCTAssertTrue(model().lengths.isEmpty)
+    }
+
     // MARK: - 9. Ordering
 
     func test_weakSlots_sortedByGapThenWeekdayLengthKind() {
