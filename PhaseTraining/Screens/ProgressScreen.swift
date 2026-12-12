@@ -244,6 +244,7 @@ struct ProgressScreen: View {
                 muscleBalanceCard
                 RecoveryPrePromptRow()
                 ProgressRecoverySection()
+                BeliefEntryRow()
                 perExerciseCard
                 prFeedCard
                 bodyWeightTrendCard

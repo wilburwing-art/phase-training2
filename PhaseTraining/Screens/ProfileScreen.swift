@@ -228,6 +228,7 @@ struct ProfileScreen: View {
                         // products load, so the paywall test does not depend
                         // on StoreKit test mode timing (FB22237318).
                         if CoachEntitlement.proRequired || SupportEntitlement.proRequired
+                            || UserModelEntitlement.proRequired
                             || !subStore.products.isEmpty
                             || ProcessInfo.processInfo.arguments.contains("--ui-test-show-subscription") {
                             SettingsRow(label: "Subscription",
