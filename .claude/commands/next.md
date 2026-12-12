@@ -209,6 +209,9 @@ Review the diff against its backlog item yourself: git diff --stat, then
 read the logic files in full and skim UI files against the brief.
 
 TEST GATE (you run it, not the builder)
+A layout change on a screen a UI test drives (Today: MotivationBatchUITests,
+TapBudgetTests) names those classes and ticks only after a UI run passes
+them. Screenshots do not tick a layout item.
 A builder's pass/fail report does not tick a box. After review, run the
 test classes the backlog item names, yourself, in a free slot:
   -only-testing:PhaseTrainingTests/<ClassName> for each class named
