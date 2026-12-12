@@ -136,6 +136,15 @@ enum WorkoutGenerator {
             state.weekBeforeMovementIDs = context.weekBeforeLiftIds[liftIndex] ?? []
             return state
         }
+        // A focus the user picked (a Week-tab chip, a coach request) builds a
+        // session of that focus from the general-fitness pool, in place of the
+        // day's place in the week's rotation (user model 2.21). Full body has
+        // no complement focus and keeps the sport's own session.
+        if memory.primarySport != nil, let picked = strategy.focus?.pickedComplement {
+            return SportSeasonGenerator.generateSession(
+                athlete(), sessionIndex: 0, strategy: strategy,
+                complement: ComplementSlot(focus: picked, repeatNumber: 1))
+        }
         // Sport session or complement session (SessionMix). Only the sport
         // sessions go to the authored routines and the sport's own engine
         // rules; they are numbered among themselves.
@@ -406,6 +415,20 @@ enum WorkoutFocus: String, Hashable, Codable {
             case 3: return .upper
             default: return .lower
             }
+        }
+    }
+
+    /// The complement session a picked focus builds (user model 2.21).
+    /// Full body has none: the sport's own session already trains the whole
+    /// body.
+    var pickedComplement: ComplementFocus? {
+        switch self {
+        case .push:  return .upperPush
+        case .pull:  return .upperPull
+        case .legs:  return .legs
+        case .upper: return .upperBody
+        case .lower: return .legsCore
+        case .fullBodyA, .fullBodyB: return nil
         }
     }
 

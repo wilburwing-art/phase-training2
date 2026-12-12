@@ -808,15 +808,20 @@ enum Planner {
             let liftIndex = liftIndexBySlot[pinned.idx] ?? 0
             if keptIndexBySlot[pinned.idx] != nil {
                 // Built exactly as the queue builds a lift (same seed), so the
-                // moved day reproduces the session it had before the move.
+                // moved day reproduces the session it had before the move. A
+                // focus chip on the moved day still picks the session (2.21).
+                let focus = pinned.override.liftFocus
+                var liftStrategy = strategy
+                if let focus { liftStrategy.focus = focus.asWorkoutFocus }
                 var day = makeSlot(date: pinned.date, kind: .lift, memory: memory, profile: profile,
                                    routines: routines, recentlyPicked: recentlyPicked,
                                    shapeDescription: shape.description, slotOffset: pinned.idx,
                                    liftIndex: liftIndex, totalLifts: totalLifts,
                                    adjacentSportDay: isNextToSport(pinned.idx),
-                                   context: context, strategy: strategy)
+                                   context: context, strategy: liftStrategy)
                 day.protected = true
-                day.generatedReason = overrides?.movedReason(on: pinned.date, calendar: calendar)
+                day.generatedReason = focus.map { "You set this day as \($0.label.lowercased())" }
+                    ?? overrides?.movedReason(on: pinned.date, calendar: calendar)
                     ?? "You moved this workout here"
                 slots[pinned.idx] = day
             } else {

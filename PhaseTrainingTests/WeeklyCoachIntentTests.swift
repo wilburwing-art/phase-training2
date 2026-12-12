@@ -99,6 +99,45 @@ final class WeeklyCoachIntentTests: XCTestCase {
         XCTAssertEqual(mondaySlot.routineId, 99)
     }
 
+    // MARK: - Focus chip builds the session (user model 2.21)
+
+    private func skiMemory() -> TrainingMemory {
+        var m = memory()
+        m.primarySport = Sport.resolve(slug: "alpine-skiing")
+        m.seasonsBySport = [m.primarySport!: .offSeason]
+        m.experience = .intermediate
+        m.sessionMinutes = 60
+        return m
+    }
+
+    /// Movement patterns of the first three movements of Monday's workout.
+    private func leadingPatterns(focus: LiftFocus, dragged: Bool) -> Set<String> {
+        let monday = mondayAnchor()
+        var overrides = WeekOverrides(weekStart: monday)
+        overrides.dayOverrides[monday] = .lift(routineId: nil, focus: focus)
+        if dragged { overrides.setKeptLiftIndex(1, for: monday) }
+        let plan = Planner.generate(memory: skiMemory(), overrides: overrides,
+                                    routines: emptyRoutineCatalog(), today: monday)
+        let day = plan.days[0]
+        XCTAssertEqual(day.kind, .lift)
+        XCTAssertEqual(day.generatedReason, "You set this day as \(focus.label.lowercased())")
+        let ids = (day.generatedWorkout?.exercises ?? []).prefix(3).map(\.exerciseId)
+        XCTAssertFalse(ids.isEmpty, "the \(focus) day should carry a workout")
+        return Set(ids.flatMap { CoachDatabase.shared.patternsForExercise($0) })
+    }
+
+    func test_focusChip_pushAndLegsBuildDifferentSessions() {
+        for dragged in [false, true] {
+            let push = leadingPatterns(focus: .push, dragged: dragged)
+            let legs = leadingPatterns(focus: .legs, dragged: dragged)
+            XCTAssertNotEqual(push, legs, "dragged: \(dragged)")
+            XCTAssertFalse(push.isDisjoint(with: SportSeasonGenerator.pushPatterns),
+                           "a push day leads with pressing (dragged: \(dragged)): \(push)")
+            XCTAssertTrue(legs.isDisjoint(with: SportSeasonGenerator.pushPatterns),
+                          "a leg day leads without pressing (dragged: \(dragged)): \(legs)")
+        }
+    }
+
     // MARK: - WeekTone
 
     func test_applyWeekTone_typicalIsIdentity() {

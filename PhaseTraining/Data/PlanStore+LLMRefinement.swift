@@ -251,11 +251,11 @@ extension PlanStore {
             return nil
         }
 
-        // Build the strategy. We force the focus to match the existing
-        // day so the LLM can't accidentally turn a push day into a pull
-        // day (which would break the week's overall plan shape).
+        // Build the strategy. A set focus builds a session of that focus
+        // (user model 2.21), so the LLM's own pick is dropped: the day keeps
+        // the user's focus chip if it has one, else its place in the week.
         var strategy = proposal.strategy
-        strategy.focus = existingFocus(for: existing, plan: plan, day: day) ?? strategy.focus
+        strategy.focus = overrides.override(on: day.date)?.liftFocus?.asWorkoutFocus
 
         // Re-run the generator with the LLM strategy.
         let seed = "llm-refine-\(memory.planInputsHash)-\(Int(day.date.timeIntervalSince1970))"
@@ -284,22 +284,6 @@ extension PlanStore {
         var refined = workout
         refined.refinedByLLMAt = Date()
         return refined
-    }
-
-    /// Look up the WorkoutFocus that drove the original deterministic
-    /// generation for this day. Used to anchor the LLM's strategy so it
-    /// can't shift the week's structure.
-    private func existingFocus(for workout: GeneratedWorkout, plan: WeekPlan, day: DayPlan) -> WorkoutFocus? {
-        switch day.kind {
-        case .lift:
-            let liftDays = plan.days.filter { $0.kind == .lift }
-            let cal = Calendar.current
-            guard let liftIndex = liftDays.firstIndex(where: { cal.isDate($0.date, inSameDayAs: day.date) }) else {
-                return nil
-            }
-            return WorkoutFocus.lift(liftIndex: liftIndex, totalLifts: liftDays.count)
-        default: return nil
-        }
     }
 
     // MARK: - Apply
