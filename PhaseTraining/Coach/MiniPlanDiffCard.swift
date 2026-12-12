@@ -161,7 +161,7 @@ struct MiniPlanDiffCard: View {
         if day.kind == .sport, let sport = day.sport { parts.append("· \(sport.name)") }
         else if !day.title.isEmpty { parts.append("· \(day.title)") }
         if let mins = day.durationMinutes { parts.append("· \(mins)m") }
-        if day.protected { parts.append("· locked") }
+        if day.protected { parts.append("· protected") }
         if day.kind == .sport, let note = day.notes, !note.isEmpty {
             parts.append("· \(note)")
         }

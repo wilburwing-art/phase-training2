@@ -20,6 +20,10 @@ struct DetectedActivityBanner: View {
     let onConfirm: () -> Void
     let onDismiss: () -> Void
 
+    private var headline: String {
+        "Looks like you went \(activity.activityLabel.lowercased()) \(dayLabel)"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
@@ -30,7 +34,7 @@ struct DetectedActivityBanner: View {
                     .padding(.top, 2)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Looks like you went \(activity.activityLabel.lowercased()) \(dayLabel)")
+                    Text(headline)
                         .styled(.body)
                         .foregroundStyle(Color.ink)
                     Text("\(durationLabel) · from Apple Health")
@@ -85,6 +89,9 @@ struct DetectedActivityBanner: View {
                 .strokeBorder(Color.accentBorder, lineWidth: 0.5)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .task(id: activity.id) {
+            AccessibilityNotification.Announcement(headline).post()
+        }
     }
 
     // MARK: - Labels

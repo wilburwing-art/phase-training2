@@ -233,6 +233,20 @@ struct WeekScreen: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+
+            if plan.days.contains(where: { $0.protected }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "lock.fill")
+                        .scaledSystemFont(ScreenScale.scaled(10))
+                        .accessibilityHidden(true)
+                    Text("Protected: a day you set. Re-plans leave it in place.")
+                        .styled(.monoXS)
+                }
+                .foregroundStyle(Color.ink3)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+                .accessibilityIdentifier("week-protected-legend")
+            }
         }
     }
 
@@ -390,11 +404,15 @@ private struct ArcDeloadBanner: View {
     private var isTestWeek: Bool { choice == .testWeek }
     private var showsChoice: Bool { offersTestWeek || isTestWeek }
 
+    private var headline: String {
+        isTestWeek
+            ? "Three hard weeks in a row, so this week tests your main lifts"
+            : "Three hard weeks in a row, so this week is lighter"
+    }
+
     var body: some View {
         HStack(spacing: 10) {
-            Text(isTestWeek
-                 ? "Three hard weeks in a row, so this week tests your main lifts"
-                 : "Three hard weeks in a row, so this week is lighter")
+            Text(headline)
                 .styled(.monoXS)
                 .foregroundStyle(Color.ink)
                 .lineLimit(2)
@@ -441,6 +459,9 @@ private struct ArcDeloadBanner: View {
                 .strokeBorder(Color.line, lineWidth: 0.5)
         )
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .task(id: headline) {
+            AccessibilityNotification.Announcement(headline).post()
+        }
     }
 }
 
@@ -466,6 +487,13 @@ private struct MoveBanner: View {
     }
 
     var body: some View {
+        banner
+            .task(id: message) {
+                AccessibilityNotification.Announcement(message).post()
+            }
+    }
+
+    private var banner: some View {
         HStack(spacing: 10) {
             Button(action: onDismiss) {
                 Text(message)

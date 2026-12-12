@@ -67,6 +67,12 @@ struct PlanValidationBanner: View {
                     .accessibilityIdentifier("plan-issues-show-more")
                 }
             }
+            .task(id: issues.map(\.id)) {
+                guard let first = issues.first else { return }
+                let more = issues.count - 1
+                let text = more > 0 ? "\(first.title), and \(more) more" : first.title
+                AccessibilityNotification.Announcement(text).post()
+            }
         }
     }
 
