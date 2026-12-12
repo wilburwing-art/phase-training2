@@ -55,3 +55,8 @@ OUTPUT, after the answers
 Commit the four files together and push to main. Then post the item
 count, the total hours, and the first item /next will pick, in three
 lines at most.
+
+A finding outside the section: check it against the code first
+(`ios-audit-finding-false-positives`). If it holds, add it as an unticked
+item in the new backlog doc in the same commit and name the item. Do not
+end on a question.
