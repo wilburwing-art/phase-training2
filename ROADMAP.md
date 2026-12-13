@@ -13,7 +13,7 @@ shipped foundations is in `PLAN-predictive-recommendations.md`.
 
 ---
 
-## Premium tier: a full model of the user (specced)
+## Premium tier: a full model of the user (shipped 2026-12-13)
 
 Specced in `PLAN-user-model.md` (2026-12-02); build steps in `docs/PLAN-backlog-2026-12-user-model.md`.
 
