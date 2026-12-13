@@ -36,6 +36,10 @@ season path omits). Miss → falls through to the season engine. Files:
    ASC. `generateLift` passes the check-in time chip, else
    `memory.sessionMinutes`. nil `sessionMinutes` rotates over every candidate.
 
+Ski discipline (11e 1.32): `select(discipline:)` tries `writtenPoolSlug` first.
+Backcountry and skimo on any ski sport read the ski-mountaineering pool
+(373-376 pre-season); an empty pool for the phase falls back to the sport's own.
+
 Kill-switch: UserDefaults `authored_routines_enabled` (default true).
 
 ## Fallback tiers + the generic base (Easy Strength, added 2026-07-18)

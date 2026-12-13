@@ -248,7 +248,8 @@ enum WorkoutGenerator {
                     allowedEquipmentSlugs: profile.allowedEquipmentSlugs,
                     preferences: RoutinePreferences.from(memory),
                     sessionMinutes: recovery.timeBudget ?? memory.sessionMinutes,
-                    planWeek: memory.weeksInCurrentPhase ?? 1),
+                    planWeek: memory.weeksInCurrentPhase ?? 1,
+                    discipline: memory.skiDiscipline),
                let authored = AuthoredRoutine.workout(
                     forRoutineId: routineId, memory: memory, context: context,
                     focus: WorkoutFocus.lift(liftIndex: liftIndex, totalLifts: totalLifts),

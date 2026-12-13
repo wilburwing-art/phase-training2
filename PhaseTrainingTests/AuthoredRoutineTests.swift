@@ -289,6 +289,39 @@ final class AuthoredRoutineTests: XCTestCase {
                       "ski-mountaineering pre-season served \(served("ski-mountaineering", .preSeason))")
     }
 
+    /// The ski discipline picks which written program serves (11e 1.32):
+    /// backcountry and skimo read the MTI Backcountry Ski routines, inbounds
+    /// and park keep the resort Dryland Ski ones. Off-season and in-season
+    /// serve what they served before.
+    func testSkiDisciplinePicksTheWrittenPreSeasonProgram() {
+        func served(_ slug: String, _ phase: SeasonPhase, _ d: SportVariant?,
+                    _ experience: ExperienceLevel = .intermediate) -> Set<Int> {
+            Set((0..<12).compactMap {
+                AuthoredRoutineSelector.select(sportSlug: slug, phase: phase, sessionIndex: $0,
+                                               experience: experience, discipline: d)
+            })
+        }
+        let backcountry: Set<Int> = [373, 374, 375, 376], dryland: Set<Int> = [368, 369]
+        for slug in ["alpine-skiing", "snow-sports"] {
+            for d in [SportVariant.backcountry, .skimo] {
+                XCTAssertEqual(served(slug, .preSeason, d), backcountry, "\(slug) \(d)")
+                XCTAssertEqual(served(slug, .preSeason, d, .advanced), backcountry, "\(slug) \(d) advanced")
+            }
+            for d in [SportVariant.inbounds, .park, nil] {
+                XCTAssertEqual(served(slug, .preSeason, d), dryland, "\(slug) \(String(describing: d))")
+                XCTAssertEqual(served(slug, .preSeason, d, .advanced), dryland.union([74]),
+                               "\(slug) \(String(describing: d)) advanced")
+            }
+            for phase in [SeasonPhase.offSeason, .inSeason, .maintenance] {
+                XCTAssertEqual(served(slug, phase, .backcountry), served(slug, phase, nil), "\(slug) \(phase)")
+            }
+            XCTAssertTrue(served(slug, .eventPrep, .skimo).isSubset(of: backcountry.union([370, 371, 372])),
+                          "\(slug) event prep served \(served(slug, .eventPrep, .skimo))")
+        }
+        XCTAssertEqual(AuthoredRoutineSelector.writtenPoolSlug(sportSlug: "mountain-biking", discipline: .backcountry),
+                       "mountain-biking", "a non-ski sport ignores the ski discipline")
+    }
+
     /// Every ski routine is intermediate or harder, so a beginner skier's
     /// sport days fall through to the season engine.
     func testBeginnerSkierFallsThroughToTheEngine() {

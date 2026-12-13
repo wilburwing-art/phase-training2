@@ -211,13 +211,29 @@ enum AuthoredRoutineSelector {
     /// pool narrows to the routines whose length sits closest to it
     /// (`fitting`); lift days in a phase rotate by `sessionIndex` over what is
     /// left, id ASC.
+    ///
+    /// A ski sport's `discipline` picks which written program serves (11e
+    /// 1.32): backcountry and skimo read the ski-mountaineering routines
+    /// first, so a backcountry skier on alpine-skiing gets the MTI
+    /// Backcountry Ski pre-season rather than the resort Dryland Ski one.
+    /// When that pool has nothing for the phase (ski-mountaineering
+    /// off-season), the sport's own pool serves.
     static func select(sportSlug: String, phase: SeasonPhase, sessionIndex: Int,
                        experience: ExperienceLevel? = nil,
                        excludedExerciseIds: Set<Int> = [],
                        allowedEquipmentSlugs: Set<String> = [],
                        preferences: RoutinePreferences = .none,
                        sessionMinutes: Int? = nil,
-                       planWeek: Int? = nil) -> Int? {
+                       planWeek: Int? = nil,
+                       discipline: SportVariant? = nil) -> Int? {
+        let pool = writtenPoolSlug(sportSlug: sportSlug, discipline: discipline)
+        if pool != sportSlug,
+           let id = select(sportSlug: pool, phase: phase, sessionIndex: sessionIndex,
+                           experience: experience, excludedExerciseIds: excludedExerciseIds,
+                           allowedEquipmentSlugs: allowedEquipmentSlugs, preferences: preferences,
+                           sessionMinutes: sessionMinutes, planWeek: planWeek) {
+            return id
+        }
         var ids = candidates(sportSlug: sportSlug, phase: phase, experience: experience,
                              excludedExerciseIds: excludedExerciseIds,
                              allowedEquipmentSlugs: allowedEquipmentSlugs, preferences: preferences)
@@ -231,6 +247,17 @@ enum AuthoredRoutineSelector {
         }
         // Non-negative modulo so a negative sessionIndex can't crash.
         return ids[((sessionIndex % ids.count) + ids.count) % ids.count]
+    }
+
+    /// The sport whose written routines serve this athlete first. Backcountry
+    /// and skimo skiers read ski-mountaineering; inbounds and park keep their
+    /// sport's own (no park source exists). Other sports ignore `discipline`.
+    static func writtenPoolSlug(sportSlug: String, discipline: SportVariant?) -> String {
+        guard SportProfile.of(sportSlug).isSki else { return sportSlug }
+        switch discipline {
+        case .backcountry, .skimo: return "ski-mountaineering"
+        default: return sportSlug
+        }
     }
 }
 
