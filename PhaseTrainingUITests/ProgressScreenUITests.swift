@@ -40,17 +40,15 @@ final class ProgressScreenUITests: XCTestCase {
             "TRAINING DAYS",
             "SESSIONS / WEEK",
             "VOLUME / WEEK",
-            "STRENGTH RATIOS",
-            "MUSCLE BALANCE · 4w",
-            "RECOVERY",
             "TOP EXERCISES",
             "RECENT PRs",
-            // Body cards moved below the PR feed 2026-10-13: self-referenced
-            // progress reads first, appearance last.
+            "STRENGTH RATIOS",
+            "MUSCLE BALANCE · 4w",
             "BODY WEIGHT",
             "BODY COMPOSITION",
-            "RECENT FEEDBACK",
+            "RECOVERY",
             "RECENT SESSIONS",
+            "RECENT FEEDBACK",
         ] {
             XCTAssertTrue(scrollTo(app.staticTexts[title], in: app),
                           "\(title) card should render on a populated Progress tab")
@@ -60,6 +58,29 @@ final class ProgressScreenUITests: XCTestCase {
         // seven sessions, five of them "better".
         XCTAssertTrue(scrollTo(app.staticTexts["5 of your last 6 left you feeling better"], in: app),
                       "SESSIONS / WEEK should reflect the seeded mood-after tally")
+    }
+
+    /// Gap 2026-12 3.1: the cards sit under five fixed headers, in order.
+    /// The content stack is a plain VStack, so every header exists before
+    /// any scroll and all five frames come from one scroll offset.
+    func test_progressTab_groupHeadersInFixedOrder() throws {
+        let app = launch(seed: "--seed-progress-demo")
+        openProgress(in: app)
+
+        let groups = [("this-week", "This week"), ("strength", "Strength"),
+                      ("body", "Body"), ("recovery", "Recovery"),
+                      ("history", "History")]
+        let headers = groups.map { app.staticTexts["progress-group-\($0.0)"] }
+        XCTAssertTrue(headers[0].waitForExistence(timeout: 5),
+                      "This week header should render" + elementDump(app))
+        var lastY = -CGFloat.greatestFiniteMagnitude
+        for (header, group) in zip(headers, groups) {
+            XCTAssertTrue(header.exists, "\(group.1) header should render" + elementDump(app))
+            XCTAssertEqual(header.label, group.1)
+            XCTAssertGreaterThan(header.frame.minY, lastY,
+                                 "\(group.1) should sit below the group before it")
+            lastY = header.frame.minY
+        }
     }
 
     func test_progressTab_volumeCardShowsVolumeNotSetsWhenWeightsLogged() throws {

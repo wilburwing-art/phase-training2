@@ -229,31 +229,44 @@ struct ProgressScreen: View {
                 )
                 .overlay(alignment: .topTrailing) { historyHeaderButton }
                 .padding(.horizontal, -20)
-                SeasonPhaseBadge(style: .full, surface: "progress")
-                statStrip
-                if !sessions.isEmpty {
-                    heatmapCard
+                // Fixed groups, in this order (gap 2026-12 3.1, Phase 0 #1).
+                // Each group keeps at least one card that always renders, so
+                // no header stands alone.
+                cardGroup("This week", id: "this-week") {
+                    SeasonPhaseBadge(style: .full, surface: "progress")
+                    statStrip
+                    if !sessions.isEmpty {
+                        heatmapCard
+                    }
+                    SorenessCheckInPill()
+                    goalsCard
+                    sessionsCard
                 }
-                SorenessCheckInPill()
-                goalsCard
-                sessionsCard
-                pastWeeksCard
-                volumeCard
-                strengthRatiosCard
-                fingerStrengthCard
-                skiSeasonCard
-                skiReadinessCard
-                muscleBalanceCard
-                RecoveryPrePromptRow()
-                ProgressRecoverySection()
-                BeliefEntryRow()
-                perExerciseCard
-                prFeedCard
-                bodyWeightTrendCard
-                bodyCompositionTrendCard
-                feedbackCard
-                checkInsCard
-                recentSessionsCard
+                cardGroup("Strength", id: "strength") {
+                    volumeCard
+                    perExerciseCard
+                    prFeedCard
+                    strengthRatiosCard
+                    muscleBalanceCard
+                    fingerStrengthCard
+                }
+                cardGroup("Body", id: "body") {
+                    bodyWeightTrendCard
+                    bodyCompositionTrendCard
+                    skiReadinessCard
+                }
+                cardGroup("Recovery", id: "recovery") {
+                    RecoveryPrePromptRow()
+                    ProgressRecoverySection()
+                    BeliefEntryRow()
+                }
+                cardGroup("History", id: "history") {
+                    pastWeeksCard
+                    recentSessionsCard
+                    checkInsCard
+                    feedbackCard
+                    skiSeasonCard
+                }
                 Spacer().frame(height: 60)
             }
             .padding(.horizontal, 20)
@@ -275,6 +288,23 @@ struct ProgressScreen: View {
     }
 
     // MARK: - Card chrome
+
+    /// A titled group of cards. The title is mixed case in the display face
+    /// so it reads above the uppercase micro card titles, and VoiceOver's
+    /// headings rotor lands on it.
+    func cardGroup<C: View>(_ title: String, id: String,
+                            @ViewBuilder content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(title)
+                .styled(.displayS)
+                .foregroundStyle(Color.ink)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("progress-group-\(id)")
+                .padding(.top, 8)
+                .padding(.bottom, -12)
+            content()
+        }
+    }
 
     func card<C: View>(title: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 12) {
