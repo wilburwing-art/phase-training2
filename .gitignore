@@ -72,3 +72,6 @@ proposed_aliases.json
 # Research reports that quote licensed plan archives verbatim. Local only
 # (owner decision 2026-11-11); do not commit or push.
 audits/2026-11-11-execution-styles/
+
+# App Store reviews and TestFlight feedback pulled by scripts/asc/pull_feedback.py (user content)
+feedback/raw/
