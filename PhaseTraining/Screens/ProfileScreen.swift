@@ -14,6 +14,7 @@
 // ProfileScreen+RowSummaries.swift.
 
 import SwiftUI
+import MessageUI
 import UniformTypeIdentifiers
 
 struct ProfileScreen: View {
@@ -52,6 +53,7 @@ struct ProfileScreen: View {
     @State private var presentingRemindersEditor = false
     @State private var presentingVoiceSettings = false
     @State private var presentingPlaces = false
+    @State private var presentingFeedbackMail = false
     @AppStorage(SessionLocationCapture.captureOffKey) private var locationCaptureOff = false
     @State private var presentingDataEditor = false
     /// Action to run once DataEditorSheet has finished dismissing — see the
@@ -79,6 +81,14 @@ struct ProfileScreen: View {
 
     // Danger zone: confirm before the irreversible full data wipe.
     @State private var showEraseConfirm = false
+
+    private func sendFeedback() {
+        if MFMailComposeViewController.canSendMail() {
+            presentingFeedbackMail = true
+        } else if let url = FeedbackMail.currentMailtoURL() {
+            openURL(url)
+        }
+    }
 
     private var placesRowValue: String {
         if locationCaptureOff { return "Off" }
@@ -280,6 +290,10 @@ struct ProfileScreen: View {
                                     value: "What the app reads and sends",
                                     icon: "hand.raised",
                                     action: { openURL(CoachConsent.privacyPolicyURL) })
+                        SettingsRow(label: "Send feedback",
+                                    value: "Email the developer",
+                                    icon: "envelope",
+                                    action: sendFeedback)
                         #if DEBUG
                         SettingsRow(label: "Regenerate muscle chips",
                                     value: "DEBUG",
@@ -308,6 +322,9 @@ struct ProfileScreen: View {
         // Editor sheets.
         .sheet(isPresented: $presentingPlaces) {
             PlacesSheet().environmentObject(planStore)
+        }
+        .sheet(isPresented: $presentingFeedbackMail) {
+            MailComposeView()
         }
         .sheet(isPresented: $presentingSportsEditor) {
             SportsEditorSheet().environmentObject(store)

@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 @main
 struct PhaseTrainingApp: App {
@@ -21,6 +22,22 @@ struct PhaseTrainingApp: App {
     /// UI tests pass `--ui-test-onboarded` to skip the first-launch onboarding cover
     /// without persisting state to UserDefaults.
     private let uiTestSkipsOnboarding = ProcessInfo.processInfo.arguments.contains("--ui-test-onboarded")
+
+    /// Asks for an App Store review after the third completed week, once per
+    /// app version. Skipped in UI-test launches.
+    private func promptForReviewIfEarned() {
+        guard !uiTestSkipsOnboarding, memory.isOnboarded else { return }
+        let policy = ReviewPromptPolicy()
+        let version = FeedbackMail.currentAppVersion
+        let weeks = ReviewPromptPolicy.completedWeeks(snapshots: plan.pastPlans,
+                                                      sessions: session.savedSessions)
+        guard policy.shouldPrompt(completedWeeks: weeks, appVersion: version),
+              let scene = UIApplication.shared.connectedScenes
+                .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene
+        else { return }
+        AppStore.requestReview(in: scene)
+        policy.markPrompted(appVersion: version)
+    }
 
     #if DEBUG
     /// DEBUG-only: when `--regenerate-muscle-chips` is passed, present the
@@ -954,6 +971,7 @@ struct PhaseTrainingApp: App {
                         if memory.isOnboarded {
                             Task { await PhysiologyCapture.refreshIfEnabled() }
                         }
+                        promptForReviewIfEarned()
                         // Weekly full backup to the app's iCloud Drive
                         // container. No-op unless a week has passed and the
                         // lifter is signed in to iCloud Drive.
