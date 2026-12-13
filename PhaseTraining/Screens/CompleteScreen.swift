@@ -26,6 +26,7 @@
 // the happy path stays one tap (Done).
 
 import SwiftUI
+import TipKit
 import UserNotifications
 
 struct CompleteScreen: View {
@@ -71,6 +72,7 @@ struct CompleteScreen: View {
     @State private var savedAsRoutine = false
     /// One-time offer to turn on reminders after the first saved session.
     @State private var showNotifPrePrompt = false
+    @State private var showShortcutTip = false
     /// Items for the share sheet: the rendered card first, then the text.
     @State private var shareItems: [Any]? = nil
 
@@ -201,6 +203,14 @@ struct CompleteScreen: View {
                                 .padding(.top, 18)
                         }
 
+                        if showShortcutTip && !showNotifPrePrompt {
+                            TipView(ShortcutTip())
+                                .tipBackground(Color.surface)
+                                .accessibilityIdentifier("complete-shortcut-tip")
+                                .padding(.horizontal, 20)
+                                .padding(.top, 18)
+                        }
+
                         Spacer().frame(height: 240)
                     }
                 }
@@ -222,6 +232,7 @@ struct CompleteScreen: View {
         .preferredColorScheme(.dark)
         .onAppear(perform: autosaveIfNeeded)
         .task { await evaluateNotifPrePrompt() }
+        .task { await watchShortcutTip() }
         .onChange(of: feel) { _, _ in syncEdits() }
         .onChange(of: mood) { _, _ in syncEdits() }
         .onChange(of: note) { _, _ in syncEdits() }
@@ -303,6 +314,18 @@ struct CompleteScreen: View {
         let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         showNotifPrePrompt = NotificationPrePrompt.shouldOffer(
             completedSessions: store.savedSessions.count, status: status)
+    }
+
+    private func watchShortcutTip() async {
+        showShortcutTip = ShortcutTipRule.shouldShow(completedSessions: store.savedSessions.count)
+        guard showShortcutTip else { return }
+        for await status in ShortcutTip().statusUpdates {
+            if case .invalidated = status {
+                ShortcutTipRule.markDismissed()
+                showShortcutTip = false
+                return
+            }
+        }
     }
 
     // MARK: - Sections
