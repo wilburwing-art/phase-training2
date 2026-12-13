@@ -7,6 +7,7 @@ final class ActiveWorkoutControllerTests: XCTestCase {
 
     private var clock = Date(timeIntervalSince1970: 1_000_000)
     private var haptics: [UIImpactFeedbackGenerator.FeedbackStyle] = []
+    private var announcements: [String] = []
 
     // MARK: - Fixtures
 
@@ -37,6 +38,7 @@ final class ActiveWorkoutControllerTests: XCTestCase {
         let c = ActiveWorkoutController(store: store, session: session,
                                         suppressAutoRest: suppressAutoRest,
                                         haptic: { [unowned self] in haptics.append($0) },
+                                        announce: { [unowned self] in announcements.append($0) },
                                         now: { [unowned self] in clock })
         return (c, store)
     }
@@ -87,6 +89,43 @@ final class ActiveWorkoutControllerTests: XCTestCase {
         XCTAssertEqual(c.session, before)
         XCTAssertEqual(store.active, before)
         XCTAssertNil(c.rest.startedAt)
+    }
+
+    // MARK: - announcements
+
+    func test_toggleWithRestAnnouncesLoggedAndRest() {
+        let (c, _) = make([exercise("Row", sets: 3, rest: 90)])
+        c.toggleSet(exIdx: 0, setIdx: 0)
+        XCTAssertEqual(announcements, ["Set 1 logged, rest 90 seconds"])
+    }
+
+    func test_toggleFinalSetAnnouncesLoggedOnly() {
+        let (c, _) = make([exercise("Row", sets: 3)])
+        c.toggleSet(exIdx: 0, setIdx: 0)
+        c.toggleSet(exIdx: 0, setIdx: 1)
+        announcements.removeAll()
+        c.toggleSet(exIdx: 0, setIdx: 2)
+        XCTAssertEqual(announcements, ["Set 3 logged"])
+    }
+
+    func test_toggleDoneSetBackAnnouncesNotDone() {
+        let (c, _) = make([exercise("Row", sets: 3)])
+        c.toggleSet(exIdx: 0, setIdx: 0)
+        announcements.removeAll()
+        c.toggleSet(exIdx: 0, setIdx: 0)
+        XCTAssertEqual(announcements, ["Set 1 not done"])
+    }
+
+    func test_logSetAnnouncesNothing() {
+        let (c, _) = make([exercise("Row", sets: 3)])
+        c.logSet(exIdx: 0, setIdx: 0, weight: "95", reps: "8", rpe: nil)
+        XCTAssertTrue(announcements.isEmpty)
+    }
+
+    func test_midSupersetToggleAnnouncesLoggedOnly() {
+        let (c, _) = make([exercise("A", sets: 2, group: 1), exercise("B", sets: 2, group: 1)])
+        c.toggleSet(exIdx: 0, setIdx: 0)
+        XCTAssertEqual(announcements, ["Set 1 logged"])
     }
 
     // MARK: - toggle / rest rules

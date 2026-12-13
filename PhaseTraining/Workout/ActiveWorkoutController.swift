@@ -5,6 +5,7 @@
 // `SessionStore.saveActive` once per change. Rest stays in memory only.
 
 import Foundation
+import SwiftUI
 import UIKit
 
 /// The set the lifter should do next.
@@ -35,17 +36,20 @@ final class ActiveWorkoutController: ObservableObject {
     private let store: SessionStore
     private let suppressAutoRest: Bool
     private let haptic: (UIImpactFeedbackGenerator.FeedbackStyle) -> Void
+    private let announce: (String) -> Void
     private let now: () -> Date
 
     init(store: SessionStore,
          session: ActiveSession,
          suppressAutoRest: Bool = false,
          haptic: @escaping (UIImpactFeedbackGenerator.FeedbackStyle) -> Void = { UIImpactFeedbackGenerator(style: $0).impactOccurred() },
+         announce: @escaping (String) -> Void = { AccessibilityNotification.Announcement($0).post() },
          now: @escaping () -> Date = Date.init) {
         self.store = store
         self.session = session
         self.suppressAutoRest = suppressAutoRest
         self.haptic = haptic
+        self.announce = announce
         self.now = now
     }
 
@@ -75,6 +79,16 @@ final class ActiveWorkoutController: ObservableObject {
             // Untoggled: clear rest if it was anchored to this set.
             rest.clear()
         }
+
+        let restSeconds = (rest.exIdx == exIdx && rest.setIdx == setIdx) ? rest.duration : nil
+        announce(Self.setAnnouncement(setNumber: setIdx + 1, done: !wasDone, restSeconds: restSeconds))
+    }
+
+    /// Spoken to VoiceOver after the check dot toggles a set.
+    nonisolated static func setAnnouncement(setNumber: Int, done: Bool, restSeconds: Int?) -> String {
+        guard done else { return "Set \(setNumber) not done" }
+        guard let restSeconds else { return "Set \(setNumber) logged" }
+        return "Set \(setNumber) logged, rest \(restSeconds) seconds"
     }
 
     /// Write the values the lifter said or typed, then mark the set done.
