@@ -84,7 +84,7 @@ struct ExercisePickerSheet: View {
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .background(Color.surface)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.lineStrong, lineWidth: 0.5))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .contentShape(Rectangle())
         }
@@ -313,7 +313,7 @@ struct ExercisePickerSheet: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.surface)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line, lineWidth: 0.5))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.lineStrong, lineWidth: 0.5))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .contentShape(Rectangle())
             }
@@ -334,8 +334,10 @@ struct ExercisePickerSheet: View {
                     .foregroundStyle(Color.ink3)
                     .frame(width: 36, height: 36)
                     .background(Color.surface)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.line, lineWidth: 0.5))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.lineStrong, lineWidth: 0.5))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Show details for \(ex.name)")

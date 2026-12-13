@@ -142,6 +142,8 @@ struct SetRow: View {
                 Image(systemName: set.done ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(set.done ? .green : .secondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(set.setType == .normal ? "Set \(set.num)" : "\(set.setType.label) set \(set.num)")

@@ -219,6 +219,8 @@ struct CheckInEventsScreen: View {
                     .scaledSystemFont(14, weight: .medium, within: 32)
                     .foregroundStyle(Color.ink3)
                     .frame(width: 32, height: 32)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                     .accessibilityLabel("Delete event")
             }
             .buttonStyle(.plain)

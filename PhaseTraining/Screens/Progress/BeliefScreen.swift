@@ -300,6 +300,8 @@ struct BeliefScreen: View {
                                 rebuildAfterCorrection()
                             } label: {
                                 Image(systemName: "trash").foregroundStyle(Color.ink2)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .accessibilityLabel("Delete correction \(range)")
                         }

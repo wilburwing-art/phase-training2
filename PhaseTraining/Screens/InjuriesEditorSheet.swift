@@ -213,6 +213,8 @@ struct InjuriesEditorSheet: View {
                         .scaledSystemFont(11, weight: .bold)
                         .foregroundStyle(Color.ink3)
                         .padding(6)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove \(injuryName(forSlug: injury.slug))")

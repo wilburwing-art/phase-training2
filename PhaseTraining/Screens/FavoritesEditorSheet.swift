@@ -89,6 +89,12 @@ struct FavoritesEditorSheet: View {
                 Image(systemName: "xmark")
                     .scaledSystemFont(9, weight: .bold)
                     .foregroundStyle(Color.ink3)
+                    // 44 pt hit area; the negative padding gives back the
+                    // chip's own padding so the drawn chip keeps its size.
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .padding(.vertical, -8)
+                    .padding(.trailing, -10)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Remove \(name) from favorites")

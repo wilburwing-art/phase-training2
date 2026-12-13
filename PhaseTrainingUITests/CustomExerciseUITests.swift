@@ -144,7 +144,10 @@ final class CustomExerciseUITests: XCTestCase {
         XCTAssertTrue(customRow.waitForExistence(timeout: 5), "custom row missing from search")
         XCTAssertTrue(app.buttons["picker-create-custom"].exists,
                       "partial query should still offer Create")
-        app.buttons["Show details for \(customName)"].tap()
+        let info = app.buttons["Show details for \(customName)"]
+        XCTAssertGreaterThanOrEqual(info.frame.width, 44, "info button hit area under 44 pt")
+        XCTAssertGreaterThanOrEqual(info.frame.height, 44, "info button hit area under 44 pt")
+        info.tap()
         XCTAssertTrue(app.staticTexts["Custom exercise"].waitForExistence(timeout: 5))
         let delete = app.buttons["custom-exercise-delete"]
         scrollTo(delete, in: app)
