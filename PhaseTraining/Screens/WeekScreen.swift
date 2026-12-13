@@ -21,6 +21,8 @@ struct WeekScreen: View {
     /// each row can tell a self-drop hover (no-op) apart from a valid swap
     /// target and render the disabled cue instead of the accent drop ring.
     @State private var draggingDate: Date? = nil
+    /// The .ics file the calendar export wrote, while its share sheet is up.
+    @State private var calendarFile: CalendarFile? = nil
 
     var body: some View {
         ZStack {
@@ -57,6 +59,17 @@ struct WeekScreen: View {
                 }
             )
         }
+        .sheet(item: $calendarFile) { file in
+            ShareSheet(items: [file.url])
+        }
+    }
+
+    /// Writes the week as an .ics file and opens the share sheet on it.
+    private func exportCalendar(_ plan: WeekPlan) {
+        guard let url = PersistenceLog.attempt("WeekScreen writeICS", .plan, {
+            try WeekPlanICSExporter.writeFile(plan: plan, defaultMinutes: memory.memory.sessionMinutes)
+        }) else { return }
+        calendarFile = CalendarFile(url: url)
     }
 
     /// Bridge editingDate (Date?) → Identifiable wrapper for `.sheet(item:)`.
@@ -289,6 +302,17 @@ struct WeekScreen: View {
                     .foregroundStyle(Color.accent)
                 Spacer(minLength: 4)
                 SeasonPhaseBadge(style: .compact, surface: "week")
+                Button { exportCalendar(plan) } label: {
+                    Image(systemName: "calendar.badge.clock")
+                        .scaledSystemFont(ScreenScale.scaled(13), weight: .semibold)
+                        .foregroundStyle(Color.ink2)
+                        .frame(minWidth: 28, minHeight: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("week-export-calendar")
+                .accessibilityLabel("Add week to calendar")
+                .accessibilityHint("Shares the week as a calendar file")
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(plan.rangeLabel)
@@ -566,6 +590,11 @@ private enum WeekDateFormatters {
 }
 
 // MARK: - Identifiable wrapper for `.sheet(item:)`
+
+private struct CalendarFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
 
 private struct EditingDate: Identifiable {
     let date: Date
