@@ -75,3 +75,8 @@ audits/2026-11-11-execution-styles/
 
 # App Store reviews and TestFlight feedback pulled by scripts/asc/pull_feedback.py (user content)
 feedback/raw/
+
+# Coach token proxy (Cloudflare Worker)
+proxy/coach-token/node_modules/
+.wrangler/
+.dev.vars

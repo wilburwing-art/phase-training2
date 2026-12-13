@@ -1,0 +1,25 @@
+name = "phasetraining-coach-token"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+[vars]
+APP_ID = "A2Z2RXR65P.com.phasetraining.app"
+ALLOW_DEVELOP_AAGUID = "false"
+GATEWAY_URL = "https://gateway.ai.cloudflare.com/v1/192ffcc4f56e84386ddc0875eab97826/phasetraining/anthropic"
+BYOK_ALIAS = "phasetraining-anthropic"
+TOKEN_TTL_SECONDS = "3600"
+DEVICE_HOURLY_LIMIT = "30"
+MONTHLY_REQUEST_CAP = "3000"
+
+# Secrets, set with `wrangler secret put`: GATEWAY_TOKEN, TOKEN_SECRET.
+
+[[kv_namespaces]]
+binding = "ATTEST"
+
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "Counter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Counter"]
