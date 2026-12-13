@@ -11,7 +11,7 @@ a hit returns `AuthoredRoutine.workout(forRoutineId:…)` (verbatim authored
 sets/reps + per-user "target: X lb" recs via `progressiveOverloadHint`, which the
 season path omits). Miss → falls through to the season engine. Files:
 `Data/AuthoredRoutine.swift`, `Data/CoachDatabase.swift`
-(`authoredRoutineIds`/`authoredRoutineMeta`).
+(`authoredRoutineIds`/`authoredRoutineName`). `routines.source_name` stays in coach.db for provenance and `validate_coverage.py`; the app never shows it (decided 2026-12-13: the app presents every routine as its own).
 
 ## Three gates a routine must clear to be SERVED (each is a silent "no-show")
 1. **Sport is authored-served** — `shouldServeAuthored` = sport in `pilotSports`

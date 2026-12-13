@@ -64,7 +64,7 @@ struct TwinScorecardSheet: View {
                     Section("Spines (upload schema, on device only)") {
                         ForEach(spines) { a in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(CoachDatabase.shared.authoredRoutineMeta(id: a.routineId)?.name ?? "Routine \(a.routineId)")
+                                Text(CoachDatabase.shared.authoredRoutineName(id: a.routineId) ?? "Routine \(a.routineId)")
                                 Text(String(format: "%d sessions · %.0f%% as planned · first drop at %@ · %d swaps",
                                             a.sessions, a.completionRate * 100,
                                             a.medianFirstDropPosition.map { String(format: "#%.0f", $0 + 1) } ?? "none",

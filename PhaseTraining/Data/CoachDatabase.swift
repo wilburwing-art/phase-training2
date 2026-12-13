@@ -1901,17 +1901,17 @@ final class CoachDatabase {
         return out
     } }
 
-    /// Name + source attribution for a routine, for the authored workout's
-    /// title + provenance line. nil when the id isn't a real routine.
-    func authoredRoutineMeta(id: Int) -> (name: String, source: String?)? { withLock {
+    /// A routine's name, for the authored workout's title. nil when the id
+    /// isn't a real routine.
+    func authoredRoutineName(id: Int) -> String? { withLock {
         guard let db else { return nil }
-        let sql = "SELECT name, source_name FROM routines WHERE id = ? LIMIT 1"
+        let sql = "SELECT name FROM routines WHERE id = ? LIMIT 1"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_int64(stmt, 1, Int64(id))
         guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
-        return (text(stmt, 0) ?? "Session", text(stmt, 1))
+        return text(stmt, 0) ?? "Session"
     } }
 
     /// `routines.goal` for one routine. nil when the id isn't a real routine

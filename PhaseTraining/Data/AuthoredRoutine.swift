@@ -285,16 +285,6 @@ struct RoutinePreferences: Equatable {
 
 enum AuthoredRoutine {
 
-    /// A routine's source credit, verbatim from coach.db `routines.source_name`.
-    /// Shown as written on the day preview and Complete because several carry
-    /// licensed program names (MTI, Uphill Athlete). nil when the routine has
-    /// none or the id is unknown.
-    static func sourceCredit(forRoutineId id: Int) -> String? {
-        guard let source = CoachDatabase.shared.authoredRoutineMeta(id: id)?.source,
-              !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return source
-    }
-
     /// Build a `GeneratedWorkout` from a coach.db routine, layering a per-user
     /// "target: X lb" weight rec onto each strength row from the user's prior
     /// best (via `WorkoutGenerator.progressiveOverloadHint`) WITHOUT changing
@@ -480,8 +470,10 @@ enum AuthoredRoutine {
             exercises = trimmed(exercises, toMinutes: budget, estimate: estimate)
         }
         let estMin = max(15, estimate(exercises))
-        let meta = db.authoredRoutineMeta(id: routineId)
-        let provenance = meta?.source.map { "Authored · \($0)" } ?? "Authored program"
+        // The app presents every routine as its own: routines.source_name
+        // stays in coach.db for provenance and never reaches the user.
+        let routineName = db.authoredRoutineName(id: routineId)
+        let provenance = "Authored program"
         var summary = "\(exercises.count) movements · ~\(estMin) min"
         let skippedOrdered = MuscleBucket.allCases.map(\.rawValue).filter(skipped.contains)
         if !skippedOrdered.isEmpty {
@@ -489,7 +481,7 @@ enum AuthoredRoutine {
             summary += " · no \(ListFormatter.localizedString(byJoining: names)) work, still recovering"
         }
         var workout = GeneratedWorkout(
-            title: meta?.name ?? "Session",
+            title: routineName ?? "Session",
             summary: summary,
             exercises: exercises,
             estimatedMinutes: estMin,
