@@ -512,6 +512,8 @@ struct DayWorkoutPreviewSheet: View {
             category: tmpl.category,
             exercises: newExercises
         )
+        // Same preference record as the Today editor's swap.
+        memoryStore.recordSwap(out: old.name, in: picked.name)
     }
 
     private func start() {
