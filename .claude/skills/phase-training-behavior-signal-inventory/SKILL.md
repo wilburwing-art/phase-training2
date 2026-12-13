@@ -121,10 +121,14 @@ names and units to stored imports at launch.
   2+ "too_easy". A gap pass on 2026-10-30 proposed "ease volume after hard days" as
   new work; it was already shipped at day grain. Grep this before proposing any
   fatigue-driven volume change.
-- **Captured and read by nothing that changes a plan or a suggestion:** logged RIR
-  (`LogScreen.swift:530` writes it, no reader), logged RPE (not read by
-  `ProgressionSuggestion` or `HistoryProfile`), imported Hevy RPE in `imported_sets`,
-  post-workout `hurtAreas` (only the parked `GeneratorContext.recentSoreAreas`;
-  check-in soreness is the live path), session feel and mood (coach and display).
+- **Captured and read by nothing that changes a plan or a suggestion:** logged RPE
+  (not read by `ProgressionSuggestion` or `HistoryProfile`), imported Hevy RPE in
+  `imported_sets`, session mood (coach and display).
+- **Readers added since (rechecked 2026-12-12):** logged RIR feeds the next load in
+  `ProgressionSuggestion.fromHistory` and `suggest` (`easyRIR`); session feel feeds
+  `Planner.applyRecentSignalBias` through `feelWeight`; post-workout `hurtAreas`
+  ease those muscles in `MuscleRecovery.status`, which `PlanStore` uses for the
+  plan's recovery pass (the parked `GeneratorContext.recentSoreAreas` still reads
+  it too).
 - New signals from 162-166 are all consumed: imported history, `import_name_map`,
   `trainingGoal`, and the personal detraining rate (`HistoryProfile.detraining`).

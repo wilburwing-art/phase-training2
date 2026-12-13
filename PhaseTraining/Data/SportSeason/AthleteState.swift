@@ -136,9 +136,8 @@ struct AthleteState: Equatable {
 
     // MARK: - Adapter
 
-    /// Build from live memory. `variant` defaults to `.inbounds` until the M4
-    /// variant UI lands; `recentMovementIDs`/`weekNumber` are threaded by the
-    /// caller so the generator is deterministic and pure.
+    /// Build from live memory. `recentMovementIDs`/`weekNumber` are threaded
+    /// by the caller so the generator is deterministic and pure.
     static func from(
         _ memory: TrainingMemory,
         variant: SportVariant = .inbounds,

@@ -712,7 +712,7 @@ enum SportSeasonGenerator {
         return SportProfile.of(s).usesSeasonEngine
     }
 
-    /// Default variant until the variant picker lands (M4): ski → inbounds,
+    /// Default variant before the user picks one in Profile: ski → inbounds,
     /// climbing → sportRoute.
     static func defaultVariant(forSport sportSlug: String?) -> SportVariant {
         guard let s = sportSlug else { return .inbounds }

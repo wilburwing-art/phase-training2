@@ -142,9 +142,8 @@ struct TodayScreen: View {
                         // soreness prompt and the recovery readout used to sit
                         // here. Today answers one question (what am I doing,
                         // and where do I walk first), so anything that asked
-                        // for a second decision came out. NOTE: the soreness
-                        // pill was the ONLY entry point to SorenessCheckInSheet;
-                        // that screen is now unreachable until it gets one.
+                        // for a second decision came out. The soreness pill
+                        // moved to Progress.
                         if effectiveKind == .rest {
                             // Rest day — Mr Kettle takes a stretch. A calm beat
                             // for a screen that has no session to start.
