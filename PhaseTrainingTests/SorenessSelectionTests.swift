@@ -114,6 +114,38 @@ final class SorenessSelectionTests: XCTestCase {
         XCTAssertFalse(status(day(3), m, exposures: legs).blocked.contains("quads"))
     }
 
+    /// Owner decision 11e #8 (A): on a written sport day, a group whose only
+    /// unrecovered load is the program's own earlier days is eased with its
+    /// rows kept. Load from another session and a high check-in still block.
+    func test_writtenDay_easesItsOwnProgramsLoad_andStillBlocksOtherLoad() throws {
+        var m = try memory(sport: "alpine-skiing", season: .offSeason)
+        let start = monday().addingTimeInterval(10 * 3600)    // Monday 6pm
+        let own = MuscleFreshness.Exposure(start: start, loads: ["quadriceps": 12],
+                                           templateId: "gen-written")
+        func written(_ exposures: [MuscleFreshness.Exposure]) -> RecoveryStatus {
+            MuscleRecovery.writtenDayStatus(on: day(1), exposures: exposures,
+                                            writtenTemplateIds: ["gen-written"],
+                                            soreness: m.soreness, now: monday())
+        }
+        XCTAssertTrue(status(day(1), m, exposures: [own]).blocked.contains("quads"),
+                      "the plain model blocks")
+        XCTAssertFalse(written([own]).blocked.contains("quads"))
+        XCTAssertTrue(written([own]).eased.contains("quads"))
+
+        // The same load from a session outside the program still blocks.
+        let other = MuscleFreshness.Exposure(start: start, loads: ["quadriceps": 12],
+                                             templateId: "gen-complement")
+        XCTAssertTrue(written([other]).blocked.contains("quads"))
+        // So does part of it, when the rest came from the program.
+        let some = MuscleFreshness.Exposure(start: start, loads: ["quadriceps": 6],
+                                            templateId: nil)
+        XCTAssertTrue(written([own, some]).blocked.contains("quads"))
+
+        // A high check-in on the quads still blocks them.
+        m.soreness = [entry(day(1).addingTimeInterval(-2 * 3600), "high", ["quads"])]
+        XCTAssertTrue(written([own]).blocked.contains("quads"))
+    }
+
     /// The reported case: box jumps and trap bar deadlift the evening before,
     /// quads, hamstrings and glutes all near 22% the next morning. The next
     /// day's session holds no movement whose prime movers include any of the

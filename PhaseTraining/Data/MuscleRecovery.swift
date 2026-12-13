@@ -159,6 +159,37 @@ enum MuscleRecovery {
         }
         return status
     }
+
+    /// Recovery picture for a written (authored) sport day. A written program
+    /// sets its own dose: Dryland Ski serves about 32 leg sets on Friday and
+    /// its next leg day 38 h later, which the model alone reads as blocked.
+    /// So a group whose only unrecovered load came from the program's own
+    /// earlier days (`writtenTemplateIds`) drops from blocked to eased: its
+    /// rows stay, capped at RPE 7. Load from any other session, a high or
+    /// painful check-in, and hurt reports keep their usual effect
+    /// (owner decision 11e #8, answer A).
+    static func writtenDayStatus(on date: Date,
+                                 exposures: [MuscleFreshness.Exposure],
+                                 writtenTemplateIds: Set<String>,
+                                 soreness: [SorenessEntry],
+                                 feedback: [FeedbackEntry] = [],
+                                 now: Date = Date(),
+                                 calendar: Calendar = .current) -> RecoveryStatus {
+        var all = status(on: date, exposures: exposures, soreness: soreness,
+                         feedback: feedback, now: now, calendar: calendar)
+        guard !all.blocked.isEmpty, !writtenTemplateIds.isEmpty else { return all }
+        let others = exposures.filter { e in
+            e.templateId.map { !writtenTemplateIds.contains($0) } ?? true
+        }
+        let other = status(on: date, exposures: others, soreness: soreness,
+                           feedback: feedback, now: now, calendar: calendar)
+        for bucket in all.blocked where !other.blocked.contains(bucket)
+            && (other.freshness[bucket] ?? 1) >= recoveredAt {
+            all.blocked.remove(bucket)
+            all.eased.insert(bucket)
+        }
+        return all
+    }
 }
 
 private extension Array where Element == MuscleBucket {

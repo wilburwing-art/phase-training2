@@ -56,6 +56,10 @@ enum MuscleFreshness {
     struct Exposure: Equatable {
         let start: Date
         let loads: [String: Double]
+        /// The logged session's `templateId`. A plan day's session carries
+        /// its workout's `stableTemplateId`, which is how the recovery gate
+        /// tells a written program's own days from the rest (11e 1.33).
+        var templateId: String? = nil
     }
 
     /// Output row: per-muscle freshness + the last-worked date so callers
@@ -105,7 +109,7 @@ enum MuscleFreshness {
                     }
                 }
             }
-            return loads.isEmpty ? nil : Exposure(start: session.startTime, loads: loads)
+            return loads.isEmpty ? nil : Exposure(start: session.startTime, loads: loads, templateId: session.templateId)
         }
     }
 

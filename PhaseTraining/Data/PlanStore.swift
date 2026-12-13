@@ -886,9 +886,16 @@ final class PlanStore: ObservableObject {
             else { continue }
             if context == nil { context = buildGeneratorContext(memory: memory, today: today) }
             let ctx = context ?? .empty
-            let wanted = MuscleRecovery.status(on: day.date, exposures: ctx.muscleExposures,
-                                               soreness: memory.soreness,
-                                               feedback: memory.feedback, now: today)
+            // A written sport day is stamped with the written-day picture
+            // (11e 1.33), so compare against that one.
+            let wanted = existing.authoredRoutineId != nil
+                ? MuscleRecovery.writtenDayStatus(on: day.date, exposures: ctx.muscleExposures,
+                                                  writtenTemplateIds: ctx.writtenTemplateIds,
+                                                  soreness: memory.soreness,
+                                                  feedback: memory.feedback, now: today)
+                : MuscleRecovery.status(on: day.date, exposures: ctx.muscleExposures,
+                                        soreness: memory.soreness,
+                                        feedback: memory.feedback, now: today)
             if let routineId = day.routineId, let testLift, isServedTest {
                 // The test stands while its lift row survives the blocked
                 // muscles, the same check `TestWeek.apply` makes at generate.

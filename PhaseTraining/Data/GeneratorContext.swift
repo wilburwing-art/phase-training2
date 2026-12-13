@@ -81,6 +81,12 @@ struct GeneratorContext: Equatable {
     /// each generated day does not go back to coach.db.
     var muscleExposures: [MuscleFreshness.Exposure] = []
 
+    /// `stableTemplateId` of every written (authored) sport day in this
+    /// week's plan and the week before's. A written sport day eases, and does
+    /// not block, a muscle whose only unrecovered load came from these
+    /// (`MuscleRecovery.writtenDayStatus`, 11e 1.33).
+    var writtenTemplateIds: Set<String> = []
+
     /// Longest any load can stay unrecovered (60h × 1.75) is under five days.
     static let exposureWindowDays = 7.0
 
@@ -89,6 +95,16 @@ struct GeneratorContext: Equatable {
     /// session the athlete was served after rotation (11e 1.14). Empty when
     /// no snapshot of the week before exists.
     var weekBeforeLiftIds: [Int: Set<Int>] = [:]
+
+    /// Template ids of `plan`'s written sport days: lift days serving an
+    /// authored routine.
+    static func writtenTemplateIds(of plan: WeekPlan) -> Set<String> {
+        Set(plan.days.compactMap { day -> String? in
+            guard day.kind == .lift, let w = day.generatedWorkout,
+                  w.authoredRoutineId != nil else { return nil }
+            return w.stableTemplateId
+        })
+    }
 
     /// The lift sessions of `plan`, keyed by lift index (date order when a
     /// day carries none).

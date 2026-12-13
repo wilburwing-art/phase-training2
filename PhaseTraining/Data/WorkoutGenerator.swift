@@ -241,6 +241,17 @@ enum WorkoutGenerator {
         // engine whenever no authored routine matches.
         if let sport = memory.primarySport {
             let season = memory.seasonsBySport[sport] ?? memory.defaultSeason
+            // A written day eases, and does not block, what only the
+            // program's own earlier days loaded (11e 1.33).
+            var written = recovery
+            if let date, !recovery.blocked.isEmpty {
+                let w = MuscleRecovery.writtenDayStatus(
+                    on: date, exposures: context.muscleExposures,
+                    writtenTemplateIds: context.writtenTemplateIds,
+                    soreness: memory.soreness, feedback: memory.feedback)
+                written.blocked = w.blocked
+                written.eased = w.eased
+            }
             if let routineId = AuthoredRoutineSelector.select(
                     sportSlug: sport.slug, phase: season, sessionIndex: sportIndex,
                     experience: memory.experience,
@@ -254,8 +265,8 @@ enum WorkoutGenerator {
                     forRoutineId: routineId, memory: memory, context: context,
                     focus: WorkoutFocus.lift(liftIndex: liftIndex, totalLifts: totalLifts),
                     profile: profile,
-                    blockedBuckets: recovery.blocked,
-                    easedBuckets: recovery.eased,
+                    blockedBuckets: written.blocked,
+                    easedBuckets: written.eased,
                     timeBudget: recovery.timeBudget,
                     planWeek: memory.weeksInCurrentPhase ?? 1) {
                 return authored
