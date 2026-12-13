@@ -54,7 +54,7 @@ extension PlanStore {
     }
 
     func saveDayOutcomes() {
-        if let data = try? Self.encoder().encode(dayOutcomes) {
+        if let data = PersistenceLog.attempt("PlanStore+DayOutcomes encode", .plan, { try Self.encoder().encode(dayOutcomes) }) {
             defaults.set(data, forKey: Self.dayOutcomesKey)
         }
     }

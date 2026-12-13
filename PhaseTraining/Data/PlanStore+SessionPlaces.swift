@@ -20,7 +20,7 @@ extension PlanStore {
     }
 
     func saveSessionPlaces() {
-        if let data = try? Self.encoder().encode(sessionPlaces) {
+        if let data = PersistenceLog.attempt("PlanStore+SessionPlaces encode", .plan, { try Self.encoder().encode(sessionPlaces) }) {
             defaults.set(data, forKey: Self.sessionPlacesKey)
         }
     }

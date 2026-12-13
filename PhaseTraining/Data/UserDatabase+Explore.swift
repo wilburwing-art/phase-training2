@@ -26,8 +26,8 @@ extension UserDatabase: ExploreSink {
         defer { sqlite3_finalize(stmt) }
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .secondsSince1970
-        let opens = (try? enc.encode(s.opens)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        let convs = (try? enc.encode(s.conversions)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        let opens = (PersistenceLog.attempt("UserDatabase+Explore encode", .data, { try enc.encode(s.opens) })).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        let convs = (PersistenceLog.attempt("UserDatabase+Explore encode", .data, { try enc.encode(s.conversions) })).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
         sqlite3_bind_text(stmt, 1, s.id, -1, SQLITE_TRANSIENT_USER)
         sqlite3_bind_text(stmt, 2, s.surface.rawValue, -1, SQLITE_TRANSIENT_USER)
         sqlite3_bind_double(stmt, 3, s.startedAt.timeIntervalSince1970)

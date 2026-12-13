@@ -50,7 +50,7 @@ final class MemoryStore: ObservableObject {
     // MARK: - Persistence
 
     func save() {
-        if let data = try? Self.encoder().encode(memory) {
+        if let data = PersistenceLog.attempt("MemoryStore encode", .data, { try Self.encoder().encode(memory) }) {
             defaults.set(data, forKey: Self.key)
         }
     }

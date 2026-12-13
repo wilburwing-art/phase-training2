@@ -21,13 +21,13 @@ extension PlanStore {
             defaults.removeObject(forKey: Self.planKey)
             return
         }
-        if let data = try? Self.encoder().encode(plan) {
+        if let data = PersistenceLog.attempt("PlanStore+Persistence encode", .plan, { try Self.encoder().encode(plan) }) {
             defaults.set(data, forKey: Self.planKey)
         }
     }
 
     func saveOverrides() {
-        if let data = try? Self.encoder().encode(overrides) {
+        if let data = PersistenceLog.attempt("PlanStore+Persistence encode", .plan, { try Self.encoder().encode(overrides) }) {
             defaults.set(data, forKey: Self.overridesKey)
         }
     }
@@ -36,21 +36,21 @@ extension PlanStore {
     /// removeObject) so the load path can distinguish "no history yet"
     /// from "history was cleared by Start Over".
     func savePastPlans() {
-        if let data = try? Self.encoder().encode(pastPlans) {
+        if let data = PersistenceLog.attempt("PlanStore+Persistence encode", .plan, { try Self.encoder().encode(pastPlans) }) {
             defaults.set(data, forKey: Self.pastPlansKey)
         }
     }
 
     /// PR 7 — persist the rolling validation-override log.
     func savePlanOverrides() {
-        if let data = try? Self.encoder().encode(recentPlanOverrides) {
+        if let data = PersistenceLog.attempt("PlanStore+Persistence encode", .plan, { try Self.encoder().encode(recentPlanOverrides) }) {
             defaults.set(data, forKey: Self.planOverridesKey)
         }
     }
 
     /// PR 8 — persist the rolling missed-workout log.
     func saveMissedWorkouts() {
-        if let data = try? Self.encoder().encode(missedWorkouts) {
+        if let data = PersistenceLog.attempt("PlanStore+Persistence encode", .plan, { try Self.encoder().encode(missedWorkouts) }) {
             defaults.set(data, forKey: Self.missedWorkoutsKey)
         }
     }

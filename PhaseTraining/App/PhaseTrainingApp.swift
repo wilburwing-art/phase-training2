@@ -243,7 +243,7 @@ struct PhaseTrainingApp: App {
             feel: nil, note: nil)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        if let data = try? encoder.encode(session) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try encoder.encode(session) }) {
             UserDefaults.standard.set(data, forKey: "pt_active_session")
         }
     }
@@ -328,7 +328,7 @@ struct PhaseTrainingApp: App {
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        if let data = try? encoder.encode(session) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try encoder.encode(session) }) {
             UserDefaults.standard.set(data, forKey: "pt_active_session")
         }
     }
@@ -337,7 +337,7 @@ struct PhaseTrainingApp: App {
     private static func seedArcDeload() {
         var overrides = WeekOverrides(weekStart: Date().startOfTrainingWeek())
         overrides.arcDeload = .applied
-        if let data = try? PlanStore.encoder().encode(overrides) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try PlanStore.encoder().encode(overrides) }) {
             UserDefaults.standard.set(data, forKey: PlanStore.overridesKey)
         }
     }
@@ -363,7 +363,7 @@ struct PhaseTrainingApp: App {
         let plan = WeekPlan(days: days, generatedAt: Date(), inputsHash: "ui-test-seed")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        if let data = try? encoder.encode(plan) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try encoder.encode(plan) }) {
             UserDefaults.standard.set(data, forKey: "pt_week_plan")
         }
     }
@@ -506,7 +506,7 @@ struct PhaseTrainingApp: App {
     private static func writeSeedMemory(_ m: TrainingMemory) {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .secondsSince1970
-        if let data = try? enc.encode(m) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try enc.encode(m) }) {
             UserDefaults.standard.set(data, forKey: "pt_training_memory")
         }
     }
@@ -564,7 +564,7 @@ struct PhaseTrainingApp: App {
 
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .secondsSince1970
-        if let data = try? enc.encode(sessions) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try enc.encode(sessions) }) {
             UserDefaults.standard.set(data, forKey: "pt_sessions")
             // Belt and braces: --ui-test-reset already clears this, but a run
             // without it would otherwise skip the import and show an empty tab.
@@ -652,7 +652,7 @@ struct PhaseTrainingApp: App {
                 recordedAt: session.endTime
             )
         }
-        if let data = try? PlanStore.encoder().encode(outcomes) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try PlanStore.encoder().encode(outcomes) }) {
             UserDefaults.standard.set(data, forKey: PlanStore.dayOutcomesKey)
         }
 
@@ -786,7 +786,7 @@ struct PhaseTrainingApp: App {
         let plan = WeekPlan(days: days, generatedAt: Date(), inputsHash: "ui-test-seed")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        if let data = try? encoder.encode(plan) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try encoder.encode(plan) }) {
             UserDefaults.standard.set(data, forKey: "pt_week_plan")
         }
     }
@@ -813,7 +813,7 @@ struct PhaseTrainingApp: App {
         let plan = WeekPlan(days: days, generatedAt: Date(), inputsHash: "ui-test-seed")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        if let data = try? encoder.encode(plan) {
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try encoder.encode(plan) }) {
             UserDefaults.standard.set(data, forKey: "pt_week_plan")
         }
     }

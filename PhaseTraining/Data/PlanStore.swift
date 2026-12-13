@@ -326,10 +326,10 @@ final class PlanStore: ObservableObject {
     func stagePlan(_ p: WeekPlan, overrides o: WeekOverrides) {
         pendingPlan = p
         pendingOverrides = o
-        if let data = try? Self.encoder().encode(p) {
+        if let data = PersistenceLog.attempt("PlanStore encode", .plan, { try Self.encoder().encode(p) }) {
             defaults.set(data, forKey: Self.pendingPlanKey)
         }
-        if let data = try? Self.encoder().encode(o) {
+        if let data = PersistenceLog.attempt("PlanStore encode", .plan, { try Self.encoder().encode(o) }) {
             defaults.set(data, forKey: Self.pendingOverridesKey)
         }
     }
@@ -563,7 +563,7 @@ final class PlanStore: ObservableObject {
             }
         }
 
-        if let data = try? Self.encoder().encode(after) {
+        if let data = PersistenceLog.attempt("PlanStore encode", .plan, { try Self.encoder().encode(after) }) {
             defaults.set(data, forKey: Self.planKey)
         }
         plan = after

@@ -896,7 +896,7 @@ private func previewDefaults(seedHistory: Bool) -> UserDefaults {
         )
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .secondsSince1970
-        if let data = try? enc.encode([prev]) {
+        if let data = PersistenceLog.attempt("CompleteScreen encode", .app, { try enc.encode([prev]) }) {
             d.set(data, forKey: "pt_sessions")
         }
     }

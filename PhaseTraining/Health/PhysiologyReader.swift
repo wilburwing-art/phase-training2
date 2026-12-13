@@ -177,7 +177,7 @@ struct PhysiologyStore {
     func saveNights(_ nights: [PhysiologyNight]) {
         let e = JSONEncoder()
         e.dateEncodingStrategy = .secondsSince1970
-        if let data = try? e.encode(nights) { defaults.set(data, forKey: Self.nightsKey) }
+        if let data = PersistenceLog.attempt("PhysiologyReader encode", .health, { try e.encode(nights) }) { defaults.set(data, forKey: Self.nightsKey) }
     }
 
     /// "Stop and delete": turn capture off and drop everything stored.

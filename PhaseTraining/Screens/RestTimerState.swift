@@ -212,7 +212,7 @@ struct RestTimerState: Equatable {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: soundsDirectory.path) else { return }
         for name in names where name.hasPrefix("pt_speech_") && name.hasSuffix(".caf") && name != keeping {
-            try? fm.removeItem(at: soundsDirectory.appendingPathComponent(name))
+            PersistenceLog.removeItem(at: soundsDirectory.appendingPathComponent(name), "RestTimerState removeItem", .app)
         }
     }
 

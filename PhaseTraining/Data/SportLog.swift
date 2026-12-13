@@ -120,7 +120,7 @@ final class SportLogStore: ObservableObject {
     }
 
     private func persist() {
-        guard let data = try? Self.encoder().encode(entries) else { return }
+        guard let data = PersistenceLog.attempt("SportLog encode", .data, { try Self.encoder().encode(entries) }) else { return }
         defaults.set(data, forKey: Self.key)
     }
 

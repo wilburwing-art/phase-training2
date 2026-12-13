@@ -74,7 +74,7 @@ final class RecentPicksStore: ObservableObject {
 
     private func persist() {
         let stringKeyed = Dictionary(uniqueKeysWithValues: lastPicked.map { (String($0.key), $0.value) })
-        if let data = try? Self.encoder().encode(stringKeyed) {
+        if let data = PersistenceLog.attempt("RecentPicksStore encode", .data, { try Self.encoder().encode(stringKeyed) }) {
             defaults.set(data, forKey: Self.key)
         }
     }

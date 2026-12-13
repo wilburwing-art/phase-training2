@@ -142,7 +142,7 @@ final class SessionStore: ObservableObject {
         let isNewStart = active?.startTime != session.startTime
             && abs(session.startTime.timeIntervalSinceNow) < 5 * 60
         active = session
-        if let data = try? Self.encoder().encode(session) {
+        if let data = PersistenceLog.attempt("SessionStore encode", .data, { try Self.encoder().encode(session) }) {
             defaults.set(data, forKey: Self.activeKey)
         }
         // Reset the "forgot to finish" reminder clock on every mutation.

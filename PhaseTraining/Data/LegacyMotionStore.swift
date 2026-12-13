@@ -16,6 +16,6 @@ enum LegacyMotionStore {
     }
 
     static func removeAll(root: URL = defaultRoot()) {
-        try? FileManager.default.removeItem(at: root)
+        PersistenceLog.removeItem(at: root, "LegacyMotionStore removeItem", .data)
     }
 }

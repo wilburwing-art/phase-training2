@@ -90,7 +90,7 @@ enum GoalMilestoneNotifier {
     static func recordFired(now: Date = Date(), defaults: UserDefaults = .standard) {
         var log = firedLog(defaults: defaults)
         log.append(now)
-        if let data = try? JSONEncoder().encode(log) {
+        if let data = PersistenceLog.attempt("GoalMilestoneNotifier encode", .data, { try JSONEncoder().encode(log) }) {
             defaults.set(data, forKey: firedKey)
         }
     }

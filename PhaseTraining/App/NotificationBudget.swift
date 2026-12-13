@@ -128,7 +128,7 @@ enum NotificationBudget {
         var log = dismissalLog(defaults: defaults)
         log.append((cls: cls, at: now))
         let entries: [Entry] = log.map { Entry(cls: $0.cls.rawValue, at: $0.at) }
-        let data = try? JSONEncoder().encode(entries)
+        let data = PersistenceLog.attempt("NotificationBudget encode", .app, { try JSONEncoder().encode(entries) })
         defaults.set(data, forKey: dismissalsKey)
     }
 

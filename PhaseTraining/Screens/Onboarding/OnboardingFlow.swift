@@ -172,7 +172,7 @@ struct OnboardingFlow: View {
     private func persistDraft(_ value: TrainingMemory, step: OnboardingStep) {
         let defaults = UserDefaults.standard
         guard step != .welcome else { return }
-        if let data = try? JSONEncoder().encode(value) {
+        if let data = PersistenceLog.attempt("OnboardingFlow encode", .app, { try JSONEncoder().encode(value) }) {
             defaults.set(data, forKey: Self.draftKey)
             defaults.set(step.rawValue, forKey: Self.stepKey)
         }

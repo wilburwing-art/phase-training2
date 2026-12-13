@@ -303,7 +303,7 @@ extension PlanStore {
 
     /// Persist the abandonment log (mirrors saveMissedWorkouts).
     func saveAbandonedWorkouts() {
-        if let data = try? Self.encoder().encode(abandonedWorkouts) {
+        if let data = PersistenceLog.attempt("PlanStore+MissedWorkoutAutopilot encode", .plan, { try Self.encoder().encode(abandonedWorkouts) }) {
             defaults.set(data, forKey: Self.abandonedWorkoutsKey)
         }
     }

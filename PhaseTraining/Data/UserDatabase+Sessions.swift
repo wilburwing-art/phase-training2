@@ -318,7 +318,7 @@ extension UserDatabase {
             if let n = session.note { sqlite3_bind_text(s, 8, n, -1, SQLITE_TRANSIENT_USER) } else { sqlite3_bind_null(s, 8) }
             if let m = session.mood { sqlite3_bind_text(s, 9, m, -1, SQLITE_TRANSIENT_USER) } else { sqlite3_bind_null(s, 9) }
             // Tags as a JSON array string; '[]' when empty.
-            let tagsJSON = (try? JSONEncoder().encode(session.sessionTags))
+            let tagsJSON = (PersistenceLog.attempt("UserDatabase+Sessions encode", .data, { try JSONEncoder().encode(session.sessionTags) }))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
             sqlite3_bind_text(s, 10, tagsJSON, -1, SQLITE_TRANSIENT_USER)
             if sqlite3_step(s) != SQLITE_DONE { ok = false }
@@ -348,7 +348,7 @@ extension UserDatabase {
                 sqlite3_bind_int64(eStmt, 7, Int64(ex.targetSets))
                 sqlite3_bind_int64(eStmt, 8, Int64(ex.targetReps))
                 sqlite3_bind_int64(eStmt, 9, Int64(ex.rest))
-                let prevJSON = (try? enc.encode(ex.prevSets)).flatMap { String(data: $0, encoding: .utf8) }
+                let prevJSON = (PersistenceLog.attempt("UserDatabase+Sessions encode", .data, { try enc.encode(ex.prevSets) })).flatMap { String(data: $0, encoding: .utf8) }
                 if let j = prevJSON { sqlite3_bind_text(eStmt, 10, j, -1, SQLITE_TRANSIENT_USER) } else { sqlite3_bind_null(eStmt, 10) }
                 if let n = ex.note?.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty {
                     sqlite3_bind_text(eStmt, 11, n, -1, SQLITE_TRANSIENT_USER)

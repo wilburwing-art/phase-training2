@@ -189,7 +189,7 @@ struct UserModelStore {
         }
         let e = JSONEncoder()
         e.dateEncodingStrategy = .secondsSince1970
-        guard let data = try? e.encode(value) else { return }
+        guard let data = PersistenceLog.attempt("UserModelStore encode", .data, { try e.encode(value) }) else { return }
         defaults.set(data, forKey: key)
     }
 }

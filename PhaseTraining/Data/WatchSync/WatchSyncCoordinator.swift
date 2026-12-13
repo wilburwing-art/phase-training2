@@ -107,7 +107,7 @@ final class WatchSyncCoordinator: NSObject, ObservableObject {
             return
         }
         let context = context(for: session)
-        guard let data = try? Self.encoder.encode(context) else { return }
+        guard let data = PersistenceLog.attempt("WatchSyncCoordinator encode", .sync, { try Self.encoder.encode(context) }) else { return }
         do {
             try wc.updateApplicationContext(["context": data])
             Self.log.notice("context pushed: \(session?.name ?? "none", privacy: .public), \(data.count) bytes")
@@ -180,7 +180,7 @@ final class WatchSyncCoordinator: NSObject, ObservableObject {
     private func persist(_ next: WatchSyncState) {
         guard next != state else { return }
         state = next
-        if let data = try? Self.encoder.encode(next) {
+        if let data = PersistenceLog.attempt("WatchSyncCoordinator encode", .sync, { try Self.encoder.encode(next) }) {
             defaults.set(data, forKey: Self.stateKey)
         }
     }

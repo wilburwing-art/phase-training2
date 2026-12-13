@@ -251,7 +251,7 @@ final class CoachConversationStore: ObservableObject {
             if let lastSeen,
                let stale = Self.load(defaults: defaults, key: Self.todayKey),
                !stale.isEmpty,
-               let data = try? Self.encoder().encode(stale) {
+               let data = PersistenceLog.attempt("CoachConversationStore encode", .coach, { try Self.encoder().encode(stale) }) {
                 defaults.set(data, forKey: Self.archivePrefix + lastSeen)
             }
             messages = []
@@ -284,7 +284,7 @@ final class CoachConversationStore: ObservableObject {
         let snapshot = messages
         let store = defaults
         Self.saveQueue.async {
-            if let data = try? Self.encoder().encode(snapshot) {
+            if let data = PersistenceLog.attempt("CoachConversationStore encode", .coach, { try Self.encoder().encode(snapshot) }) {
                 store.set(data, forKey: Self.todayKey)
             }
         }

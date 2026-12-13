@@ -126,7 +126,7 @@ final class SpeechOutput: NSObject, SpeechOutputting {
         guard let utterance = makeUtterance(text) else { throw SpeechOutputError.noVoice }
         try FileManager.default.createDirectory(at: soundsDirectory, withIntermediateDirectories: true)
         let url = soundsDirectory.appendingPathComponent("pt_speech_\(Self.stableHash(text)).caf")
-        try? FileManager.default.removeItem(at: url)
+        PersistenceLog.removeItem(at: url, "SpeechOutput removeItem", .coach)
 
         let id = UUID()
         let render = SpeechFileRender(url: url)
@@ -137,11 +137,11 @@ final class SpeechOutput: NSObject, SpeechOutputting {
         let file = try AVAudioFile(forReading: url)
         let seconds = Double(file.length) / file.fileFormat.sampleRate
         guard file.length > 0 else {
-            try? FileManager.default.removeItem(at: url)
+            PersistenceLog.removeItem(at: url, "SpeechOutput removeItem", .coach)
             throw SpeechOutputError.emptyRender
         }
         guard seconds < 30 else {
-            try? FileManager.default.removeItem(at: url)
+            PersistenceLog.removeItem(at: url, "SpeechOutput removeItem", .coach)
             throw SpeechOutputError.tooLong(seconds: seconds)
         }
         return url
