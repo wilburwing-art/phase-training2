@@ -44,7 +44,8 @@ iOS training app (SwiftUI) with a watchOS companion. Targets: `PhaseTraining`, `
 | coverage | Types and functions with no test reference | `phase-training-test-by-coverage-not-canonical-name`; grep `PhaseTrainingTests/` per type |
 
 - Each lens has a numeric baseline: `python3 scripts/quality/lens_baselines.py` (one `BASELINE <lens>:` line each; `--net` adds rival app versions). `/gaps` records it per run in `docs/gap-lens-yield.md`; `/retro` grades lenses with `scripts/quality/lens_yield.py`.
-- Backlog location: `docs/PLAN-gap-backlog-<YYYY-MM>.md`, suffix `b`, `c`, `d` for later runs in the month. `/next` picks work from `docs/QUEUE.md` (pins first, then backlogs top to bottom). `/gaps` and `/spec` add new backlogs to its bottom; reorder by hand.
+- Backlog location: `docs/PLAN-gap-backlog-<YYYY-MM>.md`, suffix `b`, `c`, `d` for later runs in the month. `/next` picks work from `docs/QUEUE.md` (pins first, then backlogs top to bottom). `/gaps`, `/spec` and `/feedback` add new backlogs to its bottom; reorder by hand.
+- `/feedback` pulls App Store reviews and TestFlight feedback (`scripts/asc/pull_feedback.py`, raw files in gitignored `feedback/raw/`) plus pasted email, and writes `docs/PLAN-feedback-<YYYY-MM>.md` in the gap backlog item format. Paraphrases only: no review text in git.
 - Blocked markers: an item that needs an owner decision, device action, account, key or entitlement says so in its own text, with "(owner decision)" in the bold title for Phase 0 lines. Work parked for lack of a plan goes under `## Not scheduled`.
 - Drop a finding already in any earlier backlog file, ticked or open.
 - Open gap items cap at 30 across queued gap backlogs. `/gaps` queues its top-ranked survivors up to the cap; the rest go under `## Not scheduled`.

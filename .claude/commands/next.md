@@ -70,7 +70,8 @@ One backlog item per session. Pick the item from docs/QUEUE.md:
    cannot find, makes the item blocked on work: skip it and post
    "skipped <doc> <item>: waits on <ref>". A ref you cannot find is a
    typo for me to fix, so name it as "unresolved".
-3. A backlog doc (docs/PLAN-gap-backlog-*.md or docs/PLAN-backlog-*.md)
+3. A backlog doc (docs/PLAN-gap-backlog-*.md, docs/PLAN-backlog-*.md or
+   docs/PLAN-feedback-*.md)
    that exists but is not in the queue is ignored. Post its path once,
    as "not queued: <path>", so I can place it.
 Finish it, commit, then stop. Do not start a second item.

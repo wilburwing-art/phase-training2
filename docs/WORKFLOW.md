@@ -1,6 +1,6 @@
 # How work moves through this repo
 
-Three levels of detail on `/roadmap`, `/spec`, `/gaps`, `/next` and `/retro`.
+Three levels of detail on `/roadmap`, `/spec`, `/gaps`, `/feedback`, `/next` and `/retro`.
 The command files in `.claude/commands/` are the source of truth and win over
 the copies in `~/.claude/commands/`. Update this doc when they change.
 
@@ -9,6 +9,7 @@ the copies in `~/.claude/commands/`. Update this doc when they change.
 - **`/roadmap`**: writes an idea into `ROADMAP.md`.
 - **`/spec`**: turns one roadmap section into a plan plus a list of tasks.
 - **`/gaps`**: audits the app and writes a list of tasks to fix what it finds.
+- **`/feedback`**: reads App Store reviews, TestFlight feedback and pasted email and writes a list of tasks for what survives.
 - **`/next`**: does the next task on the list, commits it, and stops.
 - **`/retro`**: reviews recent sessions and proposes fixes to the commands themselves. Runs weekly, Monday 08:00.
 
@@ -25,6 +26,7 @@ app code ──/gaps────────────────────
 | `/roadmap <idea>` | ROADMAP.md, PLAN files, backlogs (to catch duplicates) | A `## Name (not specced)` section, or one added bullet | `ROADMAP.md` only |
 | `/spec <section>` | The roadmap section, PLAN-next-gen.md, project skills | `PLAN-<track>.md`, `docs/PLAN-backlog-<YYYY-MM>-<track>.md`, a pointer line in ROADMAP, a line added to QUEUE | All 4 together |
 | `/gaps [lens]` | The code, through 8 lenses (feature, signals, competitive, reach, screens, accessibility, generator, coverage) | `docs/PLAN-gap-backlog-<YYYY-MM>[b,c..].md`, a line added to QUEUE | Both |
+| `/feedback [raw=<file>] [out=<dir>]` | `feedback/raw/*.json` from `scripts/asc/pull_feedback.py`, pasted email, the code, every backlog | `docs/PLAN-feedback-<YYYY-MM>[b,c..].md` (paraphrases, no review text), a line added to QUEUE | Both |
 | `/next` | `docs/QUEUE.md` | Code, `docs/briefs/<item>.md`, the item's checkbox, queue upkeep | Item, tick and queue together |
 | `/retro` | The last `/next`, `/gaps` and `/spec` transcripts, git history | `docs/retro/<date>.md` | Edits nothing else |
 

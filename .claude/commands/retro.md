@@ -25,7 +25,7 @@ One call each, from the repo root:
   edits listed together cannot be told apart)
 - `git log -<N*2> --format='%h %ad %s%n%b' --date=format:'%m-%d %H:%M'`
 - `gh run list -b main -L 10`
-- `grep -cE '^\s*- \[ \]' docs/PLAN-gap-backlog-*.md docs/PLAN-backlog-*.md`
+- `grep -cE '^\s*- \[ \]' docs/PLAN-gap-backlog-*.md docs/PLAN-backlog-*.md docs/PLAN-feedback-*.md`
 - `python3 scripts/quality/lens_yield.py` (per-lens yield from
   docs/gap-lens-yield.md and the `lens <name>` tags on gap items)
 Read `.claude/commands/next.md`, `gaps.md`, `spec.md`, `roadmap.md`,
