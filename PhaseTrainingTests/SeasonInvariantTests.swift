@@ -40,6 +40,17 @@ final class SeasonInvariantTests: XCTestCase {
         return out
     }
 
+    /// Turns authored serving off until the returned closure runs. Ski sport
+    /// days are written-first since 2026-12-13, so a check of the season
+    /// engine's own output turns it off to keep measuring the engine. Written
+    /// days are held to their rows by `AuthoredRoutineTests`.
+    static func authoredOff() -> () -> Void {
+        let d = UserDefaults.standard, k = AuthoredRoutineSelector.enabledKey
+        let old = d.object(forKey: k)
+        d.set(false, forKey: k)
+        return { if let old { d.set(old, forKey: k) } else { d.removeObject(forKey: k) } }
+    }
+
     private func generate(_ c: Cell) -> GeneratedWorkout {
         var memory = TrainingMemory()
         memory.primarySport = Sport.resolve(slug: c.sport)
@@ -68,6 +79,7 @@ final class SeasonInvariantTests: XCTestCase {
     }
 
     func test_setsAreInRange() {
+        let restore = Self.authoredOff(); defer { restore() }
         for c in grid {
             for ex in generate(c).exercises {
                 XCTAssertTrue((1...8).contains(ex.sets), "[\(c)] '\(ex.name)' sets=\(ex.sets)")
@@ -253,6 +265,7 @@ final class SeasonInvariantTests: XCTestCase {
     }
 
     func test_seasonEngine_beginnerPlansCarryLessThanAdvanced() {
+        let restore = Self.authoredOff(); defer { restore() }
         var total: [ExperienceLevel: Int] = [:]
         for c in grid where c.sport == "alpine-skiing" && c.equipment == [.fullGym] && c.minutes == 75 {
             let w = generate(c)
@@ -298,13 +311,15 @@ final class SeasonInvariantTests: XCTestCase {
 
     private static var pairCache: [WeekPair]?
 
-    /// Engine sports only: pilot sports serve authored routines, which repeat
-    /// as written. 3 sports x 5 phases x 3 experience x 3 equipment tiers x
-    /// 3 lift counts x 4 week pairs.
+    /// The three ski sports, with authored serving off (`authoredOff`): their
+    /// sport days are written-first since 2026-12-13, and this grid measures
+    /// the engine that builds the rest. 3 sports x 5 phases x 3 experience x 3 equipment tiers x 3 lift
+    /// counts x 4 week pairs.
     private func weekPairs() -> [WeekPair] {
         if let c = Self.pairCache { return c }
+        let restore = Self.authoredOff(); defer { restore() }
         let sports = Sport.catalog.map(\.slug).filter {
-            SportSeasonGenerator.supports($0) && !AuthoredRoutineSelector.pilotSports.contains($0)
+            ["alpine-skiing", "ski-mountaineering", "snow-sports"].contains($0)
         }
         let equipment: [(String, [Equipment])] = [
             ("gym", [.fullGym]), ("homebar", [.dumbbells, .pullUpBar, .bands]), ("bw", [.bodyweight])]

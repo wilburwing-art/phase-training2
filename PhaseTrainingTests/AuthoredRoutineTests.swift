@@ -119,14 +119,6 @@ final class AuthoredRoutineTests: XCTestCase {
             AuthoredRoutineSelector.select(sportSlug: "nonexistent-sport-xyz", phase: .inSeason, sessionIndex: 0))
     }
 
-    func testSkiStaysOnSeasonEngine() {
-        // Alpine skiing is season-engine supported and NOT a pilot sport, so
-        // authored selection must fall through (nil) — the flagship season
-        // experience is unchanged even though coach.db has some ski routines.
-        XCTAssertNil(
-            AuthoredRoutineSelector.select(sportSlug: "alpine-skiing", phase: .inSeason, sessionIndex: 0))
-    }
-
     func testMountainBikingInSeasonIsServedAuthored() {
         // The season engine doesn't support MTB, but coach.db curates a
         // dryland session for it (id 24, "Cyclist In-Season Maintenance") — so
@@ -268,6 +260,79 @@ final class AuthoredRoutineTests: XCTestCase {
         XCTAssertEqual(Set([a, b].compactMap { $0 }), [295, 296], "Splitboard Pre-Season Strength A and B")
     }
 
+    // MARK: - Ski sport days are served as written (2026-12-13)
+
+    /// Every routine a sport and season can serve, over enough session slots
+    /// to cover the rotation.
+    private func served(_ slug: String, _ phase: SeasonPhase,
+                        experience: ExperienceLevel = .intermediate) -> Set<Int> {
+        Set((0..<12).compactMap {
+            AuthoredRoutineSelector.select(sportSlug: slug, phase: phase, sessionIndex: $0,
+                                           experience: experience)
+        })
+    }
+
+    func testSkiSportsAreServedTheirMTIRoutines() {
+        let dryland: Set<Int> = [368, 369], inSeason: Set<Int> = [370, 371, 372]
+        let backcountry: Set<Int> = [373, 374, 375, 376]
+        for slug in ["alpine-skiing", "snow-sports", "ski-mountaineering"] {
+            XCTAssertTrue(AuthoredRoutineSelector.shouldServeAuthored(sportSlug: slug), slug)
+            XCTAssertTrue(served(slug, .inSeason).isSubset(of: inSeason) && !served(slug, .inSeason).isEmpty,
+                          "\(slug) in-season served \(served(slug, .inSeason))")
+        }
+        for slug in ["alpine-skiing", "snow-sports"] {
+            XCTAssertTrue(dryland.isSubset(of: served(slug, .preSeason)),
+                          "\(slug) pre-season served \(served(slug, .preSeason))")
+        }
+        XCTAssertTrue(served("ski-mountaineering", .preSeason).isSubset(of: backcountry)
+                      && !served("ski-mountaineering", .preSeason).isEmpty,
+                      "ski-mountaineering pre-season served \(served("ski-mountaineering", .preSeason))")
+    }
+
+    /// Every ski routine is intermediate or harder, so a beginner skier's
+    /// sport days fall through to the season engine.
+    func testBeginnerSkierFallsThroughToTheEngine() {
+        for slug in ["alpine-skiing", "snow-sports", "ski-mountaineering"] {
+            for phase in [SeasonPhase.preSeason, .inSeason] {
+                XCTAssertTrue(served(slug, phase, experience: .beginner).isEmpty,
+                              "\(slug) \(phase) served a beginner \(served(slug, phase, experience: .beginner))")
+            }
+        }
+    }
+
+    /// A sore, part-recovered or hurt-joint muscle (the eased tier) changes
+    /// a written day only by capping its rows at RPE 7, as the engine caps
+    /// its sore tier: the same rows in the same order with the same sets and
+    /// reps, the areas stamped for `PlanStore.applyRecovery`, and the summary
+    /// says why.
+    func testEasedMuscleCapsWrittenRowsAtRPE7AndKeepsTheirShape() throws {
+        let memory = TrainingMemory()
+        let profile = DemographicProfile.from(memory)
+        func build(_ eased: Set<String>) throws -> GeneratedWorkout {
+            try XCTUnwrap(AuthoredRoutine.workout(
+                forRoutineId: 371, memory: memory, context: .empty, focus: .fullBodyA,
+                profile: profile, easedBuckets: eased))
+        }
+        let base = try build([]), eased = try build(["quads"])
+        XCTAssertEqual(eased.exercises.map(\.id), base.exercises.map(\.id))
+        XCTAssertEqual(eased.exercises.map(\.sets), base.exercises.map(\.sets))
+        XCTAssertEqual(eased.exercises.map(\.reps), base.exercises.map(\.reps))
+        var capped = 0
+        for (b, e) in zip(base.exercises, eased.exercises) {
+            if WorkoutGenerator.primaryMuscleBuckets(exerciseId: b.exerciseId).contains("quads") {
+                capped += 1
+                XCTAssertEqual(e.rpe, b.rpe.map { capRPE($0, to: 7.0) } ?? "7", b.name)
+            } else {
+                XCTAssertEqual(e.rpe, b.rpe, b.name)
+            }
+        }
+        XCTAssertGreaterThan(capped, 0, "routine 371 has no quads prime mover to ease")
+        XCTAssertEqual(eased.soreAreas, ["quads"])
+        XCTAssertNil(base.soreAreas)
+        XCTAssertTrue(eased.summary.contains("eased for sore quads"), eased.summary)
+        XCTAssertEqual(eased.authoredRoutineId, 371)
+    }
+
     /// "As written" is a property: with no injury, full equipment, no
     /// preference and no same-day check-in, the served day is the routine's
     /// own rows, in order, with its own sets and reps. The engine may change a
@@ -376,6 +441,10 @@ final class AuthoredRoutineTests: XCTestCase {
                 let served = picked.map(ownPool.contains) ?? false
                 if !served { gapped.insert(sport) }
                 if Self.knownPhaseGapSports.contains(sport) { continue }
+                if Self.engineFilledCells.contains(cell) {
+                    XCTAssertNil(picked, "\(cell) has a routine now; remove it from engineFilledCells")
+                    continue
+                }
                 XCTAssertTrue(served,
                               "\(cell): selector returned \(String(describing: picked)), own pool \(ownPool)")
             }
@@ -383,6 +452,12 @@ final class AuthoredRoutineTests: XCTestCase {
         XCTAssertEqual(gapped.intersection(Self.knownPhaseGapSports), Self.knownPhaseGapSports,
                        "a known phase-gap sport now covers every phase; remove it from knownPhaseGapSports")
     }
+
+    /// Written-first sports the season engine supports, in a phase with no
+    /// routine: the engine builds those sport days. Ski mountaineering has no
+    /// off-season source yet (the MTI backcountry plans are pre-season and
+    /// in-season).
+    static let engineFilledCells: Set<String> = ["ski-mountaineering/off_season"]
 
     /// Family roots that got a profile row on 2026-11-18 (backlog 11e #1) with
     /// routines in some phases only. They serve another phase's routine in the

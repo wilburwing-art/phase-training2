@@ -14,11 +14,14 @@ season path omits). Miss → falls through to the season engine. Files:
 (`authoredRoutineIds`/`authoredRoutineName`). `routines.source_name` stays in coach.db for provenance and `validate_coverage.py`; the app never shows it (decided 2026-12-13: the app presents every routine as its own).
 
 ## Three gates a routine must clear to be SERVED (each is a silent "no-show")
-1. **Sport is authored-served** — `shouldServeAuthored` = sport in `pilotSports`
-   (= `PhaseRule.climbingSlugs`) OR `!SportSeasonGenerator.supports(sport)`. So:
-   climbing (pilot) ✓; MTB/cycling/running/snowboarding (engine can't handle) ✓;
-   **ski/ski-mtn/snow-sports (season-engine flagship) NOT served** on purpose.
-   Adding routines for a supported-but-non-pilot sport does nothing.
+1. **Sport is authored-served** — `shouldServeAuthored` = `SportProfile.authoredOverEngine`
+   (climbing rules, or `writtenFirst`) OR `!SportSeasonGenerator.supports(sport)`.
+   Since 2026-12-13 every engine-supported sport is written-first: climbing,
+   snowboarding, and alpine-skiing / snow-sports / ski-mountaineering (MTI ski
+   routines 368-376). The engine builds a written-first sport's day only when no
+   routine fits (beginners for ski, ski-mountaineering off-season) plus the
+   complement days. Engine-measuring tests turn serving off with
+   `SeasonInvariantTests.authoredOff()`.
 2. **Full-session filter** (`CoachDatabase.authoredRoutineIds` SQL):
    `goal NOT IN (prehab,mobility,warm_up,pt_rehab,recovery)` AND
    `duration_minutes >= 25`. A 10-min prehab routine will NEVER serve as a day.

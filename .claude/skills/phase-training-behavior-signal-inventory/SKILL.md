@@ -129,6 +129,8 @@ names and units to stored imports at launch.
   `Planner.applyRecentSignalBias` through `feelWeight`; post-workout `hurtAreas`
   ease those muscles in `MuscleRecovery.status`, which `PlanStore` uses for the
   plan's recovery pass (the parked `GeneratorContext.recentSoreAreas` still reads
-  it too).
+  it too). Since 2026-12-13 the eased tier (mild soreness, part-recovered, a hurt
+  joint) also reaches written days: `AuthoredRoutine.workout(easedBuckets:)` caps
+  those rows at RPE 7 and stamps `soreAreas`; before that only engine days read it.
 - New signals from 162-166 are all consumed: imported history, `import_name_map`,
   `trainingGoal`, and the personal detraining rate (`HistoryProfile.detraining`).

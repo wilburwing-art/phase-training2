@@ -222,7 +222,11 @@ final class SorenessSelectionTests: XCTestCase {
         }
     }
 
+    /// Engine days keep their session through a high check-in. A written
+    /// day that loses its blocked rows below three movements is built by the
+    /// engine instead (`AuthoredRoutine.workout`), so authored serving is off.
     func test_applyRecovery_changesOnlyWindowDays_keepsSessions_andIsIdempotent() throws {
+        let restore = SeasonInvariantTests.authoredOff(); defer { restore() }
         var m = try memory(sport: "alpine-skiing", season: .offSeason)
         let store = freshStore()
         _ = store.generate(from: m, today: monday())
@@ -460,6 +464,10 @@ final class SorenessSelectionTests: XCTestCase {
         let after = lift(m, on: when)
         XCTAssertEqual(Set(after.soreAreas ?? []), ["quads", "hamstrings"])
         XCTAssertNil(before.soreAreas)
+        // Alpine off-season is a written day since 2026-12-13: the hurt knee
+        // eases it and it stays the written routine.
+        XCTAssertNotNil(before.authoredRoutineId)
+        XCTAssertEqual(after.authoredRoutineId, before.authoredRoutineId)
     }
 
     func test_feedbackEntry_decodesStoredPayloadWithRanLong() throws {

@@ -586,18 +586,29 @@ final class GeneratorWeekInvariantTests: XCTestCase {
 
     /// Holds: `SessionMix.pushFloor` spreads 6 push sets over the week (180 of
     /// 450 ski weeks were under it on a19732e).
+    ///
+    /// Ski sport days are written-first since 2026-12-13 and the push floor is
+    /// an engine rule, so a week whose lift days are all written routines is
+    /// counted in `written` and not held to it: the program sets its pushing
+    /// (off-season routine 70 presses none). Every week with an engine-built
+    /// lift day is still checked.
     func test_skiWeeksWithTwoLiftDaysHaveAPushFloor() {
-        var checked = 0
+        var checked = 0, written = 0
         var bad: [String] = []
         for w in weeks() where w.cell.sport == "alpine-skiing" && w.cell.equipName != "bw" {
-            let liftDays = w.plan.days.filter { $0.kind == .lift }.count
+            let lifts = w.plan.days.filter { $0.kind == .lift }
+            let liftDays = lifts.count
             guard liftDays >= 2 else { continue }
+            if lifts.allSatisfy({ $0.generatedWorkout?.provenance.hasPrefix("Authored") ?? false }) {
+                written += 1
+                continue
+            }
             checked += 1
             let push = weeklySets(w, patterns: ["horizontal-push", "vertical-push"])
             if push < 6 { bad.append("[\(w.cell)] push sets \(push) over \(liftDays) lift days") }
         }
-        XCTAssertGreaterThan(checked, 300, "only \(checked) ski weeks checked")
-        print("[GWI] push-floor: \(bad.count) of \(checked) ski weeks under 6 push sets")
+        XCTAssertGreaterThan(checked, 300, "only \(checked) ski weeks checked (\(written) all-written)")
+        print("[GWI] push-floor: \(bad.count) of \(checked) ski weeks under 6 push sets; \(written) all-written weeks exempt")
         XCTAssertTrue(bad.isEmpty, "\(bad.count) of \(checked) ski weeks under 6 push sets, first: \(bad.prefix(3))")
     }
 

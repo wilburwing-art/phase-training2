@@ -28,8 +28,11 @@ final class SkiDisciplineTests: XCTestCase {
     }
 
     /// Backcountry adds uphill aerobic weight; across a week of sessions it
-    /// should show up as more aerobicUphill demand than resort.
+    /// should show up as more aerobicUphill demand than resort. An engine
+    /// rule: written ski days (2026-12-13) serve their rows whatever the
+    /// discipline, so authored serving is off here.
     func test_backcountryCarriesMoreUphillThanResort() {
+        let restore = SeasonInvariantTests.authoredOff(); defer { restore() }
         func uphill(_ m: TrainingMemory) -> Int {
             var n = 0
             for phase in [SeasonPhase.offSeason, .preSeason] {

@@ -15,7 +15,8 @@ struct SportProfile: Equatable {
 
     /// Which PhaseRule table governs the sport.
     enum Rules: Equatable {
-        /// `PhaseRule.skiing`, sport sessions from the season engine.
+        /// `PhaseRule.skiing`. Sport days come from written routines first
+        /// (`writtenFirst`); the engine builds the rest under this table.
         case ski
         /// `PhaseRule.climbing`, sport sessions from authored routines first
         /// (the pilot), the engine when none fits.
@@ -137,8 +138,18 @@ struct SportProfile: Equatable {
     static let unlisted = SportProfile(rules: .general, signature: nil,
                                        family: .legsDominant, supportFeature: false)
 
+    /// Owner rule, 2026-11-15: ski sport days are written routines, served
+    /// as written. Pre-season serves the MTI Dryland Ski (368, 369; alpine
+    /// and snow-sports) or Backcountry Ski Pre-Season (373 to 376; ski
+    /// mountaineering) sessions, in-season the MTI In Season Ski Maintenance
+    /// sessions (370 to 372). The engine still builds the complement days and
+    /// any sport day no routine fits: a beginner (every ski routine is
+    /// intermediate or harder), ski mountaineering off-season (no source),
+    /// and whatever the equipment or injury filters leave below three
+    /// movements.
     private static let ski = SportProfile(rules: .ski, signature: .eccentricLeg,
-                                          family: .legsDominant, supportFeature: true)
+                                          family: .legsDominant, supportFeature: true,
+                                          writtenFirst: true)
     private static let climb = SportProfile(rules: .climbing, signature: .fingerStrength,
                                             family: .upperDominant, supportFeature: false)
     private static let authoredOnly = SportProfile(rules: .general, signature: nil,

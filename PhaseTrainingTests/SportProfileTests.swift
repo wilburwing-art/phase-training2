@@ -69,7 +69,9 @@ final class SportProfileTests: XCTestCase {
         XCTAssertEqual(board.family, snow.family)
         XCTAssertEqual(board.supportFeature, snow.supportFeature)
         XCTAssertTrue(board.authoredOverEngine)
-        XCTAssertFalse(snow.authoredOverEngine)
+        // Skiing is written-first too (owner rule 2026-11-15). What this test
+        // pins (same rule, pool and week shape) is unchanged.
+        XCTAssertTrue(snow.authoredOverEngine)
         XCTAssertTrue(SportSeasonGenerator.supports("snowboarding"))
         XCTAssertEqual(SportSeasonGenerator.poolSlug(for: "snowboarding"), "alpine-skiing")
         let routines = CoachDatabase.shared.listRoutines()

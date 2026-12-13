@@ -254,6 +254,7 @@ enum WorkoutGenerator {
                     focus: WorkoutFocus.lift(liftIndex: liftIndex, totalLifts: totalLifts),
                     profile: profile,
                     blockedBuckets: recovery.blocked,
+                    easedBuckets: recovery.eased,
                     timeBudget: recovery.timeBudget,
                     planWeek: memory.weeksInCurrentPhase ?? 1) {
                 return authored

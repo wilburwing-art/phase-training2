@@ -530,12 +530,14 @@ final class SeasonFidelityTest: XCTestCase {
     // MARK: - M2a injection (Planner routes supported sports to the season engine)
 
     func test_planner_routes_supported_sport_to_season_engine() {
-        // Phase 2: pilot sports (climbing) are deliberately served authored
-        // routines, not the season engine — covered by the companion test
-        // below + AuthoredRoutineTests. This check covers the supported sports
-        // that still route to the season engine (ski).
-        for f in sports where !AuthoredRoutineSelector.pilotSports.contains(f.slug) {
-            let m = mem(f, season: .offSeason, days: 3)
+        // Every engine-supported sport is written-first since 2026-12-13
+        // (skiing joined climbing and snowboarding), so its sport days come
+        // from routines when one fits. Every ski routine is intermediate or
+        // harder, so a beginner skier's days still run the season engine.
+        var checked = 0
+        for f in sports where SportProfile.of(f.slug).isSki {
+            checked += 1
+            let m = mem(f, season: .offSeason, experience: .beginner, days: 3)
             let plan = Planner.generate(memory: m, routines: [])
             let liftDays = plan.days.filter { $0.kind == .lift }
             XCTAssertFalse(liftDays.isEmpty, "[\(f.slug)] no lift days generated")
@@ -550,6 +552,7 @@ final class SeasonFidelityTest: XCTestCase {
                     "[\(f.slug)] season exercises must have real catalog ids")
             }
         }
+        XCTAssertGreaterThan(checked, 0, "no ski sport in the fixture")
     }
 
     /// Phase 2 contract: a pilot sport's lift days are filled from curated

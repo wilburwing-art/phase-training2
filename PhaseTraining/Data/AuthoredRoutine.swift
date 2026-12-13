@@ -44,18 +44,19 @@ enum AuthoredRoutineSelector {
     }
 
     /// Sports the engine could build that are served written routines first:
-    /// climbing and snowboarding. Skiing joins when it has routines for every
-    /// season (it has two today, none in-season).
+    /// climbing, snowboarding and the three ski sports (alpine-skiing,
+    /// snow-sports, ski-mountaineering). The engine fills a season or level
+    /// with no routine.
     static var pilotSports: Set<String> {
         Set(SportProfile.table.filter { $0.value.authoredOverEngine }.keys)
     }
 
     /// Which sports get authored serving:
-    ///  - the pilot sports (climbing), where we prefer authored over the engine;
+    ///  - the written-first sports (climbing, snowboarding, skiing), where
+    ///    written routines come ahead of the engine;
     ///  - any sport the season engine can't handle (MTB, cycling, running…),
     ///    where authored is strictly better than the engine's empty "Rest".
-    /// A season-engine-supported sport that isn't piloted (ski/snowboard) keeps
-    /// the engine.
+    /// No engine-supported sport is left off the list today.
     static func shouldServeAuthored(sportSlug: String) -> Bool {
         if SportProfile.of(sportSlug).authoredOverEngine { return true }
         return !SportSeasonGenerator.supports(sportSlug)
@@ -402,6 +403,7 @@ enum AuthoredRoutine {
         focus: WorkoutFocus,
         profile: DemographicProfile,
         blockedBuckets: Set<String> = [],
+        easedBuckets: Set<String> = [],
         timeBudget: Int? = nil,
         planWeek: Int? = nil,
         loadTargets: Bool = true
@@ -461,6 +463,20 @@ enum AuthoredRoutine {
             )
         }
 
+        // Rule two: a row whose prime mover is part-recovered, mildly sore or
+        // beside a joint the athlete hurt caps at RPE 7, as the engine caps
+        // its sore tier. The rows, their order, sets and reps stay as written.
+        var eased = Set<String>()
+        if !easedBuckets.isEmpty {
+            for i in exercises.indices {
+                let hit = WorkoutGenerator.primaryMuscleBuckets(exerciseId: exercises[i].exerciseId)
+                    .intersection(easedBuckets)
+                guard !hit.isEmpty else { continue }
+                eased.formUnion(hit)
+                exercises[i].rpe = exercises[i].rpe.map { capRPE($0, to: 7.0) } ?? "7"
+            }
+        }
+
         let estimate = { (list: [GeneratedExercise]) in list.reduce(0) { $0 + estimatedSeconds($1) } / 60 }
         // A same-day time chip: the authored order puts the main work first,
         // so trailing rows give way until the session fits, never below the
@@ -480,6 +496,11 @@ enum AuthoredRoutine {
             let names = skippedOrdered.compactMap { MuscleBucket(rawValue: $0)?.label.lowercased() }
             summary += " · no \(ListFormatter.localizedString(byJoining: names)) work, still recovering"
         }
+        let easedOrdered = MuscleBucket.allCases.map(\.rawValue).filter(eased.contains)
+        if !easedOrdered.isEmpty {
+            let names = easedOrdered.compactMap { MuscleBucket(rawValue: $0)?.label.lowercased() }
+            summary += " · eased for sore \(ListFormatter.localizedString(byJoining: names))"
+        }
         var workout = GeneratedWorkout(
             title: routineName ?? "Session",
             summary: summary,
@@ -492,6 +513,11 @@ enum AuthoredRoutine {
         )
         if !blockedBuckets.isEmpty {
             workout.blockedAreas = MuscleBucket.allCases.map(\.rawValue).filter(blockedBuckets.contains)
+        }
+        // Stamped from the input, as the engine stamps it, so
+        // `PlanStore.applyRecovery` rebuilds the day when the status changes.
+        if !easedBuckets.isEmpty {
+            workout.soreAreas = MuscleBucket.allCases.map(\.rawValue).filter(easedBuckets.contains)
         }
         workout.skippedAreas = skippedOrdered.isEmpty ? nil : skippedOrdered
         return workout
