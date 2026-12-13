@@ -34,6 +34,19 @@ final class EraseAllDataTests: XCTestCase {
                        "non-pt_ keys must not be touched")
     }
 
+    func test_wipeAllUserData_clearsPrePromptAnswers() {
+        let defaults = freshDefaults("preprompt")
+        NotificationPrePrompt.markAnswered(defaults: defaults)
+        RecoveryCapturePrePrompt.markAnswered(defaults: defaults)
+
+        MemoryStore.wipeAllUserData(defaults: defaults, userDB: UserDatabase(path: ":memory:"))
+
+        XCTAssertNil(defaults.object(forKey: NotificationPrePrompt.answeredKey))
+        XCTAssertNil(defaults.object(forKey: RecoveryCapturePrePrompt.answeredKey))
+        XCTAssertTrue(RecoveryCapturePrePrompt.shouldOffer(captureEnabled: false, defaults: defaults),
+                      "a fresh start offers the recovery card again")
+    }
+
     func test_wipeAllUserData_clearsSqliteStore() {
         let defaults = freshDefaults("sqlite")
         let db = UserDatabase(path: ":memory:")
