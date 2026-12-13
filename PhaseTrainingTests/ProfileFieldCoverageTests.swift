@@ -77,6 +77,9 @@ final class ProfileFieldCoverageTests: XCTestCase {
         Probe(name: "swapAwayCounts", mutateForHash: nil, mutateForSnapshot: nil,
               snapshotMarker: nil,
               skipReason: "Internal accumulator: per-exercise count of swaps-away that, every Nth time, demotes exerciseAffinities. The demotion (in exerciseAffinities) is the durable signal; the raw counts are read by nothing else, so neither the planner nor the coach needs them."),
+        Probe(name: "addCounts", mutateForHash: nil, mutateForSnapshot: nil,
+              snapshotMarker: nil,
+              skipReason: "Internal accumulator: per-exercise count of adds to a planned workout that, every Nth time, promotes exerciseAffinities. The promotion (in exerciseAffinities) is the durable signal; the raw counts are read by nothing else."),
 
         // Display preference — does not change plan or coach prose.
         Probe(name: "usesImperial", mutateForHash: nil, mutateForSnapshot: nil,

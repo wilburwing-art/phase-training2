@@ -147,6 +147,12 @@ struct TrainingMemory: Codable {
     /// raw counts — the demotion they produce in `exerciseAffinities` is the
     /// durable signal the generator consumes.
     var swapAwayCounts: [String: Int] = [:]
+    /// Per-exercise count of how many times the user has ADDED this exercise
+    /// to a planned workout (Today editor, day preview sheet), keyed by name.
+    /// Internal accumulator: every Nth add (`MemoryStore.addPromoteThreshold`)
+    /// raises the exercise's `exerciseAffinities` score by one, which is the
+    /// durable signal the generator and pickers read.
+    var addCounts: [String: Int] = [:]
     /// A4 — the user's accept / dismiss on each weekly-check-in suggestion
     /// (PatternEngine). A dismissed suggestion stays quiet for 8 weeks; an
     /// accepted one returns only if its evidence rebuilds from newer events.
@@ -200,7 +206,7 @@ struct TrainingMemory: Codable {
         case heightCm, weightKg, usesImperial
         case bodyWeightLog, bodyCompositionLog, maxHangTests, skiReadinessTests
         case dislikes, constraints
-        case exerciseAffinities, swapAwayCounts, suggestionDecisions
+        case exerciseAffinities, swapAwayCounts, addCounts, suggestionDecisions
         case userInjuries
         case feedback, soreness, weeklyCheckIns
         case coachInsights
@@ -271,6 +277,7 @@ struct TrainingMemory: Codable {
         self.constraints     = (try? c.decode([String].self,       forKey: .constraints))     ?? []
         self.exerciseAffinities = (try? c.decode([String: Int].self, forKey: .exerciseAffinities)) ?? [:]
         self.swapAwayCounts  = (try? c.decode([String: Int].self, forKey: .swapAwayCounts)) ?? [:]
+        self.addCounts       = (try? c.decode([String: Int].self, forKey: .addCounts)) ?? [:]
         self.suggestionDecisions = (try? c.decode([SuggestionDecision].self, forKey: .suggestionDecisions)) ?? []
         // userInjuries decode + one-shot migration. New saves write the typed
         // list directly. Older saves wrote injury slugs into constraints[]; on
@@ -332,6 +339,7 @@ struct TrainingMemory: Codable {
         try c.encode(constraints,     forKey: .constraints)
         try c.encode(exerciseAffinities, forKey: .exerciseAffinities)
         try c.encode(swapAwayCounts,  forKey: .swapAwayCounts)
+        try c.encode(addCounts,       forKey: .addCounts)
         try c.encode(suggestionDecisions, forKey: .suggestionDecisions)
         try c.encode(userInjuries,    forKey: .userInjuries)
         try c.encode(feedback,        forKey: .feedback)

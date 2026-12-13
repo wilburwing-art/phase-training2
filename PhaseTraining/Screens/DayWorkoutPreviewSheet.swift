@@ -26,6 +26,7 @@ struct DayWorkoutPreviewSheet: View {
 
     @EnvironmentObject private var sessionStore: SessionStore
     @EnvironmentObject private var customStore: CustomRoutineStore
+    @EnvironmentObject private var memoryStore: MemoryStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var template: WorkoutTemplate? = nil
@@ -461,6 +462,7 @@ struct DayWorkoutPreviewSheet: View {
             category: tmpl.category,
             exercises: tmpl.exercises + [newEx]
         )
+        memoryStore.recordAdd(name: picked.name)
     }
 
     /// Update sets/reps/rest on an in-place exercise (no swap). Preserves

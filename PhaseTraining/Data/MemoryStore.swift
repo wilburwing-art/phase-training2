@@ -144,6 +144,26 @@ final class MemoryStore: ObservableObject {
         }
     }
 
+    /// How many times the user must add the same exercise to a planned
+    /// workout before its affinity rises by one. One add is a one-off; the
+    /// third is a habit worth ranking higher in swap and accessory pools.
+    static let addPromoteThreshold = 3
+
+    /// Record that the user added an exercise to a planned workout. Every
+    /// `addPromoteThreshold`th add of the same name gives +1 affinity. Authored
+    /// sessions are not changed by this; only the affinity read moves.
+    func recordAdd(name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        update {
+            let count = ($0.addCounts[trimmed] ?? 0) + 1
+            $0.addCounts[trimmed] = count
+            if count % Self.addPromoteThreshold == 0 {
+                $0.exerciseAffinities[trimmed, default: 0] += 1
+            }
+        }
+    }
+
     /// Re-read memory from UserDefaults, discarding the in-memory copy. Used
     /// after a destructive backup-restore so this already-instantiated store
     /// reflects the imported data without an app relaunch.

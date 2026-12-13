@@ -277,6 +277,8 @@ extension TodayScreen {
         editableTemplate = WorkoutTemplate(id: tmpl.id, name: tmpl.name, category: tmpl.category, exercises: tmpl.exercises + [newEx])
         didModify = true
         didSaveToLibrary = false
+        // Repeated adds of the same exercise raise its affinity (every third).
+        memoryStore.recordAdd(name: picked.name)
     }
 
     /// Compute "similar exercises" filters for the swap picker. Index → name
