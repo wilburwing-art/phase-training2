@@ -167,6 +167,79 @@ enum PlanArc {
         return streak >= buildWeeksBeforeDeload ? .deload : .none
     }
 
+    // MARK: - Forward projection
+
+    /// The arc for `weeks` weeks starting at `currentWeekStart`, one entry per
+    /// week in order (entry `i` covers the week `i * 7` days after it).
+    ///
+    /// Week 0 is what `generate` does this week: the stored `currentChoice`
+    /// when there is one, otherwise today's `signal`, resolved against the
+    /// week's tone. Later weeks assume each planned week is kept: a week that
+    /// is neither a deload nor Recovery-toned counts as a build week. So with
+    /// no tones the arc deloads after every `buildWeeksBeforeDeload` build
+    /// weeks, and the cooldown (`deloadCooldownWeeks`) holds the gap at that.
+    ///
+    /// `tones[i]` is week `i`'s tone (missing or nil is Typical). A Recovery
+    /// week ends the build streak; on a deload week it is the deload and also
+    /// starts the cooldown, as `resolve` says. A Build week on a deload week
+    /// stands the arc down, the streak keeps growing, and the next week asks
+    /// again, as does a declined week 0.
+    static func project(snapshots: [WeekPlanSnapshot],
+                        sessions: [SavedSession],
+                        from currentWeekStart: Date,
+                        lastDeloadWeekStart: Date? = nil,
+                        currentChoice: ArcDeloadChoice? = nil,
+                        tones: [WeekTone?] = [],
+                        testWeeks: Bool = false,
+                        weeks: Int,
+                        calendar: Calendar = .current) -> [ArcWeek] {
+        guard weeks > 0 else { return [] }
+        let mondayCal = calendar.mondayFirst
+        let firedChoice: ArcDeloadChoice = testWeeks ? .testWeek : .applied
+        func tone(_ i: Int) -> WeekTone? { i < tones.count ? tones[i] : nil }
+
+        var streak = consecutiveBuildWeeks(snapshots: snapshots, sessions: sessions,
+                                           currentWeekStart: currentWeekStart,
+                                           calendar: mondayCal)
+        var weeksSinceDeload: Int? = lastDeloadWeekStart.map { last in
+            mondayCal.dateComponents([.weekOfYear],
+                from: mondayCal.startOfDay(for: last),
+                to: mondayCal.startOfDay(for: currentWeekStart)).weekOfYear ?? 0
+        }
+        let pastWeeks = bestByWeek(snapshots, calendar: mondayCal).count
+
+        var out: [ArcWeek] = []
+        out.reserveCapacity(weeks)
+        for i in 0..<weeks {
+            let choice: ArcDeloadChoice?
+            if i == 0 {
+                let fired = signal(snapshots: snapshots, sessions: sessions,
+                                   currentWeekStart: currentWeekStart,
+                                   lastDeloadWeekStart: lastDeloadWeekStart,
+                                   calendar: mondayCal) == .deload
+                choice = currentChoice ?? (fired ? firedChoice : nil)
+            } else {
+                let cooled = weeksSinceDeload.map { $0 >= deloadCooldownWeeks } ?? true
+                let fires = pastWeeks + i >= buildWeeksBeforeDeload
+                    && cooled && streak >= buildWeeksBeforeDeload
+                choice = fires ? firedChoice : nil
+            }
+            let week = resolve(choice: choice, tone: tone(i))
+            out.append(week)
+
+            if week.startsCooldown {
+                streak = 0
+                weeksSinceDeload = 0
+            } else if tone(i) == .recovery {
+                streak = 0
+            } else {
+                streak += 1
+            }
+            weeksSinceDeload = weeksSinceDeload.map { $0 + 1 }
+        }
+        return out
+    }
+
     // MARK: - Helpers
 
     /// Dedupe snapshots by weekStart (latest capturedAt wins), keyed by
