@@ -4102,5 +4102,53 @@
   {
     "routine_id": 235,
     "sport_id": 530
+  },
+  {
+    "routine_id": 585,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 586,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 587,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 588,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 589,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 590,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 591,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 592,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 593,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 594,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 595,
+    "sport_id": 755
+  },
+  {
+    "routine_id": 596,
+    "sport_id": 755
   }
 ]
