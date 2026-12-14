@@ -38,10 +38,12 @@ final class GeneratorCompositionTests: XCTestCase {
     }
 
     private func generate(_ m: TrainingMemory, slot: Int, readiness: Double?, seed: String,
-                          arc: MesocycleProgression.ArcPosition? = nil) -> GeneratedWorkout {
+                          arc: MesocycleProgression.ArcPosition? = nil,
+                          balancePressing: Bool = true) -> GeneratedWorkout {
         WorkoutGenerator.generateLift(liftIndex: slot, totalLifts: 3, memory: m,
                                       profile: DemographicProfile.from(m), hashSeed: seed,
-                                      context: context(readiness, arc: arc))
+                                      context: context(readiness, arc: arc),
+                                      balancePressing: balancePressing)
     }
 
     // MARK: - Contract over the cross product
@@ -115,8 +117,13 @@ final class GeneratorCompositionTests: XCTestCase {
             for phase in SeasonPhase.allCases {
                 for slot in 0..<3 {
                     let seed = "gdir-\(slug)-\(phase.rawValue)-\(slot)"
+                    // A climber's pressing complement day balances against the
+                    // rest of the week, which since 2.3 is focus-picked
+                    // routines, so its push range moves with the goal. The
+                    // gate is about reps, so it builds the day unbalanced.
                     let byGoal = [TrainingGoal.strength, .size, .endurance].map {
-                        generate(memory(slug, phase: phase, goal: $0), slot: slot, readiness: nil, seed: seed)
+                        generate(memory(slug, phase: phase, goal: $0), slot: slot, readiness: nil, seed: seed,
+                                 balancePressing: false)
                     }
                     // The goal sets rest (180 s strength, 45 s endurance), and
                     // the session is fitted to its minutes, so a strength
@@ -125,22 +132,28 @@ final class GeneratorCompositionTests: XCTestCase {
                     // whatever the minutes. What holds: the goal never swaps
                     // a movement, so each list is an ordered subsequence of
                     // the longest, and rows compare on the movements shared.
+                    // Since program quality 2.3 the focus picks the routine
+                    // (FocusRoutineSelectionTests), so the gate compares goals
+                    // pairwise, and only when both served the same routine.
+                    let ctx = "[\(slug)/\(phase.rawValue)/\(slot)]"
+                    let names = ["strength", "size", "endurance"]
                     let lists = byGoal.map { $0.exercises.map(\.exerciseId) }
-                    let longest = lists.max { $0.count < $1.count } ?? []
-                    guard lists.allSatisfy({ Self.isSubsequence($0, of: longest) }) else {
-                        XCTFail("[\(slug)/\(phase.rawValue)/\(slot)] the goal changed which movements were picked: \(lists)")
-                        continue
-                    }
-                    let shared = byGoal[0].exercises.map(\.exerciseId).filter { id in lists.allSatisfy { $0.contains(id) } }
-                    for id in shared {
-                        let rows = byGoal.map { $0.exercises.first { $0.exerciseId == id }! }
-                        let reps = rows.map { Self.leadingNumber($0.reps) }
-                        guard let s = reps[0], let z = reps[1], let e = reps[2] else { continue }
-                        compared += 1
-                        if s != e { moved += 1 }
-                        let name = rows[0].name
-                        XCTAssertLessThanOrEqual(s, z, "[\(slug)/\(phase.rawValue)/\(slot)] \(name): strength \(s) > size \(z)")
-                        XCTAssertLessThanOrEqual(z, e, "[\(slug)/\(phase.rawValue)/\(slot)] \(name): size \(z) > endurance \(e)")
+                    for i in 0..<2 {
+                        for j in (i + 1)..<3 where byGoal[i].authoredRoutineId == byGoal[j].authoredRoutineId {
+                            let (a, b) = (lists[i], lists[j])
+                            guard Self.isSubsequence(a, of: b) || Self.isSubsequence(b, of: a) else {
+                                XCTFail("\(ctx) on routine \(byGoal[i].authoredRoutineId.map { "\($0)" } ?? "engine") the goal changed which movements were picked: \(names[i]) \(a), \(names[j]) \(b)")
+                                continue
+                            }
+                            for id in a where b.contains(id) {
+                                let lo = byGoal[i].exercises.first { $0.exerciseId == id }!
+                                let hi = byGoal[j].exercises.first { $0.exerciseId == id }!
+                                guard let x = Self.leadingNumber(lo.reps), let y = Self.leadingNumber(hi.reps) else { continue }
+                                compared += 1
+                                if x != y { moved += 1 }
+                                XCTAssertLessThanOrEqual(x, y, "\(ctx) \(lo.name): \(names[i]) \(x) > \(names[j]) \(y)")
+                            }
+                        }
                     }
                 }
             }
