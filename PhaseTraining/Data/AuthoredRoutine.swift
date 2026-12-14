@@ -192,6 +192,67 @@ enum AuthoredRoutineSelector {
         return ids
     }
 
+    /// coach.db `routines.goal` values a training focus serves first (program
+    /// quality 2.3). Nil for sport performance: the sport's own rotation.
+    static func routineGoals(for focus: TrainingGoal) -> Set<String>? {
+        switch focus {
+        case .sportPerformance: return nil
+        case .strength:         return ["strength", "direct_strength", "power"]
+        case .size:             return ["hypertrophy"]
+        case .endurance:        return ["endurance"]
+        }
+    }
+
+    /// General-fitness routines for these phase labels that this athlete may
+    /// be served: at or below their level (no too-hard fallback, unlike a
+    /// sport's own pool) and still a session after their filters.
+    private static func genericRoutines(phaseLabels: [String], experience: ExperienceLevel?,
+                                        excluded: Set<Int>, allowed: Set<String>,
+                                        preferences: RoutinePreferences) -> [Int] {
+        let db = CoachDatabase.shared
+        var ids = db.authoredRoutineIds(sportSlug: genericBaseSlug, phaseLabels: phaseLabels)
+        if let ceiling = difficultyCeiling(experience), !ids.isEmpty {
+            let difficulty = db.routineDifficulty(forIds: ids)
+            ids = ids.filter { fits(difficulty[$0], under: ceiling) }
+        }
+        return viable(ids, excluding: excluded, allowed: allowed,
+                      preferences: preferences, experience: experience)
+    }
+
+    /// The pool a focus serves from: the sport's candidates whose goal matches
+    /// the focus, then general-fitness routines of that goal for the phase.
+    /// When neither has one, the sport's candidates as they are. A rotation
+    /// draws evenly over its pool, so ranking ahead means serving from the
+    /// matching routines whenever any exist. Sport focus returns `ids`.
+    static func focused(_ ids: [Int], focus: TrainingGoal, phase: SeasonPhase,
+                        experience: ExperienceLevel?, excluded: Set<Int>,
+                        allowed: Set<String>, preferences: RoutinePreferences) -> [Int] {
+        guard isEnabled, let goals = routineGoals(for: focus) else { return ids }
+        let db = CoachDatabase.shared
+        let generic = genericRoutines(phaseLabels: phaseLabels(for: phase), experience: experience,
+                                      excluded: excluded, allowed: allowed, preferences: preferences)
+        let matched = (ids + generic.filter { !ids.contains($0) })
+            .filter { goals.contains(db.routineGoal(id: $0) ?? "") }
+        return matched.isEmpty ? ids : matched
+    }
+
+    /// Focuses this athlete can be served (program quality 2.3): sport
+    /// performance always, and each other focus when at least one
+    /// general-fitness routine of its goal, in any phase, fits their level and
+    /// equipment. General fitness is the pool every sport draws a focus from,
+    /// so a focus offered here has a routine whatever the sport.
+    static func availableFocuses(equipment allowed: Set<String>,
+                                 experience: ExperienceLevel?) -> [TrainingGoal] {
+        let db = CoachDatabase.shared
+        let goals = Set(genericRoutines(phaseLabels: allPhaseLabels, experience: experience,
+                                        excluded: [], allowed: allowed, preferences: .none)
+            .compactMap { db.routineGoal(id: $0) })
+        return TrainingGoal.allCases.filter { focus in
+            guard let wanted = routineGoals(for: focus) else { return true }
+            return !wanted.isDisjoint(with: goals)
+        }
+    }
+
     /// How far, in minutes, a routine may sit from the budget beyond the
     /// closest routine's distance and still be picked.
     static let durationTolerance = 10
@@ -239,18 +300,28 @@ enum AuthoredRoutineSelector {
                        preferences: RoutinePreferences = .none,
                        sessionMinutes: Int? = nil,
                        planWeek: Int? = nil,
-                       discipline: SportVariant? = nil) -> Int? {
+                       discipline: SportVariant? = nil,
+                       focus: TrainingGoal = .sportPerformance) -> Int? {
         let pool = writtenPoolSlug(sportSlug: sportSlug, discipline: discipline)
         if pool != sportSlug,
            let id = select(sportSlug: pool, phase: phase, sessionIndex: sessionIndex,
                            experience: experience, excludedExerciseIds: excludedExerciseIds,
                            allowedEquipmentSlugs: allowedEquipmentSlugs, preferences: preferences,
-                           sessionMinutes: sessionMinutes, planWeek: planWeek) {
+                           sessionMinutes: sessionMinutes, planWeek: planWeek, focus: focus) {
             return id
         }
-        var ids = candidates(sportSlug: sportSlug, phase: phase, experience: experience,
-                             excludedExerciseIds: excludedExerciseIds,
-                             allowedEquipmentSlugs: allowedEquipmentSlugs, preferences: preferences)
+        // A focus adds general-fitness routines, so it applies only to a real,
+        // authored-served sport: an unknown slug still returns nil.
+        let known = SportSeasonGenerator.supports(sportSlug)
+            || SportCatalog.outdoorAuthoredSlugs.contains(sportSlug)
+        let focus = known && shouldServeAuthored(sportSlug: sportSlug) ? focus : .sportPerformance
+        var ids = focused(candidates(sportSlug: sportSlug, phase: phase, experience: experience,
+                                     excludedExerciseIds: excludedExerciseIds,
+                                     allowedEquipmentSlugs: allowedEquipmentSlugs,
+                                     preferences: preferences),
+                          focus: focus, phase: phase, experience: experience,
+                          excluded: excludedExerciseIds, allowed: allowedEquipmentSlugs,
+                          preferences: preferences)
         guard !ids.isEmpty else { return nil }
         if let budget = sessionMinutes, ids.count > 1 {
             ids = fitting(ids, budget: budget) {

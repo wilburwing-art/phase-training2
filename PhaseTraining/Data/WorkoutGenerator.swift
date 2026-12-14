@@ -265,7 +265,8 @@ enum WorkoutGenerator {
                     preferences: RoutinePreferences.from(memory),
                     sessionMinutes: recovery.timeBudget ?? memory.sessionMinutes,
                     planWeek: memory.weeksInCurrentPhase ?? 1,
-                    discipline: memory.skiDiscipline),
+                    discipline: memory.skiDiscipline,
+                    focus: memory.currentFocus),
                let authored = AuthoredRoutine.workout(
                     forRoutineId: routineId, memory: memory, context: context,
                     focus: WorkoutFocus.lift(liftIndex: liftIndex, totalLifts: totalLifts),
@@ -286,7 +287,8 @@ enum WorkoutGenerator {
                     experience: memory.experience,
                     excludedExerciseIds: profile.excludedExerciseIds,
                     allowedEquipmentSlugs: profile.allowedEquipmentSlugs,
-                    preferences: RoutinePreferences.from(memory)) != nil {
+                    preferences: RoutinePreferences.from(memory),
+                    focus: memory.currentFocus) != nil {
                 let focus = SessionMix.complementRotation(
                     family: SessionMix.family(forSport: sport.slug), count: 1)[0]
                 return SportSeasonGenerator.generateSession(
