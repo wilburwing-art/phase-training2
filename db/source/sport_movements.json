@@ -3374,5 +3374,77 @@
     "protocol_sets": null,
     "protocol_reps": null,
     "protocol_rest_seconds": null
+  },
+  {
+    "id": 147,
+    "sport": "general-fitness",
+    "exercise_id": 451,
+    "name": "Trap Bar Deadlift",
+    "slug": "gen-trap-bar-deadlift",
+    "demands": [
+      "legStrength"
+    ],
+    "allowed_phases": [
+      "off_season",
+      "pre_season",
+      "in_season",
+      "event_prep",
+      "maintenance"
+    ],
+    "allowed_variants": null,
+    "min_experience": null,
+    "fatigue_cost": 4,
+    "injury_caution": "low back",
+    "protocol_sets": null,
+    "protocol_reps": null,
+    "protocol_rest_seconds": null
+  },
+  {
+    "id": 148,
+    "sport": "general-fitness",
+    "exercise_id": 58,
+    "name": "Romanian Deadlift (Barbell)",
+    "slug": "gen-romanian-deadlift-barbell",
+    "demands": [
+      "legStrength"
+    ],
+    "allowed_phases": [
+      "off_season",
+      "pre_season",
+      "in_season",
+      "event_prep",
+      "maintenance"
+    ],
+    "allowed_variants": null,
+    "min_experience": null,
+    "fatigue_cost": 3,
+    "injury_caution": "low back",
+    "protocol_sets": null,
+    "protocol_reps": null,
+    "protocol_rest_seconds": null
+  },
+  {
+    "id": 149,
+    "sport": "general-fitness",
+    "exercise_id": 450,
+    "name": "Front Squat (Barbell)",
+    "slug": "gen-front-squat-barbell",
+    "demands": [
+      "legStrength"
+    ],
+    "allowed_phases": [
+      "off_season",
+      "pre_season",
+      "in_season",
+      "event_prep",
+      "maintenance"
+    ],
+    "allowed_variants": null,
+    "min_experience": null,
+    "fatigue_cost": 4,
+    "injury_caution": null,
+    "protocol_sets": null,
+    "protocol_reps": null,
+    "protocol_rest_seconds": null
   }
 ]

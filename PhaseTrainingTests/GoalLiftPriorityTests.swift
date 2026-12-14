@@ -65,6 +65,44 @@ final class GoalLiftPriorityTests: XCTestCase {
         XCTAssertGreaterThan(withGoal, withoutGoal)
     }
 
+    /// Complement days draw from `general-fitness`, which held only the
+    /// dumbbell RDL among the deadlift goal's lifts until 2026-12-14
+    /// (program-quality 2.7). A deadlift goal now reaches a barbell or trap
+    /// bar deadlift on leg complement days, including for a general-fitness
+    /// primary on its full-body (`legsPush`) day.
+    func test_deadliftGoal_reachesBarbellDeadliftsOnLegComplementDays() throws {
+        let deadlift = GoalTemplate.deadliftTwoXBodyweight.liftNames
+        let barbell: Set<String> = ["trap bar deadlift", "romanian deadlift (barbell)"]
+        var withoutGoal = 0, withGoal = 0, barbellWithGoal = 0, fullBodyBarbell = 0, sessions = 0
+        for slug in ["general-fitness", "running", "alpine-skiing"] {
+            for phase in SeasonPhase.allCases {
+                let plain = try memory(slug, phase, days: 4)
+                let goal = try memory(slug, phase, days: 4, goals: [.deadliftTwoXBodyweight])
+                for week in weeks {
+                    for focus: ComplementFocus in [.legs, .legsPush, .legsCore] {
+                        let slot = ComplementSlot(focus: focus, repeatNumber: 1)
+                        let a = SportSeasonGenerator.generateSession(
+                            athlete(plain, slug, week: week), sessionIndex: 0, complement: slot)
+                        let b = SportSeasonGenerator.generateSession(
+                            athlete(goal, slug, week: week), sessionIndex: 0, complement: slot)
+                        let names = b.exercises.map { $0.name.lowercased() }
+                        sessions += 1
+                        if a.exercises.contains(where: { deadlift.contains($0.name.lowercased()) }) { withoutGoal += 1 }
+                        if names.contains(where: deadlift.contains) { withGoal += 1 }
+                        if names.contains(where: barbell.contains) {
+                            barbellWithGoal += 1
+                            if slug == "general-fitness" && focus == .legsPush { fullBodyBarbell += 1 }
+                        }
+                    }
+                }
+            }
+        }
+        print("GoalLiftPriority deadlift sessions: no goal \(withoutGoal), deadlift goal \(withGoal) (barbell \(barbellWithGoal), general-fitness legsPush \(fullBodyBarbell)), of \(sessions)")
+        XCTAssertGreaterThan(withGoal, withoutGoal)
+        XCTAssertGreaterThan(barbellWithGoal, 0, "no leg complement day served a barbell or trap bar deadlift")
+        XCTAssertGreaterThan(fullBodyBarbell, 0, "a general-fitness primary's full-body day never served a barbell deadlift")
+    }
+
     func test_noGoal_leavesOutputUnchanged() throws {
         for slug in sports {
             for phase in SeasonPhase.allCases {

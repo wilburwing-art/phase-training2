@@ -1059,7 +1059,15 @@ enum SportSeasonGenerator {
             let droppable = kept.enumerated().filter { e in
                 guard let sig = signature, e.element.demand == sig else { return true }
                 return sigCount > 1
-            }.sorted { $0.element.movement.fatigueCost > $1.element.movement.fatigueCost }
+            }.sorted {
+                // Equal cost drops the later pick, the one the slot fill
+                // ranked lower. The unstable sort shed either one: a deload
+                // week that ranked last week's Trap Bar Deadlift ahead of a
+                // Front Squat shed the deadlift the week before had kept
+                // (program quality 2.7).
+                let l = $0.element.movement.fatigueCost, r = $1.element.movement.fatigueCost
+                return l != r ? l > r : $0.offset > $1.offset
+            }
             guard let drop = droppable.first else { break }
             kept.remove(at: drop.offset)
         }
