@@ -130,10 +130,36 @@ final class AuthoredRoutineTests: XCTestCase {
     }
 
     func testDisabledFlagFallsThrough() {
-        UserDefaults.standard.set(false, forKey: AuthoredRoutineSelector.enabledKey)
-        defer { UserDefaults.standard.removeObject(forKey: AuthoredRoutineSelector.enabledKey) }
+        AuthoredRoutineSelector.override = false
+        defer { AuthoredRoutineSelector.override = nil }
         XCTAssertNil(
             AuthoredRoutineSelector.select(sportSlug: "climbing", phase: .inSeason, sessionIndex: 0))
+    }
+
+    /// The persisted kill switch still works for the app: absent reads on,
+    /// false reads off.
+    func testPersistedKillSwitchReadsFromDefaults() {
+        let name = "AuthoredRoutineTests.killSwitch"
+        let d = UserDefaults(suiteName: name)!
+        d.removePersistentDomain(forName: name)
+        defer { d.removePersistentDomain(forName: name) }
+        XCTAssertTrue(AuthoredRoutineSelector.isEnabled(in: d))
+        d.set(false, forKey: AuthoredRoutineSelector.enabledKey)
+        XCTAssertFalse(AuthoredRoutineSelector.isEnabled(in: d))
+    }
+
+    /// Program quality 1.10: a test killed while serving was off left `false`
+    /// in the simulator's standard defaults, and every later grid run read it.
+    /// Under XCTest the persisted key is ignored.
+    func testStaleKillSwitchOnTheSimulatorIsIgnoredUnderTests() {
+        let d = UserDefaults.standard, k = AuthoredRoutineSelector.enabledKey
+        let old = d.object(forKey: k)
+        defer { if let old { d.set(old, forKey: k) } else { d.removeObject(forKey: k) } }
+        d.set(false, forKey: k)
+        XCTAssertTrue(AuthoredRoutineSelector.isEnabled)
+        XCTAssertEqual(
+            AuthoredRoutineSelector.select(sportSlug: "mountain-biking", phase: .inSeason, sessionIndex: 0),
+            24)
     }
 
     // MARK: - Onboarding gate: plannable sports

@@ -45,10 +45,9 @@ final class SeasonInvariantTests: XCTestCase {
     /// engine's own output turns it off to keep measuring the engine. Written
     /// days are held to their rows by `AuthoredRoutineTests`.
     static func authoredOff() -> () -> Void {
-        let d = UserDefaults.standard, k = AuthoredRoutineSelector.enabledKey
-        let old = d.object(forKey: k)
-        d.set(false, forKey: k)
-        return { if let old { d.set(old, forKey: k) } else { d.removeObject(forKey: k) } }
+        let old = AuthoredRoutineSelector.override
+        AuthoredRoutineSelector.override = false
+        return { AuthoredRoutineSelector.override = old }
     }
 
     private func generate(_ c: Cell) -> GeneratedWorkout {

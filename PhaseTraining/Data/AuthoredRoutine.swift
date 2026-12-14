@@ -18,8 +18,22 @@ enum AuthoredRoutineSelector {
     /// everywhere with no rebuild.
     static let enabledKey = "authored_routines_enabled"
     static var isEnabled: Bool {
-        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+        if let override { return override }
+        return underTests ? true : isEnabled(in: .standard)
     }
+
+    static func isEnabled(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: enabledKey) as? Bool ?? true
+    }
+
+    /// In-memory switch for tests. Under XCTest the persisted key is ignored:
+    /// a test that wrote `false` there and was killed before it restored the
+    /// key left authored serving off for every later run on that simulator
+    /// (program quality 1.10, 584 grid failures on slot A).
+    static var override: Bool?
+
+    private static let underTests =
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     /// Every coach.db `routines.phase` value — the "any phase" fallback pool so
     /// an authored-served sport with a phase gap still gets a session.
