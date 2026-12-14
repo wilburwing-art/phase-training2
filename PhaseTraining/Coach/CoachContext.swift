@@ -111,7 +111,13 @@ enum CoachContext {
         // window. Lets the coach reason about expected soreness + load
         // tolerance on a brand-new user vs a continuing lifter.
         profile.append("training state: \(memory.startingState.label.lowercased())")
-        profile.append("goal: \(memory.trainingGoal.label.lowercased())")
+        profile.append("goal: \(memory.currentFocus.label.lowercased())")
+        if !memory.focusByPhase.isEmpty {
+            let perPhase = SeasonPhase.allCases.compactMap { phase in
+                memory.focusByPhase[phase].map { "\(phase.label.lowercased()) \($0.label.lowercased())" }
+            }
+            profile.append("focus by phase: \(perPhase.joined(separator: ", "))")
+        }
         if let d = memory.skiDiscipline {
             profile.append("discipline: \(d.disciplineLabel.lowercased())")
         }

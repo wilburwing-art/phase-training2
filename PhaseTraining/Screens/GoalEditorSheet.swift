@@ -1,6 +1,6 @@
 // GoalEditorSheet.swift — what the athlete trains for.
 //
-// Sets `TrainingMemory.trainingGoal`, which re-bands strength work in every
+// Sets the current phase's focus (`TrainingMemory.setFocus`), which re-bands strength work in every
 // season-engine session (`DemandScheme.scheme(for:progression:goal:)`). The
 // goal is in `planInputsHash` once it leaves the default, so a change
 // rebuilds the week through the memory-drift path.
@@ -25,8 +25,8 @@ struct GoalEditorSheet: View {
                                 OnboardingPickRow(
                                     title: goal.label,
                                     subtitle: goal.subtitle,
-                                    selected: store.memory.trainingGoal == goal,
-                                    action: { store.update { $0.trainingGoal = goal; $0.markStated(.goal) } },
+                                    selected: store.memory.currentFocus == goal,
+                                    action: { store.update { $0.setFocus(goal, for: $0.seasonForPlanner); $0.markStated(.goal) } },
                                     a11yId: "goal-\(goal.rawValue)"
                                 )
                             }

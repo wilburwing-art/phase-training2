@@ -21,7 +21,7 @@ import SwiftUI
 ///   - sports + sportSeasons: `WeeklyShape.resolve(primarySport:season:)` cannot
 ///     run without them, and the season engine is gated on plannable sports.
 ///     There is no defensible default for "what do you train for".
-///   - trainingGoal rides on the sportSeasons step with no step of its own:
+///   - the training focus rides on the sportSeasons step with no step of its own:
 ///     sport performance is pre-selected, so a user who leaves it pays no tap,
 ///     and the rep bands are right from the first plan for one who doesn't.
 ///   - coachConsent: an Apple Guideline 5.1.2(i) gate, not a personalization

@@ -25,7 +25,7 @@ final class SetupChecklistGoalHistoryTests: XCTestCase {
     func test_aGoalPickedBeforeTheRowExisted_decodesAsStated() throws {
         var picked = TrainingMemory()
         picked.statedFields = []
-        picked.trainingGoal = .strength
+        picked.setFocus(.strength, for: .offSeason)
         XCTAssertTrue(try decoded(picked).isStated(.goal))
 
         var untouched = TrainingMemory()

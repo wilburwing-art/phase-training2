@@ -23,7 +23,7 @@ final class GeneratorCompositionTests: XCTestCase {
         m.sports = [sport]
         m.seasonsBySport = [sport: phase]
         m.defaultSeason = phase
-        m.trainingGoal = goal
+        m.setFocus(goal, for: phase)
         m.equipment = equipment
         m.experience = .intermediate
         m.userInjuries = injury.map { [UserInjury(slug: $0)] } ?? []

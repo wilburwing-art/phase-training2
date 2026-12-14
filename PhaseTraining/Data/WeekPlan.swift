@@ -487,10 +487,9 @@ extension TrainingMemory {
             .sorted { $0.key.slug < $1.key.slug }
             .map { "\($0.key.slug):\($0.value.startMonth)-\($0.value.endMonth)" }
             .joined(separator: ",")
-        let phaseFocus = focusByPhase
-            .sorted { $0.key.rawValue < $1.key.rawValue }
-            .map { "\($0.key.rawValue):\($0.value.rawValue)" }
-            .joined(separator: ",")
+        // Only this week's focus shapes this week, so only it joins: a change
+        // to another phase's focus leaves the week alone.
+        let weekFocus = focus(for: season(for: primarySport, on: weekStart, calendar: calendar))
         let canonical = ([
             "v\(schemaVersion)",
             "ps:\(primarySport?.slug ?? "_")",
@@ -509,15 +508,14 @@ extension TrainingMemory {
             "ui:\(injuries)",
             "st:\(startingState.rawValue)",
         ]
-        // Only a non-default goal joins the hash, so every existing week keeps
-        // its hash and does not rebuild just because the field now exists.
-        + (trainingGoal == .sportPerformance ? [] : ["tg:\(trainingGoal.rawValue)"])
+        // Only a non-default focus joins the hash, so every existing week keeps
+        // its hash, and a migrated single goal hashes as it did before 2.1.
+        + (weekFocus == .sportPerformance ? [] : ["tg:\(weekFocus.rawValue)"])
         // Same rule for the ski discipline: only a chosen one joins.
         + (skiDiscipline.map { ["sd:\($0.rawValue)"] } ?? [])
-        // Season months and per-phase focus: only a non-empty map joins.
+        // Season months: only a non-empty map joins.
         + (seasonMonthsBySport.isEmpty ? [] : ["sm:\(seasonMonths)",
-                                               "cs:\(season(for: primarySport, on: weekStart, calendar: calendar).rawValue)"])
-        + (focusByPhase.isEmpty ? [] : ["fp:\(phaseFocus)"]))
+                                               "cs:\(season(for: primarySport, on: weekStart, calendar: calendar).rawValue)"]))
         .joined(separator: "|")
         var hash: UInt64 = 5381
         for byte in canonical.utf8 {

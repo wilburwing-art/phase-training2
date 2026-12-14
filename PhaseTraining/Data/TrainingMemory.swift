@@ -41,8 +41,9 @@ struct TrainingMemory: Codable {
     /// intent: the phase on any date is derived from it by `SeasonTimeline`.
     /// Empty = no calendar set for that sport.
     var seasonMonthsBySport: [Sport: SeasonMonths] = [:]
-    /// The training goal the user chose for a phase. Empty = no per-phase
-    /// choice.
+    /// The training goal the user chose for each phase (program quality
+    /// 2.1). A phase with no entry trains for sport performance. Read it
+    /// through `focus(for:)` or `currentFocus`; write it through `setFocus`.
     var focusByPhase: [SeasonPhase: TrainingGoal] = [:]
     /// Used when no sport is set OR for any sport without a per-sport entry.
     var defaultSeason: SeasonPhase = .maintenance
@@ -82,12 +83,6 @@ struct TrainingMemory: Codable {
     /// to dial early-session conservatism. Build 72+: no deterministic
     /// preset / time window; the coach just reads the signal and reasons.
     var startingState: StartingState = .freshStart
-    /// What the athlete trains for. Sets the rep / set / rest band on
-    /// strength work in every season-engine session (`DemandScheme`);
-    /// sport-quality work keeps its own. `.sportPerformance` is today's
-    /// behavior.
-    var trainingGoal: TrainingGoal = .sportPerformance
-
     /// Raw values of the `ProfileField`s the user has explicitly set, as opposed
     /// to the ones still running on their default. See ProfileField.swift — the
     /// gate only asks sport + season now, so everything else ships defaulted and
@@ -214,7 +209,7 @@ struct TrainingMemory: Codable {
         case sessionMinutes, liftDaysPerWeek
         case equipment, experience
         case startingState
-        case trainingGoal
+        case trainingGoal                         // legacy (before program quality 2.1): seeds focusByPhase on decode
         case statedFields
         case age, gender
         case heightCm, weightKg, usesImperial
@@ -274,7 +269,13 @@ struct TrainingMemory: Codable {
         self.equipment       = knownEquipment.isEmpty ? [.fullGym] : knownEquipment
         self.experience      = (try? c.decode(ExperienceLevel.self, forKey: .experience))     ?? .beginner
         self.startingState   = (try? c.decode(StartingState.self,  forKey: .startingState))   ?? .freshStart
-        self.trainingGoal    = (try? c.decode(TrainingGoal.self,   forKey: .trainingGoal))    ?? .sportPerformance
+        // The single goal that predates per-phase focus seeds every phase,
+        // so a user who picked size keeps size until they change a phase.
+        if focusByPhase.isEmpty,
+           let legacyGoal = try? c.decode(TrainingGoal.self, forKey: .trainingGoal),
+           legacyGoal != .sportPerformance {
+            self.focusByPhase = Dictionary(uniqueKeysWithValues: SeasonPhase.allCases.map { ($0, legacyGoal) })
+        }
         // Absent for every save written before the gate was cut. Those users
         // answered the full questionnaire, so treat all fields as stated —
         // otherwise they'd be shown assumption chips for values they picked
@@ -284,7 +285,9 @@ struct TrainingMemory: Codable {
             ?? Set(ProfileField.allCases.map(\.rawValue))
         // The goal row predates its stated bookkeeping (build 155): a goal
         // already moved off the default was chosen by hand.
-        if trainingGoal != .sportPerformance { statedFields.insert(ProfileField.goal.rawValue) }
+        if focusByPhase.values.contains(where: { $0 != .sportPerformance }) {
+            statedFields.insert(ProfileField.goal.rawValue)
+        }
         self.age             =  try? c.decodeIfPresent(Int.self,    forKey: .age)
         self.gender          =  try? c.decodeIfPresent(Gender.self, forKey: .gender)
         self.heightCm        =  try? c.decodeIfPresent(Int.self,    forKey: .heightCm)
@@ -346,7 +349,6 @@ struct TrainingMemory: Codable {
         try c.encode(equipment,       forKey: .equipment)
         try c.encode(experience,      forKey: .experience)
         try c.encode(startingState,   forKey: .startingState)
-        try c.encode(trainingGoal,    forKey: .trainingGoal)
         try c.encode(statedFields,    forKey: .statedFields)
         try c.encodeIfPresent(age,    forKey: .age)
         try c.encodeIfPresent(gender, forKey: .gender)
@@ -438,6 +440,22 @@ extension TrainingMemory {
         let days = cal.dateComponents([.day], from: start, to: now).day ?? 0
         // 1-indexed: days 0-6 → "Week 1", 7-13 → "Week 2", ...
         return max(1, (days / 7) + 1)
+    }
+
+    /// The training goal for `phase`: the user's pick, else sport performance.
+    func focus(for phase: SeasonPhase) -> TrainingGoal {
+        focusByPhase[phase] ?? .sportPerformance
+    }
+
+    /// The focus of the phase the planner trains in this week.
+    var currentFocus: TrainingGoal {
+        focus(for: seasonForPlanner)
+    }
+
+    /// Set the focus for one phase. Sport performance clears the entry, so
+    /// the map holds only real choices.
+    mutating func setFocus(_ goal: TrainingGoal, for phase: SeasonPhase) {
+        focusByPhase[phase] = goal == .sportPerformance ? nil : goal
     }
 
     /// Days until the configured peak date (.eventPrep). Negative when the

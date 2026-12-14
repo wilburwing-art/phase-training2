@@ -209,22 +209,18 @@ final class ProfileFieldCoverageTests: XCTestCase {
               snapshotMarker: "discipline: ski mountaineering",
               skipReason: nil),
         // Program quality 1.1: stored now, read by the plan from items 1.2
-        // and 2.1, so both join the hash. The coach already reads the phase;
-        // item 2.1 decides what it sees of the calendar and the focus.
+        // and 2.1, so both join the hash. The coach reads the focus (2.1);
+        // the calendar months reach it in item 2.5.
         Probe(name: "seasonMonthsBySport",
               mutateForHash: { $0.seasonMonthsBySport = [Sport(slug: "skiing", name: "Skiing"): SeasonMonths(startMonth: 12, endMonth: 3)] },
               mutateForSnapshot: nil,
               snapshotMarker: nil,
-              skipReason: "Coach snapshot deferred to program quality item 2.1; the coach already reads the season phase."),
+              skipReason: "Coach snapshot deferred to program quality item 2.5; the coach already reads the season phase."),
+        // Only the focus of this week's phase joins the hash (program quality 2.1).
         Probe(name: "focusByPhase",
-              mutateForHash: { $0.focusByPhase = [.offSeason: .strength] },
-              mutateForSnapshot: nil,
-              snapshotMarker: nil,
-              skipReason: "Coach snapshot deferred to program quality item 2.1; the coach already reads the season phase."),
-        Probe(name: "trainingGoal",
-              mutateForHash: { $0.trainingGoal = .strength },
-              mutateForSnapshot: { $0.trainingGoal = .size },
-              snapshotMarker: "goal: muscle size",
+              mutateForHash: { $0.setFocus(.strength, for: $0.seasonForPlanner) },
+              mutateForSnapshot: { $0.setFocus(.size, for: .offSeason) },
+              snapshotMarker: "focus by phase: off-season muscle size",
               skipReason: nil),
         Probe(name: "age",
               mutateForHash: { $0.age = 47 },

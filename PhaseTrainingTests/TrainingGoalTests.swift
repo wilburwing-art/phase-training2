@@ -16,7 +16,7 @@ final class TrainingGoalTests: XCTestCase {
         m.primarySport = sport
         m.seasonsBySport = [sport: season]
         m.defaultSeason = season
-        m.trainingGoal = goal
+        m.setFocus(goal, for: season)
         return m
     }
 
@@ -111,22 +111,22 @@ final class TrainingGoalTests: XCTestCase {
 
     func test_goal_isPersisted_andOldMemoryDecodes() throws {
         var m = TrainingMemory()
-        m.trainingGoal = .size
+        m.setFocus(.size, for: m.seasonForPlanner)
         let data = try JSONEncoder().encode(m)
-        XCTAssertEqual(try JSONDecoder().decode(TrainingMemory.self, from: data).trainingGoal, .size)
+        XCTAssertEqual(try JSONDecoder().decode(TrainingMemory.self, from: data).currentFocus, .size)
 
         var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-        json.removeValue(forKey: "trainingGoal")
+        json.removeValue(forKey: "focusByPhase")
         let old = try JSONDecoder().decode(TrainingMemory.self, from: JSONSerialization.data(withJSONObject: json))
-        XCTAssertEqual(old.trainingGoal, .sportPerformance)
+        XCTAssertEqual(old.currentFocus, .sportPerformance)
     }
 
     func test_defaultGoal_leavesThePlanHashAlone_andAChangeMovesIt() {
         var m = TrainingMemory()
         let before = m.planInputsHash
-        m.trainingGoal = .sportPerformance
+        m.setFocus(.sportPerformance, for: m.seasonForPlanner)
         XCTAssertEqual(m.planInputsHash, before)
-        m.trainingGoal = .endurance
+        m.setFocus(.endurance, for: m.seasonForPlanner)
         XCTAssertNotEqual(m.planInputsHash, before)
     }
 }

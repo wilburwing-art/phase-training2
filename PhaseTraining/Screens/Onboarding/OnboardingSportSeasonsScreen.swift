@@ -82,8 +82,10 @@ struct OnboardingSportSeasonsScreen: View {
                     OnboardingPickRow(
                         title: goal.label,
                         subtitle: goal.subtitle,
-                        selected: draft.trainingGoal == goal,
-                        action: { draft.trainingGoal = goal; draft.markStated(.goal) },
+                        selected: draft.currentFocus == goal,
+                        // Every phase: the season is picked on this same
+                        // screen, so the current phase may still change.
+                        action: { for phase in SeasonPhase.allCases { draft.setFocus(goal, for: phase) }; draft.markStated(.goal) },
                         a11yId: "onboarding-goal-\(goal.rawValue)"
                     )
                 }

@@ -32,7 +32,7 @@ enum ProfileField: String, CaseIterable, Identifiable, Hashable {
     case equipment
     /// `experience` + `startingState`.
     case experience
-    /// `trainingGoal`. Sets rep ranges and rest on strength work.
+    /// `focus(for:)` of the current phase. Sets rep ranges and rest on strength work.
     case goal
     /// Workout history brought in from another app. Not a TrainingMemory
     /// value: stated once an import lands or the user says they're starting
@@ -114,7 +114,7 @@ extension TrainingMemory {
         case .experience:
             return experience.label
         case .goal:
-            return trainingGoal.label
+            return currentFocus.label
         case .history:
             return isStated(.history) ? "Done" : "Not imported yet"
         }
