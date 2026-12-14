@@ -274,7 +274,7 @@ struct WeeklyCheckInFlow: View {
         // planner will.
         let next = planStore.makeNextWeekGeneratorContext(memory: memory, nextTone: overrides.weekTone,
                                                           today: now)
-        return Planner.generate(
+        let plan = Planner.generate(
             memory: memory,
             overrides: overrides,
             routines: CoachDatabase.shared.listRoutines(),
@@ -285,6 +285,14 @@ struct WeeklyCheckInFlow: View {
             context: next.context,
             deloadWeek: next.deloadWeek
         )
+        // Program quality 1.12: an opted-in lifter's projected deload is a
+        // test week, as `PlanStore.generate` serves it. Its other post-passes
+        // (saved workouts, missed-lift moves, session details) read entries
+        // keyed to dates in `overrides` and this week's miss log, and a fresh
+        // next-week `overrides` holds none.
+        guard next.testWeek else { return plan }
+        return planStore.applyTestWeek(to: plan, overrides: overrides, memory: memory,
+                                       context: next.context, today: now)
     }
 
     /// Monday of the week after the current training week.

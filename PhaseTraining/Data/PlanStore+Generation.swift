@@ -158,7 +158,8 @@ extension PlanStore {
         )
         // User model 3.2: a test week serves the test routines on its
         // main-lift days; the rest of the week stays the deload.
-        let tested = arc.testWeek ? applyTestWeek(to: p, memory: memory, context: context, today: today) : p
+        let tested = arc.testWeek
+            ? applyTestWeek(to: p, overrides: overrides, memory: memory, context: context, today: today) : p
         // Build 105: apply CustomRoutine overrides AFTER Planner.generate()
         // so the user's "use my saved leg workout for Thursday" pick
         // survives plan regens. Done as post-processing because the
@@ -200,8 +201,11 @@ extension PlanStore {
         return built
     }
 
-    private func applyTestWeek(to plan: WeekPlan, memory: TrainingMemory,
-                               context: GeneratorContext, today: Date) -> WeekPlan {
+    /// The test routines on a test week's main-lift days. `overrides` is the
+    /// week's own: this week's from `generate`, the staged week's from the
+    /// check-in preview (program quality 1.12).
+    func applyTestWeek(to plan: WeekPlan, overrides: WeekOverrides, memory: TrainingMemory,
+                       context: GeneratorContext, today: Date) -> WeekPlan {
         let profile = DemographicProfile.from(memory)
         return TestWeek.apply(to: plan, overrides: overrides,
                               sessions: sessionStore?.savedSessions ?? []) { routineId, day in
@@ -211,7 +215,11 @@ extension PlanStore {
             let blocked = MuscleRecovery.status(on: day.date, exposures: context.muscleExposures,
                                                 soreness: memory.soreness, feedback: memory.feedback,
                                                 now: today).blocked
-            return TestWeek.workout(routineId: routineId, memory: memory, context: context,
+            // The phase of the day served, so a preview of next week reads
+            // next week's (program quality 1.11).
+            var dayMemory = memory
+            dayMemory.planClock = day.date
+            return TestWeek.workout(routineId: routineId, memory: dayMemory, context: context,
                                     focus: day.generatedWorkout?.focus ?? .fullBodyA, profile: profile,
                                     blockedBuckets: blocked)
         }
@@ -374,12 +382,18 @@ extension PlanStore {
     /// lighten next week. Without it the preview carried this week's arc, so
     /// a deload week previewed a cut next week and the week before a deload
     /// previewed a full one.
-    func makeNextWeekGeneratorContext(memory: TrainingMemory, nextTone: WeekTone?,
-                                      today: Date = Date()) -> (context: GeneratorContext, deloadWeek: Bool) {
+    /// `testWeek` is true when next week's arc deload will be a test week:
+    /// `generate` records `.testWeek` for an opted-in lifter (program quality
+    /// 1.12).
+    func makeNextWeekGeneratorContext(memory: TrainingMemory, nextTone: WeekTone?, today: Date = Date())
+        -> (context: GeneratorContext, deloadWeek: Bool, testWeek: Bool) {
         var context = buildGeneratorContext(memory: memory, today: today)
         let next = nextWeekArc(nextTone: nextTone, today: today)
         context.arcPosition = next?.position
-        return (context, next?.deloadWeek ?? false)
+        let deload = next?.deloadWeek ?? false
+        let testWeek = deload && PlanArc.resolve(choice: memory.testWeeksOptIn ? .testWeek : .applied,
+                                                 tone: nextTone).testWeek
+        return (context, deload, testWeek)
     }
 
     /// Replace the current plan wholesale. Onboarding used to call this when
