@@ -857,13 +857,14 @@ enum Planner {
         }
 
         // Step 6.5 — secondary-sport in-season promotion. For each non-primary
-        // sport flagged .inSeason / .eventPrep in seasonsBySport, demote one
+        // sport whose season today is .inSeason / .eventPrep, demote one
         // rest slot to a sport slot for that sport — UNLESS the user already
         // booked a WeekEvent for it. Without this, picking "skiing pre-season"
         // alongside primary climbing was dead data: only the primary's season
         // ever moved the shape. Capped to keep multi-sport users from getting
         // all-sport weeks.
-        applySecondarySportPromotion(&slots, memory: memory, overrides: overrides, calendar: calendar)
+        applySecondarySportPromotion(&slots, memory: memory, overrides: overrides,
+                                     today: today, calendar: calendar)
 
         // Step 6.6 — primary/support de-confliction (PLAN-primary-support.md).
         // When the user has declared a SUPPORT sport's weekly pattern, stamp
@@ -1307,36 +1308,38 @@ enum Planner {
 
     /// Secondary-sport promotion. Build 78: per-sport seasons used to be a
     /// no-op for non-primary sports — the picker stored data the planner
-    /// ignored. This pass takes one rest slot per secondary sport flagged
-    /// .inSeason or .eventPrep and converts it into a .sport day for that
-    /// sport. Skipped when the user already placed a WeekEvent for that sport
+    /// ignored. This pass takes one rest slot per secondary sport whose
+    /// season on `today` is .inSeason or .eventPrep and converts it into a
+    /// .sport day for that sport. Skipped when the user already placed a WeekEvent for that sport
     /// this week (no double-booking). Capped at 2 promotions per week so
     /// six-sport profiles don't blow up into all-sport weeks.
     static func applySecondarySportPromotion(
         _ slots: inout [DayPlan?],
         memory: TrainingMemory,
         overrides: WeekOverrides?,
+        today: Date = Date(),
         calendar: Calendar
     ) {
         let primarySlug = memory.primarySport?.slug
         // The support sport (if declared) is placed by applySupportPattern with
         // explicit weekdays + magnitude — skip it here so it isn't double-placed.
         let supportSlug = memory.supportPattern?.sportSlug
-        // Deterministic order: sport slug. seasonsBySport is a dict.
-        // Only sports the user still has selected. seasonsBySport was iterated
-        // with no membership check, so a sport deselected in SportsEditorSheet
-        // while marked .inSeason kept getting a placeholder day booked into the
-        // week forever, with no UI able to reach the orphaned entry
-        // (SeasonsEditorSheet only iterates memory.sports). The editor now
-        // clears it on deselect; this makes stale data from older installs
-        // inert too.
-        let selected = Set(memory.sports.map(\.slug))
-        let candidates = memory.seasonsBySport
-            .filter { selected.contains($0.key.slug) }
-            .filter { $0.key.slug != primarySlug && $0.key.slug != supportSlug }
-            .filter { $0.value == .inSeason || $0.value == .eventPrep }
-            .sorted { $0.key.slug < $1.key.slug }
-            .prefix(2)
+        // Only sports the user still has selected (a deselected sport's stale
+        // seasonsBySport entry stays inert), ordered by slug.
+        // The phase comes from memory.season(for:on:): season months win over
+        // the manual entry (program quality 1.6). A sport with neither months
+        // nor a manual entry is skipped, so defaultSeason never promotes one.
+        var seen = Set<String>()
+        var promotable: [(Sport, SeasonPhase)] = []
+        for sport in memory.sports.sorted(by: { $0.slug < $1.slug }) {
+            guard seen.insert(sport.slug).inserted,
+                  sport.slug != primarySlug, sport.slug != supportSlug,
+                  memory.seasonMonthsBySport[sport] != nil || memory.seasonsBySport[sport] != nil
+            else { continue }
+            let phase: SeasonPhase = memory.season(for: sport, on: today, calendar: calendar)
+            if phase == .inSeason || phase == .eventPrep { promotable.append((sport, phase)) }
+        }
+        let candidates = promotable.prefix(2)
 
         // Sports the user already booked an explicit event for this week —
         // don't double-book. Compares on slug because Sport equality is slug.
