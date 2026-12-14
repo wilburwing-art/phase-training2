@@ -89,6 +89,11 @@ enum CoachContext {
         // (off-season) or sport time (in-season). Without it the coach was
         // guessing from sport + recent volume.
         profile.append("season: \(seasonSummary(memory: memory))")
+        // The months that set the phase (program quality 2.5), so the coach
+        // can say when the next phase starts. One line per sport, by name.
+        for (sport, months) in memory.seasonMonthsBySport.sorted(by: { $0.key.name < $1.key.name }) {
+            profile.append("season months: \(sport.name.lowercased()) \(monthRange(months))")
+        }
         if let peak = memory.peakDate {
             let cal = Calendar.current
             let days = cal.dateComponents([.day],
@@ -473,6 +478,15 @@ enum CoachContext {
     // by training what that slug meant; it also couldn't say "I dropped Back
     // Squat because of your ACL" because the exclusion happened silently at
     // the SQL boundary.
+
+    /// `dec-mar` for a season from December through March. Fixed English
+    /// abbreviations: the snapshot is prompt text, read the same in every locale.
+    static func monthRange(_ months: SeasonMonths) -> String {
+        let names = ["jan", "feb", "mar", "apr", "may", "jun",
+                     "jul", "aug", "sep", "oct", "nov", "dec"]
+        func name(_ m: Int) -> String { (1...12).contains(m) ? names[m - 1] : "month \(m)" }
+        return "\(name(months.startMonth))-\(name(months.endMonth))"
+    }
 
     // MARK: - A4 patterns
 
