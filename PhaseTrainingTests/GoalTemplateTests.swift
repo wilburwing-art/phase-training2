@@ -62,6 +62,31 @@ final class GoalTemplateTests: XCTestCase {
         XCTAssertNil(p)
     }
 
+    func test_strengthProgress_readsCatalogLiftNames() {
+        // coach.db has no "Bench Press"; users log "Barbell Bench Press".
+        let p = goal(.benchBodyweight).progress(
+            bestE1RM: ["barbell bench press": 80.0], bodyweightKg: 80.0,
+            fastestFiveKSeconds: nil, climbsLast30Days: 0)
+        XCTAssertEqual(p ?? 0, 1.0, accuracy: 0.0001)
+    }
+
+    func test_strengthProgress_takesMaxAcrossLiftNames() {
+        // 60 kg dumbbell bench, 70 kg legacy "bench press", 40 kg barbell:
+        // the bar reads the best of the three (70 / 80).
+        let p = goal(.benchBodyweight).progress(
+            bestE1RM: ["dumbbell bench press": 60.0, "bench press": 70.0,
+                       "barbell bench press": 40.0, "squat": 200.0],
+            bodyweightKg: 80.0,
+            fastestFiveKSeconds: nil, climbsLast30Days: 0)
+        XCTAssertEqual(p ?? 0, 0.875, accuracy: 0.0001)
+    }
+
+    func test_strengthGoals_logHintNamesALiftEveryGoalReads() {
+        for t in GoalTemplate.allCases {
+            XCTAssertEqual(t.logHintLift == nil, t.e1RMNames.isEmpty, "\(t)")
+        }
+    }
+
     func test_strengthProgress_withoutExerciseHistoryIsNil() {
         let p = goal(.deadliftTwoXBodyweight).progress(
             bestE1RM: [:], bodyweightKg: 80.0,

@@ -84,6 +84,29 @@ enum GoalTemplate: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Lowercased logged-exercise names whose e1RM counts toward this
+    /// goal: `liftNames` plus `exerciseName`. coach.db names the bench
+    /// "Barbell Bench Press", so reading `exerciseName` alone left the
+    /// bar empty for anyone logging catalog lifts.
+    var e1RMNames: Set<String> {
+        var names = liftNames
+        if let name = exerciseName { names.insert(name.lowercased()) }
+        return names
+    }
+
+    /// The lift named in the Progress card's "Log ... to track this goal"
+    /// hint. nil for goals with no gym lift.
+    var logHintLift: String? {
+        switch self {
+        case .benchBodyweight:              return "a bench press"
+        case .pullUpUnweighted:             return "a pull-up or chin-up"
+        case .deadliftTwoXBodyweight:       return "a deadlift"
+        case .squatOnePointFiveXBodyweight: return "a back or front squat"
+        case .ohpThreeQuartersBodyweight:   return "an overhead press"
+        case .fiveKUnder25, .climbsHundredPerMonth: return nil
+        }
+    }
+
     /// Load multiplier against bodyweight (strength goals). nil otherwise.
     var loadMultiplier: Double? {
         switch self {
@@ -111,7 +134,7 @@ extension UserGoal {
     /// Compute progress toward this goal, 0.0–1.0 (values above 1.0
     /// clamped — the bar shows "done").
     ///
-    /// - Strength goals: best e1RM for the exercise (from `bestE1RM`,
+    /// - Strength goals: best e1RM over `e1RMNames` (from `bestE1RM`,
     ///   keyed by lowercased exercise name) ÷ (bodyweight × multiplier).
     /// - 5k: fastest logged 5k (seconds, from `fastestFiveKSeconds`)
     ///   vs the 25:00 target — sub-target = done.
@@ -129,8 +152,8 @@ extension UserGoal {
              .squatOnePointFiveXBodyweight, .ohpThreeQuartersBodyweight,
              .pullUpUnweighted:
             guard let bw = bodyweightKg, let mult = templateId.loadMultiplier,
-                  let exName = templateId.exerciseName,
-                  let e1rm = bestE1RM[exName.lowercased()] else { return nil }
+                  let e1rm = templateId.e1RMNames.compactMap({ bestE1RM[$0] }).max()
+            else { return nil }
             // Pull-up: the bar is bodyweight itself (a BW-level pull).
             let targetKg = templateId == .pullUpUnweighted ? bw : bw * mult
             guard targetKg > 0 else { return nil }

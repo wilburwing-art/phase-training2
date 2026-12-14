@@ -72,7 +72,7 @@ struct GoalProgressRow: View {
             if memory.weightKg == nil {
                 return "Log your weight to track this goal"
             }
-            return "Log \(goal.templateId.exerciseName ?? "the lift") to track this goal"
+            return "Log \(goal.templateId.logHintLift ?? "the lift") to track this goal"
         }
     }
 
