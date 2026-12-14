@@ -453,6 +453,13 @@ extension TrainingMemory {
     /// deterministic plan generation, only display + coach context. We don't
     /// want a weight log to retrigger a week-wide regen.
     var planInputsHash: String {
+        planInputsHash(on: Date(), calendar: .current)
+    }
+
+    /// `planInputsHash` with the evaluation date injected. With season
+    /// months set, the primary sport's phase on `date` joins the hash, so a
+    /// phase flip on a month boundary rebuilds the week.
+    func planInputsHash(on date: Date, calendar: Calendar) -> String {
         let seasons = seasonsBySport
             .sorted { $0.key.slug < $1.key.slug }
             .map { "\($0.key.slug):\($0.value.rawValue)" }
@@ -500,7 +507,8 @@ extension TrainingMemory {
         // Same rule for the ski discipline: only a chosen one joins.
         + (skiDiscipline.map { ["sd:\($0.rawValue)"] } ?? [])
         // Season months and per-phase focus: only a non-empty map joins.
-        + (seasonMonthsBySport.isEmpty ? [] : ["sm:\(seasonMonths)"])
+        + (seasonMonthsBySport.isEmpty ? [] : ["sm:\(seasonMonths)",
+                                               "cs:\(season(for: primarySport, on: date, calendar: calendar).rawValue)"])
         + (focusByPhase.isEmpty ? [] : ["fp:\(phaseFocus)"]))
         .joined(separator: "|")
         var hash: UInt64 = 5381

@@ -40,7 +40,7 @@ extension ProfileScreen {
         }
         // If every sport's season matches the default, show just the default.
         // Otherwise show "Mixed".
-        let perSport = store.memory.sports.map { store.memory.seasonsBySport[$0] ?? store.memory.defaultSeason }
+        let perSport = store.memory.sports.map { store.memory.season(for: $0) }
         let unique = Set(perSport)
         if unique.count == 1, let only = unique.first {
             return only.label

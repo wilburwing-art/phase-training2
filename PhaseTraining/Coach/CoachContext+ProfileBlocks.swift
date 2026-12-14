@@ -12,7 +12,7 @@ extension CoachContext {
             return memory.defaultSeason.label.lowercased()
         }
         let phases = memory.sports.map { sport -> (Sport, SeasonPhase) in
-            (sport, memory.seasonsBySport[sport] ?? memory.defaultSeason)
+            (sport, memory.season(for: sport))
         }
         // All sports in the same phase → render once.
         let distinct = Set(phases.map(\.1))

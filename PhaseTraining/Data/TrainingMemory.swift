@@ -366,24 +366,53 @@ struct TrainingMemory: Codable {
 // MARK: - Convenience accessors
 
 extension TrainingMemory {
-    /// Season the planner should use to pick a WeeklyShape. Reads
-    /// seasonsBySport[primarySport] first, then falls back to defaultSeason.
-    var seasonForPlanner: SeasonPhase {
-        if let s = primarySport, let season = seasonsBySport[s] {
-            return season
+    /// A sport's season phase on `date`. With season months set for the
+    /// sport, the phase derives from `SeasonTimeline` and the manual
+    /// `seasonsBySport` entry is ignored. Without months, the manual entry,
+    /// then `defaultSeason`. Nil sport returns `defaultSeason`. The peak date
+    /// applies to the primary sport only: it is the planner's event.
+    func season(for sport: Sport?, on date: Date = Date(), calendar: Calendar = .current) -> SeasonPhase {
+        guard let sport else { return defaultSeason }
+        if let months = seasonMonthsBySport[sport] {
+            return SeasonTimeline.phase(on: date, months: months,
+                                        peakDate: sport == primarySport ? peakDate : nil,
+                                        calendar: calendar)
         }
-        return defaultSeason
+        return seasonsBySport[sport] ?? defaultSeason
     }
 
-    /// Weeks elapsed since `phaseStartedAt`, rounded to a 1-indexed week
-    /// counter (week 1 = first 7 days). When `phaseStartedAt` is nil (the
-    /// user hasn't re-picked their phase since the build-103 stamp landed),
-    /// we fall back to `onboardedAt` so existing installs still see a
-    /// meaningful counter from the moment they updated. Returns nil only
-    /// when neither timestamp is available — pre-onboarding state.
+    /// Season the planner should use to pick a WeeklyShape: the primary
+    /// sport's season today.
+    var seasonForPlanner: SeasonPhase {
+        season(for: primarySport)
+    }
+
+    /// First day of the current phase. With months set for the primary
+    /// sport, the first day of the run of days ending at `date` whose
+    /// timeline phase equals the phase on `date` (at most 366 days back).
+    /// Otherwise the manual stamp, then `onboardedAt`.
+    func currentPhaseStart(on date: Date = Date(), calendar: Calendar = .current) -> Date? {
+        guard let sport = primarySport, let months = seasonMonthsBySport[sport] else {
+            return phaseStartedAt ?? onboardedAt
+        }
+        let phaseOn: (Date) -> SeasonPhase = {
+            SeasonTimeline.phase(on: $0, months: months, peakDate: self.peakDate, calendar: calendar)
+        }
+        var start = calendar.startOfDay(for: date)
+        let current = phaseOn(start)
+        for _ in 0..<366 {
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: start),
+                  phaseOn(previous) == current else { break }
+            start = previous
+        }
+        return start
+    }
+
+    /// Weeks elapsed since `currentPhaseStart()`, rounded to a 1-indexed
+    /// week counter (week 1 = first 7 days). Returns nil only when no start
+    /// is known: pre-onboarding state with no season months.
     var weeksInCurrentPhase: Int? {
-        let start = phaseStartedAt ?? onboardedAt
-        guard let start else { return nil }
+        guard let start = currentPhaseStart() else { return nil }
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: start, to: Date()).day ?? 0
         // 1-indexed: days 0-6 → "Week 1", 7-13 → "Week 2", ...

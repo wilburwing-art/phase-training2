@@ -184,7 +184,8 @@ struct SeasonPhaseBadge: View {
     /// repeat the default with no extra signal.
     private var sportLabel: String? {
         guard let s = memory.memory.primarySport,
-              memory.memory.seasonsBySport[s] != nil else { return nil }
+              memory.memory.seasonsBySport[s] != nil
+                || memory.memory.seasonMonthsBySport[s] != nil else { return nil }
         return s.name
     }
 

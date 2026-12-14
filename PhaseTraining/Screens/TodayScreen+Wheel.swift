@@ -60,7 +60,7 @@ extension TodayScreen {
     /// the fastest tour of what each phase's training looks like.
     private func sampleOptions() -> [WorkoutWheelOption] {
         guard let sport = memoryStore.memory.primarySport else { return [] }
-        let current = memoryStore.memory.seasonsBySport[sport] ?? memoryStore.memory.defaultSeason
+        let current = memoryStore.memory.season(for: sport)
         // Generate first, then keep only the seasons that are genuinely
         // different sessions from each other and from today's planned stop.
         // Deterministic and cheap; the alternative was showing a bodyweight
@@ -100,6 +100,9 @@ extension TodayScreen {
         guard let sport = mem.primarySport else { return nil }
         mem.seasonsBySport[sport] = season
         mem.defaultSeason = season
+        // Season months win over the manual entry; drop them on this copy so
+        // the sample serves the season asked for.
+        mem.seasonMonthsBySport[sport] = nil
         let profile = DemographicProfile.from(mem)
         let workout = WorkoutGenerator.generateLift(
             liftIndex: 0, totalLifts: max(1, mem.liftDaysPerWeek),
