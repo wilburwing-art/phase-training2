@@ -188,7 +188,7 @@ enum Planner {
         let stillReserved = reserved.filter { day in plan.days.contains { $0.id == day.id } }
         plan.deal?.givenUp = heldGivenUp + stillReserved + givenUp
         plan.deal?.deload = deloadWeek
-        plan.deal?.inputsHash = memory.planInputsHash
+        plan.deal?.inputsHash = memory.planInputsHash(on: today, calendar: calendar)
         // Attendance placement moves a lift day and keeps the lift count, so
         // it runs after the loop: inside it, the vacated day would read as a
         // demotion and the week would be planned with one lift fewer.
@@ -208,7 +208,8 @@ enum Planner {
     static func heldDeal(overrides: WeekOverrides?, memory: TrainingMemory, deloadWeek: Bool,
                          today: Date, calendar: Calendar) -> WeekDeal? {
         guard let overrides, let deal = overrides.heldDeal,
-              deal.inputsHash == memory.planInputsHash, deal.deload == deloadWeek else { return nil }
+              deal.inputsHash == memory.planInputsHash(on: today, calendar: calendar),
+              deal.deload == deloadWeek else { return nil }
         let start = today.startOfTrainingWeek(calendar: calendar)
         let dates = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
         let fits = dates.allSatisfy {
@@ -682,7 +683,7 @@ enum Planner {
         let dates: [Date] = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
         let shape = WeeklyShape.resolve(
             primarySport: memory.primarySport,
-            season: memory.seasonForPlanner
+            season: memory.seasonForPlanner(weekOf: start, calendar: calendar)
         )
 
         var slots: [DayPlan?] = Array(repeating: nil, count: 7)
@@ -891,7 +892,7 @@ enum Planner {
         var plan = WeekPlan(
             days: days,
             generatedAt: Date(),
-            inputsHash: memory.planInputsHash
+            inputsHash: memory.planInputsHash(on: start, calendar: calendar)
         )
         let dealt = pendingKinds.map(\.kind)
         plan.deal = WeekDeal(

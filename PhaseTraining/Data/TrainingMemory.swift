@@ -387,9 +387,16 @@ extension TrainingMemory {
     }
 
     /// Season the planner should use to pick a WeeklyShape: the primary
-    /// sport's season today.
+    /// sport's season on the first day of this training week. A mid-week
+    /// month-boundary flip takes effect at the next week rollover, the same
+    /// day `planInputsHash` moves (program quality 1.7).
     var seasonForPlanner: SeasonPhase {
-        season(for: primarySport)
+        seasonForPlanner(weekOf: Date())
+    }
+
+    /// The planner's season for the training week holding `date`.
+    func seasonForPlanner(weekOf date: Date, calendar: Calendar = .current) -> SeasonPhase {
+        season(for: primarySport, on: date.startOfTrainingWeek(calendar: calendar), calendar: calendar)
     }
 
     /// First day of the current phase. With months set for the primary
@@ -417,7 +424,9 @@ extension TrainingMemory {
     /// week counter (week 1 = first 7 days). Returns nil only when no start
     /// is known: pre-onboarding state with no season months.
     var weeksInCurrentPhase: Int? {
-        guard let start = currentPhaseStart() else { return nil }
+        // The phase run is read at the week start, so the counter and
+        // `seasonForPlanner` hold the same phase through a mid-week flip.
+        guard let start = currentPhaseStart(on: Date().startOfTrainingWeek()) else { return nil }
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: start, to: Date()).day ?? 0
         // 1-indexed: days 0-6 → "Week 1", 7-13 → "Week 2", ...

@@ -761,7 +761,7 @@ final class PlanStore: ObservableObject {
     func needsRegeneration(for memory: TrainingMemory, today: Date = Date()) -> Bool {
         guard let plan else { return true }
         if !planCoversCurrentWeek(today: today) { return true }
-        return plan.inputsHash != memory.planInputsHash
+        return plan.inputsHash != memory.planInputsHash(on: today, calendar: .current)
     }
 
     /// Whether the active plan belongs to the training week `today` falls in.

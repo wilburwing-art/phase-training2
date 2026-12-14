@@ -124,13 +124,16 @@ final class SeasonForPlannerDateTests: XCTestCase {
 
     // MARK: - planInputsHash
 
-    func test_hash_withMonths_flipsOnMonthBoundary() {
+    func test_hash_withMonths_flipsAtTheWeekAfterTheMonthBoundary() {
+        // 2026-11-30 is a Monday; the Dec 1 flip lands mid-week (1.7).
         let mem = calendarSkier()
         let nov30 = mem.planInputsHash(on: d(2026, 11, 30), calendar: cal)
         let dec1 = mem.planInputsHash(on: d(2026, 12, 1), calendar: cal)
-        let dec2 = mem.planInputsHash(on: d(2026, 12, 2), calendar: cal)
-        XCTAssertNotEqual(nov30, dec1, "pre-season to in-season must rebuild the week")
-        XCTAssertEqual(dec1, dec2, "no phase change, no rebuild")
+        let dec7 = mem.planInputsHash(on: d(2026, 12, 7), calendar: cal)
+        let dec8 = mem.planInputsHash(on: d(2026, 12, 8), calendar: cal)
+        XCTAssertEqual(nov30, dec1, "the flip waits for the week rollover")
+        XCTAssertNotEqual(nov30, dec7, "pre-season to in-season rebuilds the next week")
+        XCTAssertEqual(dec7, dec8, "no phase change, no rebuild")
     }
 
     func test_hash_withoutMonths_unchangedFromBeforeTheTimeline() {

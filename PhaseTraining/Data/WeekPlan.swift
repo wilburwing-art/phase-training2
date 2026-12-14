@@ -461,9 +461,13 @@ extension TrainingMemory {
     }
 
     /// `planInputsHash` with the evaluation date injected. With season
-    /// months set, the primary sport's phase on `date` joins the hash, so a
-    /// phase flip on a month boundary rebuilds the week.
+    /// months set, the primary sport's phase joins the hash, read on the
+    /// first day of `date`'s training week. A phase flip on a mid-week month
+    /// boundary takes effect at the next week rollover: the current week's
+    /// hash holds through Sunday, so foreground, cold launch and the drift
+    /// subscription agree (program quality 1.7).
     func planInputsHash(on date: Date, calendar: Calendar) -> String {
+        let weekStart = date.startOfTrainingWeek(calendar: calendar)
         let seasons = seasonsBySport
             .sorted { $0.key.slug < $1.key.slug }
             .map { "\($0.key.slug):\($0.value.rawValue)" }
@@ -512,7 +516,7 @@ extension TrainingMemory {
         + (skiDiscipline.map { ["sd:\($0.rawValue)"] } ?? [])
         // Season months and per-phase focus: only a non-empty map joins.
         + (seasonMonthsBySport.isEmpty ? [] : ["sm:\(seasonMonths)",
-                                               "cs:\(season(for: primarySport, on: date, calendar: calendar).rawValue)"])
+                                               "cs:\(season(for: primarySport, on: weekStart, calendar: calendar).rawValue)"])
         + (focusByPhase.isEmpty ? [] : ["fp:\(phaseFocus)"]))
         .joined(separator: "|")
         var hash: UInt64 = 5381
