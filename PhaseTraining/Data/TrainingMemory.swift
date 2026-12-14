@@ -260,7 +260,12 @@ struct TrainingMemory: Codable {
         // cleanly via try? c.decode (the value is just discarded).
         self.sessionMinutes  = (try? c.decode(Int.self,            forKey: .sessionMinutes))  ?? 45
         self.liftDaysPerWeek = (try? c.decode(Int.self,            forKey: .liftDaysPerWeek)) ?? 3
-        self.equipment       = (try? c.decode([Equipment].self,    forKey: .equipment))       ?? [.bodyweight]
+        // Same fallback as the stored default (see `equipment` above). Cases a
+        // newer build wrote are dropped one by one so the known ones survive;
+        // a list with nothing known left falls back too.
+        let knownEquipment = ((try? c.decode([String].self, forKey: .equipment)) ?? [])
+            .compactMap(Equipment.init(rawValue:))
+        self.equipment       = knownEquipment.isEmpty ? [.fullGym] : knownEquipment
         self.experience      = (try? c.decode(ExperienceLevel.self, forKey: .experience))     ?? .beginner
         self.startingState   = (try? c.decode(StartingState.self,  forKey: .startingState))   ?? .freshStart
         self.trainingGoal    = (try? c.decode(TrainingGoal.self,   forKey: .trainingGoal))    ?? .sportPerformance
