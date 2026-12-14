@@ -93,6 +93,14 @@ struct AthleteState: Equatable {
     /// the current week.
     var exerciseAffinities: [String: Int] = [:]
 
+    /// Lowercased movement names that train the lifts of the athlete's goals
+    /// (`TrainingMemory.userGoals` -> `GoalTemplate.liftNames`). On a
+    /// complement day one of these ranks ahead of another movement serving
+    /// the same demand, just above the affinity tiebreak. Defaulted empty so
+    /// hand-built states keep today's selection. Not in `planInputsHash`: a
+    /// new goal biases the next generation without rebuilding the week.
+    var goalLiftNames: Set<String> = []
+
     /// Affinity at or below which a movement is treated as rejected.
     static let affinitySinkThreshold = -2
 
@@ -170,6 +178,9 @@ struct AthleteState: Equatable {
             profile: profile
         )
         state.goal = memory.currentFocus
+        state.goalLiftNames = memory.userGoals.reduce(into: Set<String>()) {
+            $0.formUnion($1.template.liftNames)
+        }
         state.age = memory.age
         state.easedBuckets = recovery.eased
         state.blockedBuckets = recovery.blocked

@@ -260,6 +260,16 @@ enum SportSeasonGenerator {
                     if preferLowFatigue && lhs.fatigueCost != rhs.fatigueCost {
                         return lhs.fatigueCost < rhs.fatigueCost             // lighter first
                     }
+                    // Goal lift, complement days only: a movement that trains
+                    // the lift of a user goal (bench for "Bench your
+                    // bodyweight") ranks ahead of the rest of its tier. Below
+                    // rotation, so a recent or rejected goal lift still
+                    // rotates out; sport sessions are served as written.
+                    if complement != nil, !athlete.goalLiftNames.isEmpty {
+                        let lg = athlete.goalLiftNames.contains(lhs.name.lowercased())
+                        let rg = athlete.goalLiftNames.contains(rhs.name.lowercased())
+                        if lg != rg { return lg }
+                    }
                     // Preference breaks ties INSIDE a tier, so a favorite
                     // returns each time it rotates out of the recent window
                     // without defeating rotation.

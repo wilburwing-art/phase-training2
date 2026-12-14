@@ -266,14 +266,14 @@ final class ProfileFieldCoverageTests: XCTestCase {
               snapshotMarker: "support sport:",
               skipReason: nil),
 
-        // PR 11 — long-term goals. UI-only state (Progress tab progress
-        // bars); not in planInputsHash and not in the coach snapshot, so
-        // nil mutators with a skipReason.
+        // PR 11 long-term goals. Progress bars, plus complement-day lift
+        // priority (program quality 2.4); not in planInputsHash and not in
+        // the coach snapshot, so nil mutators with a skipReason.
         Probe(name: "userGoals",
               mutateForHash: nil,
               mutateForSnapshot: nil,
               snapshotMarker: nil,
-              skipReason: "UI-only goal selection (Progress tab progress bars); does not feed plan hash or coach snapshot."),
+              skipReason: "Feeds complement-day selection (AthleteState.goalLiftNames ranks a goal's lift first) but stays out of the plan hash on purpose: a new goal biases the next generation without rebuilding the current week, like exerciseAffinities. Not in the coach snapshot."),
     ]
 
     // MARK: - Tests

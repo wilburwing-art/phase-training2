@@ -63,6 +63,27 @@ enum GoalTemplate: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Lowercased coach.db `sport_movements` names that train this goal's
+    /// lift. A complement day ranks these ahead of other movements serving
+    /// the same demand (`AthleteState.goalLiftNames`). Empty for goals with
+    /// no gym lift.
+    var liftNames: Set<String> {
+        switch self {
+        case .benchBodyweight:
+            return ["barbell bench press", "dumbbell bench press"]
+        case .pullUpUnweighted:
+            return ["pull-up", "chin-up", "neutral-grip pull-up"]
+        case .deadliftTwoXBodyweight:
+            return ["trap bar deadlift", "romanian deadlift (barbell)", "dumbbell romanian deadlift"]
+        case .squatOnePointFiveXBodyweight:
+            return ["barbell back squat", "front squat (barbell)"]
+        case .ohpThreeQuartersBodyweight:
+            return ["barbell overhead press (strict)", "dumbbell overhead press", "seated dumbbell press"]
+        case .fiveKUnder25, .climbsHundredPerMonth:
+            return []
+        }
+    }
+
     /// Load multiplier against bodyweight (strength goals). nil otherwise.
     var loadMultiplier: Double? {
         switch self {

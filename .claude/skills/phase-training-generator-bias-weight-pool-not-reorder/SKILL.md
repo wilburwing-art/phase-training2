@@ -10,7 +10,7 @@ when-to-use: Adding any new candidate-selection bias to WorkoutGenerator.pickFor
 > (`SportSeasonGenerator.generateSession`) SORTS candidates with a comparator and
 > takes `prefix(count)`, so reordering IS the mechanic there. Affinity is
 > consumed as: primary-demand match, then `rotationTier` (0 fresh, 1 recent,
-> 2 affinity <= `AthleteState.affinitySinkThreshold`), then low fatigue, then
+> 2 affinity <= `AthleteState.affinitySinkThreshold`), then low fatigue, then goal lift (complement days only, `AthleteState.goalLiftNames`), then
 > affinity descending, then djb2. It reaches the engine via
 > `AthleteState.exerciseAffinities` straight from `TrainingMemory`, not via
 > `GeneratorContext`, so `includeParkedSignals` is irrelevant. Mechanic 2 (keep
