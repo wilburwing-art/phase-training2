@@ -934,6 +934,9 @@ enum Planner {
         // trims.
         var memory = memory
         if let target = plan.deal?.liftDaysPerWeek { memory.liftDaysPerWeek = target }
+        // The phase and week counter of the day being rebuilt, as
+        // `generate` reads its week's (program quality 1.11).
+        memory.planClock = day.date
         let nextToSport = [idx - 1, idx + 1].contains {
             plan.days.indices.contains($0) && plan.days[$0].kind == .sport
         }
