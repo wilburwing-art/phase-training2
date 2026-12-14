@@ -243,7 +243,9 @@ enum WorkoutGenerator {
         // doesn't (e.g. MTB) once they're curated. Falls through to the season
         // engine whenever no authored routine matches.
         if let sport = memory.primarySport {
-            let season = memory.season(for: sport)
+            // The planner's phase: read at the week start, so a mid-week
+            // month flip reaches the authored routine at the rollover (1.7).
+            let season = memory.seasonForPlanner
             // A written day eases, and does not block, what only the
             // program's own earlier days loaded (11e 1.33).
             var written = recovery

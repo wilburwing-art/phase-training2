@@ -67,6 +67,11 @@ enum Planner {
         // rebuild later in the week keeps them.
         heldMoves: [AttendanceMove] = []
     ) -> WeekPlan {
+        // Every phase and week-counter read below (shape, prescriptions,
+        // authored week, peak taper) is for the week being built, so a
+        // plan staged for next week reads next week (program quality 1.11).
+        var memory = memory
+        memory.planClock = today
         let biased = applyRecentSignalBias(
             memory: memory,
             feedback: previousFeedback,

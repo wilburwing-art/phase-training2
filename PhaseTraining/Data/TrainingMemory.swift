@@ -194,6 +194,12 @@ struct TrainingMemory: Codable {
     /// the stored `WeekOverrides.arcDeload` choice carries it after that.
     var testWeeksOptIn: Bool = false
 
+    /// The date the planner's phase and week counter are read on, nil for
+    /// now. `Planner.generate` sets it to its `today` on its working copy,
+    /// so a plan staged for next week reads next week's phase and week
+    /// number in the generator (program quality 1.11). Not encoded.
+    var planClock: Date? = nil
+
     // Tolerant decode — every field defaults so future additions don't break older saves.
     init() {}
 
@@ -391,7 +397,7 @@ extension TrainingMemory {
     /// month-boundary flip takes effect at the next week rollover, the same
     /// day `planInputsHash` moves (program quality 1.7).
     var seasonForPlanner: SeasonPhase {
-        seasonForPlanner(weekOf: Date())
+        seasonForPlanner(weekOf: planClock ?? Date())
     }
 
     /// The planner's season for the training week holding `date`.
@@ -426,9 +432,10 @@ extension TrainingMemory {
     var weeksInCurrentPhase: Int? {
         // The phase run is read at the week start, so the counter and
         // `seasonForPlanner` hold the same phase through a mid-week flip.
-        guard let start = currentPhaseStart(on: Date().startOfTrainingWeek()) else { return nil }
+        let now = planClock ?? Date()
+        guard let start = currentPhaseStart(on: now.startOfTrainingWeek()) else { return nil }
         let cal = Calendar.current
-        let days = cal.dateComponents([.day], from: start, to: Date()).day ?? 0
+        let days = cal.dateComponents([.day], from: start, to: now).day ?? 0
         // 1-indexed: days 0-6 → "Week 1", 7-13 → "Week 2", ...
         return max(1, (days / 7) + 1)
     }

@@ -51,7 +51,7 @@ final class SportProfileTests: XCTestCase {
         m.equipment = equipment
         m.liftDaysPerWeek = days
         m.sessionMinutes = minutes
-        m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (week - 1), to: Date())
+        m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (week - 1), to: Self.monday)
         if season == .eventPrep {
             m.peakDate = Calendar.current.date(byAdding: .day, value: 40, to: Date())
         }

@@ -92,4 +92,42 @@ final class PhaseFlipRebuildTests: XCTestCase {
         XCTAssertEqual(next.inputsHash, m.planInputsHash(on: nextMonday, calendar: cal))
         XCTAssertEqual(flipWeek.inputsHash, m.planInputsHash(on: monday, calendar: cal))
     }
+
+    // MARK: program quality 1.11: a staged week reads its own phase
+
+    func test_planClock_readsTheStagedWeeksPhaseAndWeek() {
+        var m = skier()
+        m.planClock = nextMonday
+        XCTAssertEqual(m.seasonForPlanner, .inSeason)
+        XCTAssertEqual(m.weeksInCurrentPhase, 1, "Dec 1 to Dec 6 is week 1 of in-season")
+        m.planClock = d(2027, 11, 1)
+        XCTAssertEqual(m.seasonForPlanner, .preSeason)
+        XCTAssertEqual(m.weeksInCurrentPhase, 4, "pre-season runs from Oct 6; Nov 1 is week 4")
+    }
+
+    /// The lift days of a plan built for `today` serve the authored routines
+    /// of that week's phase, whatever the wall clock says. Pre-season in
+    /// November 2027 and in-season in December 2027 cover both sides of any
+    /// real date the suite runs on.
+    func test_stagedWeek_liftDaysServeThatWeeksPhase() {
+        let m = skier()
+        let slug = AuthoredRoutineSelector.writtenPoolSlug(sportSlug: ski.slug, discipline: m.skiDiscipline)
+        func pool(_ phase: SeasonPhase) -> Set<Int> {
+            Set(AuthoredRoutineSelector.candidates(sportSlug: slug, phase: phase, experience: m.experience))
+                .union(AuthoredRoutineSelector.candidates(sportSlug: ski.slug, phase: phase, experience: m.experience))
+        }
+        let pre = pool(.preSeason), inSeason = pool(.inSeason)
+        XCTAssertFalse(pre.isEmpty)
+        XCTAssertFalse(inSeason.isEmpty)
+        XCTAssertTrue(pre.isDisjoint(with: inSeason), "fixture: the phases need distinct routines")
+
+        for (today, phase, expected, other) in [(d(2027, 11, 1), SeasonPhase.preSeason, pre, inSeason),
+                                               (nextMonday, .inSeason, inSeason, pre)] {
+            let plan = Planner.generate(memory: m, routines: [], today: today, calendar: cal)
+            let served = plan.days.compactMap { $0.generatedWorkout?.authoredRoutineId }
+            XCTAssertFalse(served.isEmpty, "\(phase): no authored lift day")
+            XCTAssertTrue(Set(served).isSubset(of: expected), "\(phase): served \(served)")
+            XCTAssertTrue(Set(served).isDisjoint(with: other), "\(phase): served the other phase's routine")
+        }
+    }
 }

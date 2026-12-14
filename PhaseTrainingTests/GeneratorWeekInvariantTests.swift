@@ -83,6 +83,14 @@ final class GeneratorWeekInvariantTests: XCTestCase {
 
     struct Week { let cell: Cell; let plan: WeekPlan }
 
+    /// The Monday every grid week is planned on. The phase start is stamped
+    /// from it too: the planner reads the week counter on the day it plans
+    /// (program quality 1.11), so a stamp from the wall clock read week 1.
+    private static let monday: Date = {
+        var cal = Calendar.current; cal.firstWeekday = 2
+        return cal.date(from: DateComponents(year: 2026, month: 11, day: 9))!
+    }()
+
     private func memory(_ c: Cell, affinities: Set<String> = []) -> TrainingMemory {
         var m = TrainingMemory()
         m.exerciseAffinities = Dictionary(uniqueKeysWithValues: affinities.map { ($0, 5) })
@@ -95,7 +103,7 @@ final class GeneratorWeekInvariantTests: XCTestCase {
         m.equipment = c.equip
         m.liftDaysPerWeek = c.days
         m.sessionMinutes = c.minutes
-        m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (c.week - 1), to: Date())
+        m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (c.week - 1), to: Self.monday)
         if c.season == .eventPrep {
             m.peakDate = Calendar.current.date(byAdding: .day, value: 40, to: Date())
         }
@@ -105,15 +113,12 @@ final class GeneratorWeekInvariantTests: XCTestCase {
     private func plan(_ c: Cell, routines: [BundledRoutineRow], affinities: Set<String> = [],
                       recentlyPicked: Set<Int> = [], weekBefore: Week? = nil) -> Week {
         let m = memory(c, affinities: affinities)
-        var cal = Calendar.current; cal.firstWeekday = 2
-        var comps = DateComponents(); comps.year = 2026; comps.month = 11; comps.day = 9
-        let monday = cal.date(from: comps)!
         var context = GeneratorContext.empty
         // Every week of a sweep is kept: build 1 to 3, then the arc deload.
         context.arcPosition = .sweep(week: c.week)
         if let weekBefore { context.weekBeforeLiftIds = GeneratorContext.liftIds(of: weekBefore.plan) }
         return Week(cell: c, plan: Planner.generate(memory: m, routines: routines,
-                                                    recentlyPicked: recentlyPicked, today: monday,
+                                                    recentlyPicked: recentlyPicked, today: Self.monday,
                                                     context: context))
     }
 
