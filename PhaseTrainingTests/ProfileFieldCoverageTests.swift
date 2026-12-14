@@ -205,6 +205,19 @@ final class ProfileFieldCoverageTests: XCTestCase {
               mutateForSnapshot: { $0.skiDiscipline = .skimo },
               snapshotMarker: "discipline: ski mountaineering",
               skipReason: nil),
+        // Program quality 1.1: stored now, read by the plan from items 1.2
+        // and 2.1, so both join the hash. The coach already reads the phase;
+        // item 2.1 decides what it sees of the calendar and the focus.
+        Probe(name: "seasonMonthsBySport",
+              mutateForHash: { $0.seasonMonthsBySport = [Sport(slug: "skiing", name: "Skiing"): SeasonMonths(startMonth: 12, endMonth: 3)] },
+              mutateForSnapshot: nil,
+              snapshotMarker: nil,
+              skipReason: "Coach snapshot deferred to program quality item 2.1; the coach already reads the season phase."),
+        Probe(name: "focusByPhase",
+              mutateForHash: { $0.focusByPhase = [.offSeason: .strength] },
+              mutateForSnapshot: nil,
+              snapshotMarker: nil,
+              skipReason: "Coach snapshot deferred to program quality item 2.1; the coach already reads the season phase."),
         Probe(name: "trainingGoal",
               mutateForHash: { $0.trainingGoal = .strength },
               mutateForSnapshot: { $0.trainingGoal = .size },

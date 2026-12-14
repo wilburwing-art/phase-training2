@@ -468,6 +468,14 @@ extension TrainingMemory {
                 .map { "\($0.weekday.rawValue)\($0.magnitude.rawValue.prefix(1))" }
                 .joined(separator: ",")
         } ?? "_"
+        let seasonMonths = seasonMonthsBySport
+            .sorted { $0.key.slug < $1.key.slug }
+            .map { "\($0.key.slug):\($0.value.startMonth)-\($0.value.endMonth)" }
+            .joined(separator: ",")
+        let phaseFocus = focusByPhase
+            .sorted { $0.key.rawValue < $1.key.rawValue }
+            .map { "\($0.key.rawValue):\($0.value.rawValue)" }
+            .joined(separator: ",")
         let canonical = ([
             "v\(schemaVersion)",
             "ps:\(primarySport?.slug ?? "_")",
@@ -490,7 +498,10 @@ extension TrainingMemory {
         // its hash and does not rebuild just because the field now exists.
         + (trainingGoal == .sportPerformance ? [] : ["tg:\(trainingGoal.rawValue)"])
         // Same rule for the ski discipline: only a chosen one joins.
-        + (skiDiscipline.map { ["sd:\($0.rawValue)"] } ?? []))
+        + (skiDiscipline.map { ["sd:\($0.rawValue)"] } ?? [])
+        // Season months and per-phase focus: only a non-empty map joins.
+        + (seasonMonthsBySport.isEmpty ? [] : ["sm:\(seasonMonths)"])
+        + (focusByPhase.isEmpty ? [] : ["fp:\(phaseFocus)"]))
         .joined(separator: "|")
         var hash: UInt64 = 5381
         for byte in canonical.utf8 {

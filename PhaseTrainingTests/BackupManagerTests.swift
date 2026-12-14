@@ -98,6 +98,8 @@ final class BackupManagerTests: XCTestCase {
             // default can't tell a real restore apart from a fresh memory, so the
             // assertion below would pass on a restore that silently did nothing.
             mem.equipment = [.dumbbells, .pullUpBar]
+            mem.seasonMonthsBySport = [Sport(slug: "skiing", name: "Skiing"): SeasonMonths(startMonth: 12, endMonth: 3)]
+            mem.focusByPhase = [.offSeason: .strength]
         }
         memoryStore.completeOnboarding()
 
@@ -145,6 +147,9 @@ final class BackupManagerTests: XCTestCase {
         XCTAssertEqual(restoredMemory.memory.experience, .advanced)
         XCTAssertEqual(restoredMemory.memory.age, 28)
         XCTAssertEqual(restoredMemory.memory.equipment, [.dumbbells, .pullUpBar])
+        XCTAssertEqual(restoredMemory.memory.seasonMonthsBySport,
+                       [Sport(slug: "skiing", name: "Skiing"): SeasonMonths(startMonth: 12, endMonth: 3)])
+        XCTAssertEqual(restoredMemory.memory.focusByPhase, [.offSeason: .strength])
         XCTAssertTrue(restoredMemory.isOnboarded)
 
         XCTAssertEqual(restoredSession.savedSessions.first?.exercises.first?.sets.map(\.setType), [.normal, .drop])

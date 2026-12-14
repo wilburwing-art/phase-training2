@@ -37,6 +37,13 @@ struct TrainingMemory: Codable {
     /// (`PhaseRule.applyingVariantOverride`); until this field nothing could
     /// choose anything but resort. Nil means the sport's default.
     var skiDiscipline: SportVariant? = nil
+    /// The months each sport is in season, as the user set them. Persisted
+    /// intent: the phase on any date is derived from it by `SeasonTimeline`.
+    /// Empty = no calendar set for that sport.
+    var seasonMonthsBySport: [Sport: SeasonMonths] = [:]
+    /// The training goal the user chose for a phase. Empty = no per-phase
+    /// choice.
+    var focusByPhase: [SeasonPhase: TrainingGoal] = [:]
     /// Used when no sport is set OR for any sport without a per-sport entry.
     var defaultSeason: SeasonPhase = .maintenance
     /// Target peak date for .eventPrep seasons. Build 78 — before this, .eventPrep
@@ -194,6 +201,7 @@ struct TrainingMemory: Codable {
         case schemaVersion, sports, primarySport
         case userGoals
         case seasonsBySport, supportPattern, skiDiscipline, defaultSeason, peakDate
+        case seasonMonthsBySport, focusByPhase
         case season                               // legacy (build 20-23) — read for migration
         case availableDays, fixedSportDays        // legacy (build 20-24) — read but dropped on encode
         case phaseStartedAt
@@ -231,6 +239,8 @@ struct TrainingMemory: Codable {
         // single-sport behavior, no migration needed.
         self.supportPattern = (try? c.decodeIfPresent(SupportPattern.self, forKey: .supportPattern)) ?? nil
         self.skiDiscipline = (try? c.decodeIfPresent(SportVariant.self, forKey: .skiDiscipline)) ?? nil
+        self.seasonMonthsBySport = (try? c.decode([Sport: SeasonMonths].self, forKey: .seasonMonthsBySport)) ?? [:]
+        self.focusByPhase = (try? c.decode([SeasonPhase: TrainingGoal].self, forKey: .focusByPhase)) ?? [:]
         if let ds = try? c.decode(SeasonPhase.self, forKey: .defaultSeason) {
             self.defaultSeason = ds
         } else if let legacySeason = try? c.decode(SeasonPhase.self, forKey: .season) {
@@ -315,6 +325,8 @@ struct TrainingMemory: Codable {
         try c.encode(seasonsBySport,  forKey: .seasonsBySport)
         try c.encodeIfPresent(supportPattern, forKey: .supportPattern)
         try c.encodeIfPresent(skiDiscipline, forKey: .skiDiscipline)
+        try c.encode(seasonMonthsBySport, forKey: .seasonMonthsBySport)
+        try c.encode(focusByPhase,    forKey: .focusByPhase)
         try c.encode(defaultSeason,   forKey: .defaultSeason)
         try c.encodeIfPresent(peakDate, forKey: .peakDate)
         try c.encodeIfPresent(phaseStartedAt, forKey: .phaseStartedAt)
