@@ -1,34 +1,38 @@
-// MesocycleProgression.swift — week-of-cycle math for the SeasonPhaseBadge.
+// MesocycleProgression.swift — this week's place in the training arc, for
+// the SeasonPhaseBadge and the season engine.
 //
-// Build 103. The badge already shows phase + week-counter; this layer
-// decides whether the current week (or the next one) is a deload, so the
-// user gets early warning instead of finding out when the volume drops
-// mid-session.
+// Build 103 added the badge warning; program quality 1.4 made the planner's
+// arc (`PlanArc`, stored as `WeekOverrides.arcDeload`) the only deload clock.
+// The caller hands in an `ArcPosition` (`PlanStore.arcPosition`): a build
+// week with its place in the build streak, or the deload week. Event prep is
+// governed by the peak date (taper window) before the arc is read.
 //
-// Standard 4-week mesocycle: weeks 1-3 build, week 4 deload, reset on
-// week 5. Tunable per-phase because in-season blocks deload less often
-// and event-prep is governed by the peak date (taper window).
-//
-// Pure value math. No I/O, no DB. Tests cover the boundary weeks +
-// each phase's cycle length.
+// Pure value math. No I/O, no DB.
 
 import Foundation
 
 enum MesocycleProgression {
 
+    /// Where this week sits in the planner's arc.
+    enum ArcPosition: Equatable {
+        /// `week` is 1-indexed in the build streak. `deloadNext` is true when
+        /// the arc projects next week as the deload.
+        case build(week: Int, deloadNext: Bool)
+        case deload
+    }
+
     enum DeloadState: Equatable {
         case build              // normal training week
-        case deloadNextWeek     // deload one cycle away — surface the warning
+        case deloadNextWeek     // deload one week away — surface the warning
         case deload             // this IS the deload week
         case taper              // event-prep taper (T-7 to T-0)
         case peak               // event-prep peak (day 0)
-        case offCycle           // maintenance / no programmed deload cycle
+        case offCycle           // no arc known
     }
 
     struct Status: Equatable {
         let state: DeloadState
-        /// 1-indexed week inside the current cycle. Mesocycle length depends
-        /// on phase (see `cycleLength(for:)`). nil when offCycle.
+        /// 1-indexed week in the build streak. nil outside build weeks.
         let weekOfCycle: Int?
         /// Short pill label: "DELOAD", "BUILD W3", etc. Empty when offCycle.
         let badge: String
@@ -36,31 +40,14 @@ enum MesocycleProgression {
         let detail: String
     }
 
-    /// Cycle length per phase. Pre-season and off-season run the
-    /// canonical 4-week meso; in-season stretches to 6 (less frequent
-    /// deloads — the sport itself is the volume); event-prep is special
-    /// (driven by peak date, not cycle count); maintenance is undulating
-    /// and doesn't have a programmed deload — the planner already varies
-    /// volume week to week.
-    static func cycleLength(for phase: SeasonPhase) -> Int {
-        switch phase {
-        case .offSeason:   return 4
-        case .preSeason:   return 4
-        case .inSeason:    return 6
-        case .eventPrep:   return 4
-        case .maintenance: return 0  // sentinel: no fixed cycle
-        }
-    }
-
-    /// Compute status from the absolute weeks-into-phase counter + the
-    /// phase + (optional) days-to-peak. weeksInPhase is 1-indexed (week 1 =
-    /// first 7 days since phaseStartedAt). nil weeksInPhase → offCycle.
+    /// Status from the arc position + the phase + (optional) days-to-peak.
+    /// nil arc → offCycle.
     static func status(
         phase: SeasonPhase,
-        weeksInPhase: Int?,
+        arc: ArcPosition?,
         daysUntilPeak: Int?
     ) -> Status {
-        // Event-prep: peak date wins. We only fall back to cycle math when
+        // Event-prep: peak date wins. We only fall back to the arc when
         // there's no peak set — defensive, since the SeasonsEditorSheet
         // requires a peak for .eventPrep but legacy saves might be missing.
         if phase == .eventPrep, let days = daysUntilPeak {
@@ -88,39 +75,33 @@ enum MesocycleProgression {
                     detail: "T-\(days)d. Taper starts in one week."
                 )
             }
-            // Far from peak — fall through to cycle math below.
+            // Far from peak — fall through to the arc below.
         }
 
-        let cycle = cycleLength(for: phase)
-        if cycle == 0 {
+        switch arc {
+        case nil:
             return Status(state: .offCycle, weekOfCycle: nil, badge: "", detail: phase.subtitle)
-        }
-        guard let weeks = weeksInPhase else {
-            return Status(state: .offCycle, weekOfCycle: nil, badge: "", detail: phase.subtitle)
-        }
-        // Map absolute week → 1-indexed week-of-cycle.
-        let weekOfCycle = ((weeks - 1) % cycle) + 1
-        if weekOfCycle == cycle {
+        case .deload:
             return Status(
                 state: .deload,
-                weekOfCycle: weekOfCycle,
+                weekOfCycle: nil,
                 badge: "DELOAD WK",
                 detail: "Deload. Volume −30%, intensity holds. Earn the recovery."
             )
-        }
-        if weekOfCycle == cycle - 1 {
+        case .build(let week, true):
             return Status(
                 state: .deloadNextWeek,
-                weekOfCycle: weekOfCycle,
+                weekOfCycle: week,
                 badge: "DELOAD NEXT",
-                detail: "Week \(weekOfCycle) of \(cycle). Deload starts in one week, so push the top sets."
+                detail: "Week \(week) of the build. Deload starts in one week, so push the top sets."
+            )
+        case .build(let week, false):
+            return Status(
+                state: .build,
+                weekOfCycle: week,
+                badge: "BUILD W\(week)",
+                detail: "Week \(week) of the build. \(phase.subtitle)"
             )
         }
-        return Status(
-            state: .build,
-            weekOfCycle: weekOfCycle,
-            badge: "BUILD W\(weekOfCycle)",
-            detail: "Week \(weekOfCycle) of \(cycle). \(phase.subtitle)"
-        )
     }
 }

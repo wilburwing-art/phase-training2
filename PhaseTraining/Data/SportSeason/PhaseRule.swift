@@ -7,8 +7,9 @@
 // Phase mapping (SPEC 4-phase ↔ app 5-case SeasonPhase):
 //   .offSeason   ← offSeasonBuild     .inSeason    ← inSeasonMaintain
 //   .preSeason   ← preSeasonSpecific  .maintenance ← transitionRecovery
-//   .eventPrep   = pre-season weights + autoregulateHold; the existing
-//                  MesocycleProgression (daysUntilPeak-gated) drives the taper.
+//   .eventPrep   = pre-season weights + autoregulateHold; the peak-date
+//                  branch of MesocycleProgression.status drives the taper.
+//                  Deload weeks come from the planner's arc in every phase.
 
 import Foundation
 
@@ -131,7 +132,8 @@ struct PhaseRule: Equatable {
             sessionMinutesTarget: 30...45),
 
         // eventPrep = pre-season emphasis, tapered: same demand mix, volume cap
-        // dropped hard, progression holds — MesocycleProgression peaks it.
+        // dropped hard, progression holds — MesocycleProgression.status peaks
+        // it from the peak date.
         .eventPrep: PhaseRule(
             objective: "Taper to the objective: keep sharp qualities, shed fatigue",
             sessionsPerWeek: 3...3,
@@ -247,9 +249,9 @@ struct PhaseRule: Equatable {
     // of their complement days (SessionMix): build off-season, hold pre-season,
     // maintain in-season and between seasons, taper for an event. Until
     // 2026-11-11 these sports resolved to `skiing[.maintenance]`, a `.deload`
-    // rule capped at 45 minutes, in every season. A deload week is
-    // MesocycleProgression's call (`SportSeasonGenerator.deloadSetsFactor`) and
-    // never comes from this table. No demand weights: no engine sport session
+    // rule capped at 45 minutes, in every season. A deload week is the
+    // planner arc's call (`PlanStore.arcPosition`, cut by
+    // `SportSeasonGenerator.deloadSetsFactor`) and never comes from this table. No demand weights: no engine sport session
     // reads them, and a complement day brings its own mix.
 
     static let general: [SeasonPhase: PhaseRule] = [

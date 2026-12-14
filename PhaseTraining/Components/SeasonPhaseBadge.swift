@@ -10,8 +10,9 @@
 // Variants tune density per surface — `.compact` for inline header strips,
 // `.full` for the row-style placement Today + Progress use.
 //
-// No new data: reads everything off TrainingMemory.seasonForPlanner plus the
-// build-103 phaseStartedAt + peakDate fields. When peak is set and the phase
+// Reads TrainingMemory.seasonForPlanner plus the build-103 phaseStartedAt +
+// peakDate fields, and the week's arc position from PlanStore (the same
+// deload clock the planner and season engine use). When peak is set and the phase
 // is .eventPrep, the meta string becomes a countdown ("T-21d to peak")
 // instead of the week counter.
 
@@ -26,6 +27,7 @@ struct SeasonPhaseBadge: View {
     }
 
     @EnvironmentObject private var memory: MemoryStore
+    @EnvironmentObject private var planStore: PlanStore
     @State private var presentingEditor = false
 
     var style: Style = .full
@@ -193,7 +195,7 @@ struct SeasonPhaseBadge: View {
     private var mesoStatus: MesocycleProgression.Status {
         MesocycleProgression.status(
             phase: phase,
-            weeksInPhase: memory.memory.weeksInCurrentPhase,
+            arc: planStore.arcPosition(),
             daysUntilPeak: memory.memory.daysUntilPeak
         )
     }
@@ -202,11 +204,11 @@ struct SeasonPhaseBadge: View {
     /// The deload-adjacent variants win the trailing segment so the user
     /// sees the warning even in the tightest pill placement.
     ///
-    /// The "wk N" number is the CYCLE-relative week (mesoStatus.weekOfCycle),
-    /// matching the full-row meta's "Week N of M" — so the same badge never
-    /// shows two different week numbers across surfaces. Falls back to the
-    /// absolute weeks-in-phase only for off-cycle phases (maintenance), where
-    /// there's no cycle week and the meta shows no number either.
+    /// The "wk N" number is the build week (mesoStatus.weekOfCycle),
+    /// matching the full-row meta's "Week N of the build" — so the same badge
+    /// never shows two different week numbers across surfaces. Falls back to
+    /// the absolute weeks-in-phase when no arc is known, where the meta shows
+    /// no number either.
     private var compactLabel: String {
         switch mesoStatus.state {
         case .deload:           return "\(phase.label) · DELOAD"
@@ -222,15 +224,13 @@ struct SeasonPhaseBadge: View {
     }
 
     /// Single source for the week number shown anywhere on the badge: the
-    /// cycle-relative week when a cycle is running, else the absolute
-    /// weeks-in-phase (off-cycle phases only).
+    /// build week when the arc gives one, else the absolute weeks-in-phase.
     private var badgeWeekNumber: Int? {
         mesoStatus.weekOfCycle ?? memory.memory.weeksInCurrentPhase
     }
 
     /// Multi-line meta. MesocycleProgression owns the copy so the rule and
-    /// the message stay in lockstep — change the cycle length there once
-    /// and every surface re-reads consistently.
+    /// the message stay in lockstep across every surface.
     private var metaLine: String {
         mesoStatus.detail
     }
@@ -264,6 +264,7 @@ struct SeasonPhaseBadge: View {
     }
     return SeasonPhaseBadge(style: .full)
         .environmentObject(store)
+        .environmentObject(PlanStore(defaults: defaults))
         .padding()
         .background(Color.bg)
         .preferredColorScheme(.dark)
@@ -279,6 +280,7 @@ struct SeasonPhaseBadge: View {
     }
     return SeasonPhaseBadge(style: .full)
         .environmentObject(store)
+        .environmentObject(PlanStore(defaults: defaults))
         .padding()
         .background(Color.bg)
         .preferredColorScheme(.dark)
@@ -293,6 +295,7 @@ struct SeasonPhaseBadge: View {
     }
     return SeasonPhaseBadge(style: .compact)
         .environmentObject(store)
+        .environmentObject(PlanStore(defaults: defaults))
         .padding()
         .background(Color.bg)
         .preferredColorScheme(.dark)

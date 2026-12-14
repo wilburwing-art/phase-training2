@@ -96,6 +96,11 @@ struct GeneratorContext: Equatable {
     /// no snapshot of the week before exists.
     var weekBeforeLiftIds: [Int: Set<Int>] = [:]
 
+    /// This week's place in the planner's arc (`PlanStore.arcPosition`).
+    /// The season engine's deload, ramp week and anchor seeds read it. nil
+    /// when the store has no session history wired (tests, previews).
+    var arcPosition: MesocycleProgression.ArcPosition? = nil
+
     /// Template ids of `plan`'s written sport days: lift days serving an
     /// authored routine.
     static func writtenTemplateIds(of plan: WeekPlan) -> Set<String> {

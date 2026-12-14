@@ -116,9 +116,9 @@ enum SportSeasonGenerator {
         let skipRecency = cycle.state == .deload
         // Anchor lifts are seeded by the mesocycle block, not the week, so the
         // same squat or press comes back in weeks 1 to 3 and the athlete can
-        // add load to it (finding 9). Accessories keep the weekly seed.
-        let cycleLength = MesocycleProgression.cycleLength(for: athlete.season)
-        let blockLength = cycleLength > 0 ? cycleLength : 4
+        // add load to it (finding 9). Accessories keep the weekly seed. A
+        // block is the arc's build weeks plus its deload.
+        let blockLength = PlanArc.buildWeeksBeforeDeload + 1
         let anchorSeed = "\(athlete.sportSlug)-\(athlete.season.rawValue)-b\((max(1, athlete.weekNumber) - 1) / blockLength)"
             + slotTag
 
@@ -477,9 +477,11 @@ enum SportSeasonGenerator {
                                        .map(row)
                                })
         }
-        // Mesocycle deload, after fitting so the fit cannot pad it back.
-        // Protocol sets stay as cited here and below.
-        if cycle.state == .deload {
+        // The arc's deload, after fitting so the fit cannot pad it back.
+        // Protocol sets stay as cited here and below. The session is marked
+        // so `Planner.scaleForDeload` does not cut it a second time.
+        let deloadScaled = cycle.state == .deload
+        if deloadScaled {
             for i in rows.indices where !rows[i].fixedSets {
                 rows[i].exercise.sets = max(1, Int((Double(rows[i].exercise.sets) * deloadSetsFactor).rounded()))
             }
@@ -528,7 +530,7 @@ enum SportSeasonGenerator {
                         signatureUnavailable: signatureUnavailable,
                         complement: complement,
                         easedAreas: easedAreas(picks: picks, soreIds: soreIds, athlete: athlete),
-                        skippedAreas: skippedAreas)
+                        skippedAreas: skippedAreas, deloadScaled: deloadScaled)
     }
 
     // MARK: - Pool
@@ -721,14 +723,14 @@ enum SportSeasonGenerator {
         return s == "ski-mountaineering" ? .skimo : .inbounds
     }
 
-    /// Where this week sits in its mesocycle (T1-8). `weekNumber` is
-    /// 1-indexed weeks into the phase, the same value the badge reads.
+    /// Where this week sits in the planner's arc (T1-8, program quality
+    /// 1.4): `athlete.arc`, the position the badge reads too.
     static func cycleStatus(_ athlete: AthleteState) -> MesocycleProgression.Status {
         let daysUntilPeak = athlete.targetObjectiveDate.map {
             Calendar.current.dateComponents([.day], from: Date(), to: $0).day ?? 0
         }
         return MesocycleProgression.status(phase: athlete.season,
-                                           weeksInPhase: athlete.weekNumber,
+                                           arc: athlete.arc,
                                            daysUntilPeak: daysUntilPeak)
     }
 
@@ -1269,7 +1271,8 @@ enum SportSeasonGenerator {
                                  signatureUnavailable: Bool = false,
                                  complement: ComplementSlot? = nil,
                                  easedAreas: [String] = [],
-                                 skippedAreas: [String] = []) -> GeneratedWorkout {
+                                 skippedAreas: [String] = [],
+                                 deloadScaled: Bool = false) -> GeneratedWorkout {
         let minutes = exercises.reduce(0) { $0 + Self.minutes($1) }
         let demandMix = picks.map { $0.demand.rawValue }
         // No sport name: Today's caption already says it, and
@@ -1309,6 +1312,7 @@ enum SportSeasonGenerator {
             workout.blockedAreas = MuscleBucket.allCases.map(\.rawValue).filter(athlete.blockedBuckets.contains)
         }
         workout.skippedAreas = skippedAreas.isEmpty ? nil : skippedAreas
+        workout.deloadScaled = deloadScaled ? true : nil
         return workout
     }
 }

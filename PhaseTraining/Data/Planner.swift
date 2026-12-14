@@ -513,15 +513,19 @@ enum Planner {
     /// PR 10A, the arc deload's volume: every lift day's sets at x0.7
     /// (clamped 1-8, the IntensityBias.deload factor).
     /// Scales the generated workouts in place: same exercises, same order,
-    /// only the set counts shrink.
+    /// only the set counts shrink. Skips a workout already cut
+    /// (`deloadScaled`: the season engine cuts its own sessions), and marks
+    /// the ones it cuts, so a second call changes nothing.
     static func scaleForDeload(plan: WeekPlan) -> WeekPlan {
         var out = plan
         for idx in out.days.indices where out.days[idx].kind == .lift {
-            guard var workout = out.days[idx].generatedWorkout else { continue }
+            guard var workout = out.days[idx].generatedWorkout,
+                  workout.deloadScaled != true else { continue }
             for e in workout.exercises.indices {
                 let scaled = Int((Double(workout.exercises[e].sets) * 0.7).rounded())
                 workout.exercises[e].sets = max(1, min(8, scaled))
             }
+            workout.deloadScaled = true
             out.days[idx].generatedWorkout = workout
         }
         return out

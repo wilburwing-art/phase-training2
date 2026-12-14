@@ -66,10 +66,14 @@ struct AthleteState: Equatable {
     var readinessScore: Double? = nil
 
     /// Set for `.eventPrep` (a trip / objective); drives the taper countdown
-    /// via `MesocycleProgression`. nil ⇒ no peak.
+    /// via `MesocycleProgression.status`. nil ⇒ no peak.
     let targetObjectiveDate: Date?
-    /// 1-indexed week inside the current phase (determinism + mesocycle).
+    /// 1-indexed week inside the current phase. Seeds only; the deload
+    /// comes from `arc`.
     let weekNumber: Int
+    /// This week's place in the planner's arc (`GeneratorContext.arcPosition`).
+    /// nil ⇒ no deload, no ramp week.
+    var arc: MesocycleProgression.ArcPosition? = nil
 
     /// Exercise ids picked in the recent window — deprioritized for rotation
     /// (SPEC `recentMovementIDs`). Threaded in by the caller; [] in eval.

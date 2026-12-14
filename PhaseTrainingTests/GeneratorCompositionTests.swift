@@ -30,16 +30,18 @@ final class GeneratorCompositionTests: XCTestCase {
         return m
     }
 
-    private func context(_ r: Double?) -> GeneratorContext {
+    private func context(_ r: Double?, arc: MesocycleProgression.ArcPosition? = nil) -> GeneratorContext {
         var ctx = GeneratorContext.empty
         if let r { ctx.readinessScore = r; ctx.hasReadinessData = true }
+        ctx.arcPosition = arc
         return ctx
     }
 
-    private func generate(_ m: TrainingMemory, slot: Int, readiness: Double?, seed: String) -> GeneratedWorkout {
+    private func generate(_ m: TrainingMemory, slot: Int, readiness: Double?, seed: String,
+                          arc: MesocycleProgression.ArcPosition? = nil) -> GeneratedWorkout {
         WorkoutGenerator.generateLift(liftIndex: slot, totalLifts: 3, memory: m,
                                       profile: DemographicProfile.from(m), hashSeed: seed,
-                                      context: context(readiness))
+                                      context: context(readiness, arc: arc))
     }
 
     // MARK: - Contract over the cross product
@@ -180,7 +182,8 @@ final class GeneratorCompositionTests: XCTestCase {
     func test_readinessTimesDeload_setsAtMostEitherAlone() {
         var compared = 0, stackedBelow = 0
         for slug in Self.sports {
-            for (phase, cycle) in [(SeasonPhase.offSeason, 4), (.preSeason, 4), (.inSeason, 6)] {
+            for phase in [SeasonPhase.offSeason, .preSeason, .inSeason] {
+                let cycle = PlanArc.buildWeeksBeforeDeload + 1
                 for slot in 0..<3 {
                     let seed = "rxd-\(slug)-\(phase.rawValue)-\(slot)"
                     func week(_ n: Int) -> TrainingMemory {
@@ -189,9 +192,10 @@ final class GeneratorCompositionTests: XCTestCase {
                         return m
                     }
                     let build = week(cycle - 1), deload = week(cycle)
-                    let readinessOnly = generate(build, slot: slot, readiness: 0.0, seed: seed)
-                    let deloadOnly = generate(deload, slot: slot, readiness: nil, seed: seed)
-                    let stacked = generate(deload, slot: slot, readiness: 0.0, seed: seed)
+                    let readinessOnly = generate(build, slot: slot, readiness: 0.0, seed: seed,
+                                                 arc: .sweep(week: cycle - 1))
+                    let deloadOnly = generate(deload, slot: slot, readiness: nil, seed: seed, arc: .deload)
+                    let stacked = generate(deload, slot: slot, readiness: 0.0, seed: seed, arc: .deload)
                     XCTAssertEqual(stacked.exercises.map(\.exerciseId), deloadOnly.exercises.map(\.exerciseId),
                                    "[\(seed)] readiness changed the deload week's picks")
                     for row in stacked.exercises {

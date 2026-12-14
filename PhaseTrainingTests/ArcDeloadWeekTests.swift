@@ -29,9 +29,9 @@ final class ArcDeloadWeekTests: XCTestCase {
         return d
     }
 
-    private func memory(liftDays: Int = 4) -> TrainingMemory {
+    private func memory(liftDays: Int = 4, sport: String = "climbing") -> TrainingMemory {
         var m = TrainingMemory()
-        m.primarySport = Sport.resolve(slug: "climbing")
+        m.primarySport = Sport.resolve(slug: sport)
         m.seasonsBySport = [m.primarySport!: .offSeason]
         m.equipment = [.fullGym]
         m.liftDaysPerWeek = liftDays
@@ -69,14 +69,15 @@ final class ArcDeloadWeekTests: XCTestCase {
     /// A store whose history is three build weeks before `monday(0)`, plus
     /// logged sessions for the weeks in `alsoLoggedWeeks` so a plan generated
     /// for them snapshots as a build week too.
-    private func makeStore(alsoLoggedWeeks: [Int] = [], tag: String = #function) -> PlanStore {
+    private func makeStore(pastWeeks: [Int] = [-3, -2, -1], alsoLoggedWeeks: [Int] = [],
+                           tag: String = #function) -> PlanStore {
         let defaults = freshDefaults(tag)
         let store = PlanStore(defaults: defaults, today: monday(0))
         let sessionStore = SessionStore(defaults: freshDefaults("session-\(tag)"),
                                         userDB: UserDatabase(path: ":memory:"))
         var snaps: [WeekPlanSnapshot] = []
         var sessions: [SavedSession] = []
-        for w in [-3, -2, -1] {
+        for w in pastWeeks {
             let (snap, ss) = buildWeek(monday(w))
             snaps.append(snap)
             sessions += ss
@@ -284,5 +285,150 @@ final class ArcDeloadWeekTests: XCTestCase {
         XCTAssertEqual(eyebrow(tone: nil, arc: false), "SKIING · PRE-SEASON")
         XCTAssertEqual(eyebrow(tone: .recovery, arc: false), "SKIING · PRE-SEASON · DELOAD")
         XCTAssertEqual(eyebrow(tone: nil, arc: true), "SKIING · PRE-SEASON · DELOAD")
+    }
+
+    // MARK: - One deload clock (program quality 1.4)
+
+    /// Season-engine lift sessions: generated rows carry `ss-` ids.
+    private func engineDays(_ plan: WeekPlan) -> [DayPlan] {
+        plan.days.filter { d in
+            guard d.kind == .lift, let g = d.generatedWorkout, !g.exercises.isEmpty else { return false }
+            return g.exercises.allSatisfy { $0.id.hasPrefix("ss-") }
+        }
+    }
+
+    func test_arcPosition_buildWeeksCountTheStreak() {
+        let one = makeStore(pastWeeks: [-1])
+        XCTAssertEqual(one.arcPosition(today: monday(0)), .build(week: 2, deloadNext: false))
+
+        let two = makeStore(pastWeeks: [-2, -1])
+        XCTAssertEqual(two.arcPosition(today: monday(0)), .build(week: 3, deloadNext: true),
+                       "two kept build weeks: this is week 3 and the arc deloads next week")
+
+        let three = makeStore()
+        _ = three.generate(from: memory(), today: monday(0))
+        XCTAssertEqual(three.arcPosition(today: monday(0)), .deload)
+    }
+
+    func test_arcPosition_nilWithoutSessionStore() {
+        let store = PlanStore(defaults: freshDefaults(), today: monday(0))
+        XCTAssertNil(store.arcPosition(today: monday(0)))
+    }
+
+    /// A kept deload week counts as a build week in the history; the build
+    /// still restarts at week 1 after it.
+    func test_arcPosition_restartsTheBuildAfterADeload() {
+        let m = memory(liftDays: 2)
+        let store = makeStore(alsoLoggedWeeks: [0])
+        _ = store.generate(from: m, today: monday(0))
+        XCTAssertEqual(store.arcPosition(today: monday(0)), .deload)
+
+        store.refreshForCurrentWeek(memory: onboarded(m), today: monday(1))
+        XCTAssertEqual(store.arcPosition(today: monday(1)), .build(week: 1, deloadNext: false))
+    }
+
+    /// The context every generate path builds carries the week's arc answer.
+    func test_generatorContext_carriesTheArcPosition() {
+        let store = makeStore()
+        let m = memory()
+        _ = store.generate(from: m, today: monday(0))
+        XCTAssertEqual(store.makeGeneratorContext(memory: m, today: monday(0)).arcPosition, .deload)
+        store.declineArcDeload(memory: m, today: monday(0))
+        XCTAssertNotEqual(store.makeGeneratorContext(memory: m, today: monday(0)).arcPosition, .deload)
+    }
+
+    /// An arc deload on an engine sport cuts its sessions once: sets at 70%
+    /// of the same week trained normally, where both cuts stacked gave 49%.
+    func test_arcDeload_onEngineSport_cutsEngineSetsOnce() {
+        let m = memory(liftDays: 2, sport: "alpine-skiing")
+        let store = makeStore(tag: "ski-deload")
+        let deload = store.generate(from: m, today: monday(0))
+        XCTAssertTrue(store.isArcDeloadWeek)
+
+        let declinedStore = makeStore(tag: "ski-declined")
+        declinedStore.overrides.arcDeload = .declined
+        let normal = declinedStore.generate(from: m, today: monday(0))
+
+        let cut = engineDays(deload), full = engineDays(normal)
+        XCTAssertFalse(cut.isEmpty, "no engine lift day in the ski off-season week")
+        var cutSets = 0, fullSets = 0
+        for d in cut {
+            guard let n = full.first(where: { cal.isDate($0.date, inSameDayAs: d.date) }),
+                  let dw = d.generatedWorkout, let nw = n.generatedWorkout else {
+                XCTFail("engine day \(d.date) has no normal-week counterpart")
+                continue
+            }
+            XCTAssertEqual(dw.deloadScaled, true, "'\(dw.title)' is marked cut")
+            XCTAssertNil(nw.deloadScaled, "'\(nw.title)' in the declined week is not cut")
+            XCTAssertEqual(dw.exercises.map(\.exerciseId), nw.exercises.map(\.exerciseId),
+                           "the deload week serves the same session")
+            for (a, b) in zip(dw.exercises, nw.exercises) {
+                XCTAssertLessThanOrEqual(a.sets, b.sets, a.name)
+                XCTAssertGreaterThanOrEqual(a.sets, 1, a.name)
+            }
+            cutSets += dw.exercises.reduce(0) { $0 + $1.sets }
+            fullSets += nw.exercises.reduce(0) { $0 + $1.sets }
+        }
+        guard fullSets > 0 else { return XCTFail("no engine sets in the normal week") }
+        let share = Double(cutSets) / Double(fullSets)
+        print("[1.4] ski arc deload: \(fullSets) -> \(cutSets) sets = \(share)")
+        XCTAssertTrue((0.6...0.8).contains(share),
+                      "engine sets at \(share) of the normal week; one cut is 0.7, two stacked 0.49")
+    }
+
+    /// The phase-week counter no longer deloads: week 4 of off-season with
+    /// the arc on build week 2 carries no cut.
+    func test_phaseWeekFour_withArcOnBuild_hasNoCut() throws {
+        var m = memory(liftDays: 2, sport: "alpine-skiing")
+        m.phaseStartedAt = Calendar.current.date(byAdding: .hour, value: -(21 * 24 + 12), to: Date())
+        XCTAssertEqual(m.weeksInCurrentPhase, 4)
+        let store = makeStore(pastWeeks: [-1])
+        let plan = store.generate(from: m, today: monday(0))
+
+        let arc = try XCTUnwrap(store.arcPosition(today: monday(0)))
+        XCTAssertEqual(arc, .build(week: 2, deloadNext: false))
+        var athlete = AthleteState.from(m, variant: m.primaryVariant, weekNumber: m.weeksInCurrentPhase ?? 1)
+        athlete.arc = arc
+        XCTAssertEqual(SportSeasonGenerator.cycleStatus(athlete).state, .build)
+
+        XCTAssertFalse(engineDays(plan).isEmpty, "no engine lift day in the ski off-season week")
+        for d in plan.days where d.kind == .lift {
+            XCTAssertNil(d.generatedWorkout?.deloadScaled, "'\(d.title)' was cut in a build week")
+        }
+    }
+
+    func test_scaleForDeload_twiceEqualsOnce() {
+        let rows = (0..<4).map { i in
+            GeneratedExercise(id: "r\(i)", exerciseId: 100 + i, name: "Row \(i)", isCompound: i == 0,
+                              sets: 2 + i, reps: "8", restSeconds: 90)
+        }
+        let workout = GeneratedWorkout(title: "Lift", summary: "4 movements", exercises: rows,
+                                       estimatedMinutes: 40, provenance: "test")
+        var engineCut = workout
+        engineCut.deloadScaled = true
+        let days = [
+            DayPlan(date: monday(0), kind: .lift, title: "Lift", routineId: nil, generatedWorkout: workout),
+            DayPlan(date: cal.date(byAdding: .day, value: 2, to: monday(0))!, kind: .lift, title: "Engine",
+                    routineId: nil, generatedWorkout: engineCut),
+        ]
+        let plan = WeekPlan(days: days, generatedAt: monday(0), inputsHash: "scale")
+        let once = Planner.scaleForDeload(plan: plan)
+        let twice = Planner.scaleForDeload(plan: once)
+
+        XCTAssertEqual(once, twice)
+        XCTAssertEqual(once.days[0].generatedWorkout?.exercises.map(\.sets), [1, 2, 3, 4],
+                       "2, 3, 4, 5 sets at 0.7, rounded")
+        XCTAssertEqual(once.days[0].generatedWorkout?.deloadScaled, true)
+        XCTAssertEqual(once.days[1].generatedWorkout, engineCut, "a workout the engine cut is left alone")
+    }
+
+    func test_generatedWorkout_withoutDeloadScaledKey_decodes() throws {
+        let old = """
+        {"title":"Full body","summary":"4 movements · ~40 min","exercises":[],
+         "estimatedMinutes":40,"provenance":"alpine-skiing · inbounds · build"}
+        """
+        let decoded = try PlanStore.decoder().decode(GeneratedWorkout.self, from: Data(old.utf8))
+        XCTAssertNil(decoded.deloadScaled)
+        XCTAssertEqual(decoded.title, "Full body")
     }
 }

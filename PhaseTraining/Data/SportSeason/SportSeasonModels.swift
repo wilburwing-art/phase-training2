@@ -85,8 +85,9 @@ enum SportVariant: String, Codable, CaseIterable, Hashable {
 
 /// How the generator adjusts load/reps session-to-session within a phase
 /// (SPEC §2). Exactly the spec's four cases — `eventPrep` reuses
-/// `autoregulateHold` and lets the existing `MesocycleProgression` taper/peak
-/// logic (daysUntilPeak-gated) drive the countdown, so there is no `.taper`.
+/// `autoregulateHold` and lets the peak-date branch of
+/// `MesocycleProgression.status` (daysUntilPeak-gated, read before the arc)
+/// drive the countdown, so there is no `.taper`.
 enum ProgressionMode: String, Codable, Hashable {
     case progressiveOverload  // add load/reps when performance allows (off-season)
     case autoregulateHold     // hold loads, regulate by readiness (pre-season / eventPrep)

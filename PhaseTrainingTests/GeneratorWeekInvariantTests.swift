@@ -109,6 +109,8 @@ final class GeneratorWeekInvariantTests: XCTestCase {
         var comps = DateComponents(); comps.year = 2026; comps.month = 11; comps.day = 9
         let monday = cal.date(from: comps)!
         var context = GeneratorContext.empty
+        // Every week of a sweep is kept: build 1 to 3, then the arc deload.
+        context.arcPosition = .sweep(week: c.week)
         if let weekBefore { context.weekBeforeLiftIds = GeneratorContext.liftIds(of: weekBefore.plan) }
         return Week(cell: c, plan: Planner.generate(memory: m, routines: routines,
                                                     recentlyPicked: recentlyPicked, today: monday,
@@ -267,8 +269,9 @@ final class GeneratorWeekInvariantTests: XCTestCase {
 
     // MARK: - 1b. Deload dose (finding 9)
 
-    /// Off-season and pre-season run a 4-week cycle, in-season a 6-week one.
-    static let deloadPhases: [(SeasonPhase, Int)] = [(.offSeason, 4), (.preSeason, 4), (.inSeason, 6)]
+    /// The arc deloads after three kept build weeks in every phase.
+    static let deloadPhases: [(SeasonPhase, Int)] = [SeasonPhase.offSeason, .preSeason, .inSeason]
+        .map { ($0, PlanArc.buildWeeksBeforeDeload + 1) }
 
     private func engineSets(_ w: Week) -> Int {
         engineSessions(w).flatMap(\.exercises).reduce(0) { $0 + $1.sets }

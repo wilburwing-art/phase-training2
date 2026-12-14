@@ -113,26 +113,25 @@ final class SeasonFidelityTest: XCTestCase {
 
     // MARK: - T1-8: the deload must actually deload
 
-    /// Week 4 of a 4-week off-season meso is a deload week. Before T1-8 the
+    /// The arc's deload week (week 4 of a kept sweep). Before T1-8 the
     /// badge said DELOAD and the session carried the same sets, reps and RPE
     /// as week 1, because `weekNumber` reached the generator only as part of
     /// the deterministic seed string.
     func test_deloadWeek_reducesVolumeAgainstAnEarlyWeek() {
+        let deloadWeek = PlanArc.buildWeeksBeforeDeload + 1
         for f in sports {
             for phase in [SeasonPhase.offSeason, .preSeason] {
-                let cycle = MesocycleProgression.cycleLength(for: phase)
-                XCTAssertGreaterThan(cycle, 0, "[\(f.slug)] \(phase.rawValue) should run a meso")
-
                 let build = SportSeasonGenerator.generateSession(
                     athlete(f, season: phase, weekNumber: 1), sessionIndex: 0)
-                let deload = SportSeasonGenerator.generateSession(
-                    athlete(f, season: phase, weekNumber: cycle), sessionIndex: 0)
+                let deloadAthlete = athlete(f, season: phase, weekNumber: deloadWeek)
+                let deload = SportSeasonGenerator.generateSession(deloadAthlete, sessionIndex: 0)
 
                 XCTAssertEqual(
-                    MesocycleProgression.status(phase: phase, weeksInPhase: cycle,
-                                                daysUntilPeak: nil).state,
+                    SportSeasonGenerator.cycleStatus(deloadAthlete).state,
                     .deload,
-                    "[\(f.slug)] week \(cycle) of \(phase.rawValue) should BE the deload week")
+                    "[\(f.slug)] week \(deloadWeek) of \(phase.rawValue) should BE the deload week")
+                XCTAssertEqual(deload.deloadScaled, true, "[\(f.slug)] the engine marks its own cut")
+                XCTAssertNil(build.deloadScaled, "[\(f.slug)] a build week is not cut")
 
                 let buildSets = build.exercises.reduce(0) { $0 + $1.sets }
                 let deloadSets = deload.exercises.reduce(0) { $0 + $1.sets }
@@ -180,8 +179,11 @@ final class SeasonFidelityTest: XCTestCase {
     private func athlete(_ f: SportFixture, season: SeasonPhase,
                          experience: ExperienceLevel = .intermediate,
                          recent: Set<Int> = [], weekNumber: Int = 1) -> AthleteState {
-        AthleteState.from(mem(f, season: season, experience: experience),
-                          variant: f.variant, weekNumber: weekNumber, recentMovementIDs: recent)
+        var a = AthleteState.from(mem(f, season: season, experience: experience),
+                                  variant: f.variant, weekNumber: weekNumber, recentMovementIDs: recent)
+        // Every week of a sweep is kept: build 1 to 3, then the arc deload.
+        a.arc = .sweep(week: weekNumber)
+        return a
     }
 
     private func primaryDemandMap(_ slug: String) -> [Int: Demand] {

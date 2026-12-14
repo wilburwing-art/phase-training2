@@ -154,10 +154,14 @@ final class SportProfileTests: XCTestCase {
             for exp in [ExperienceLevel.beginner, .advanced] { for eq in [[Equipment.fullGym], [.bodyweight]] {
                 for days in [3, 5] { for minutes in [45, 60] { for week in 1...4 {
                     let m = memory(slug, season, exp: exp, equipment: eq, days: days, minutes: minutes, week: week)
-                    let athlete = AthleteState.from(m, variant: m.primaryVariant, weekNumber: m.weeksInCurrentPhase ?? 1)
+                    var athlete = AthleteState.from(m, variant: m.primaryVariant, weekNumber: m.weeksInCurrentPhase ?? 1)
+                    // Every week of the sweep is kept: build 1 to 3, then the arc deload.
+                    athlete.arc = .sweep(week: week)
                     if SportSeasonGenerator.cycleStatus(athlete).state == .deload { continue }
+                    var context = GeneratorContext.empty
+                    context.arcPosition = athlete.arc
                     let rule = PhaseRule.resolve(sportSlug: slug, variant: m.primaryVariant, season: season)
-                    let plan = Planner.generate(memory: m, routines: routines, today: Self.monday)
+                    let plan = Planner.generate(memory: m, routines: routines, today: Self.monday, context: context)
                     let cell = "\(slug)/\(season.rawValue)/\(exp.rawValue)/\(eq.map(\.rawValue))/\(days)d/\(minutes)min/wk\(week)"
                     for d in plan.days where d.kind == .lift && d.isComplementSession {
                         guard let g = d.generatedWorkout, !g.exercises.isEmpty else { continue }

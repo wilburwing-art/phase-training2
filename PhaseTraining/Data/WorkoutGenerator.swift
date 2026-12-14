@@ -134,6 +134,7 @@ enum WorkoutGenerator {
                 readiness: context.hasReadinessData ? context.readinessScore : nil,
                 recovery: recovery)
             state.weekBeforeMovementIDs = context.weekBeforeLiftIds[liftIndex] ?? []
+            state.arc = context.arcPosition
             return state
         }
         // A focus the user picked (a Week-tab chip, a coach request) builds a

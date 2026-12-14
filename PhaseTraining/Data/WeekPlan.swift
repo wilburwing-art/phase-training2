@@ -168,6 +168,10 @@ struct GeneratedWorkout: Codable, Hashable {
     /// time chip it was fitted to. Nil on older plans.
     var easedForLowEnergy: Bool? = nil
     var timeBudgetMinutes: Int? = nil
+    /// True once the arc deload's set cut is applied, by the season engine
+    /// or by `Planner.scaleForDeload`, so the cut lands once. Nil on uncut
+    /// workouts and on older plans.
+    var deloadScaled: Bool? = nil
 }
 
 /// Why this exercise ended up in the workout. Default is `.recipe` — the

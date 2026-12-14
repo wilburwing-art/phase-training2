@@ -342,14 +342,19 @@ final class SeasonInvariantTests: XCTestCase {
                     m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (w - 1), to: Date())
                     if p == .eventPrep { m.peakDate = Calendar.current.date(byAdding: .day, value: 40, to: Date()) }
                     let profile = DemographicProfile.from(m)
-                    let athlete = AthleteState.from(m, variant: m.primaryVariant, weekNumber: m.weeksInCurrentPhase ?? 1,
+                    var athlete = AthleteState.from(m, variant: m.primaryVariant, weekNumber: m.weeksInCurrentPhase ?? 1,
                                                     recentMovementIDs: recent)
+                    // Every week of the sweep is kept: build 1 to 3, then the arc deload.
+                    athlete.arc = .sweep(week: w)
+                    var context = GeneratorContext.empty
+                    context.arcPosition = athlete.arc
                     var ids: Set<Int> = []
                     var acc: [(id: Int, demand: Demand, session: Set<Int>, pool: [SportMovement])] = []
                     for i in 0..<days {
                         let g = WorkoutGenerator.generateLift(
                             liftIndex: i, totalLifts: days, memory: m, profile: profile,
-                            hashSeed: "var-\(s)-\(p.rawValue)-wk\(w)", recentlyPicked: recent)
+                            hashSeed: "var-\(s)-\(p.rawValue)-wk\(w)", recentlyPicked: recent,
+                            context: context)
                         guard !g.provenance.hasPrefix("Authored"), !g.exercises.isEmpty,
                               g.exercises.allSatisfy({ $0.id.hasPrefix("ss-") }) else { continue }
                         let session = Set(g.exercises.map(\.exerciseId))

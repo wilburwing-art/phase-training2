@@ -35,6 +35,41 @@ extension PlanStore {
         PlanArc.resolve(choice: overrides.arcDeload, tone: overrides.weekTone).deloadWeek
     }
 
+    /// This week's place in the arc, the one deload clock (program quality
+    /// 1.4): the season engine, the planner and the badge all read it. nil
+    /// when sessionStore isn't wired, as `planArcSignal`. A build week counts
+    /// the kept build weeks before it; `deloadNext` is the arc's projection
+    /// of the week after this one.
+    func arcPosition(today: Date = Date()) -> MesocycleProgression.ArcPosition? {
+        guard let sessionStore else { return nil }
+        if isArcDeloadWeek { return .deload }
+        let weekStart = today.startOfTrainingWeek()
+        let lastDeload = (defaults.object(forKey: Self.lastDeloadWeekKey) as? Double)
+            .map { Date(timeIntervalSince1970: $0) }
+        var streak = PlanArc.consecutiveBuildWeeks(
+            snapshots: pastPlans,
+            sessions: sessionStore.savedSessions,
+            currentWeekStart: weekStart)
+        // A kept deload week classifies as a build week, so the streak runs
+        // through it. The build restarts after the last deload, as
+        // `PlanArc.project` resets its streak there.
+        if let lastDeload {
+            let cal = Calendar.current.mondayFirst
+            let since = cal.dateComponents([.weekOfYear], from: cal.startOfDay(for: lastDeload),
+                                           to: cal.startOfDay(for: weekStart)).weekOfYear ?? 0
+            if since >= 1 { streak = min(streak, since - 1) }
+        }
+        let ahead = PlanArc.project(
+            snapshots: pastPlans,
+            sessions: sessionStore.savedSessions,
+            from: weekStart,
+            lastDeloadWeekStart: lastDeload,
+            currentChoice: overrides.arcDeload,
+            tones: [overrides.weekTone],
+            weeks: 2)
+        return .build(week: streak + 1, deloadNext: ahead.count > 1 && ahead[1].deloadWeek)
+    }
+
     /// "Train normally this week": regenerate without the arc deload.
     func declineArcDeload(memory: TrainingMemory, today: Date = Date()) {
         updateOverrides(memory: memory, today: today) { $0.arcDeload = .declined }
@@ -47,8 +82,8 @@ extension PlanStore {
 
     func generate(from memory: TrainingMemory, today: Date = Date()) -> WeekPlan {
         let routines = CoachDatabase.shared.listRoutines()
-        let context = buildGeneratorContext(memory: memory, today: today)
-        // PR 10A: decide the arc for this regen BEFORE generating. The
+        // PR 10A: decide the arc for this regen BEFORE generating, and
+        // before the context is built so it carries this week's answer. The
         // first generate of a week records the arc's verdict on the week's
         // overrides; a stored choice is never re-evaluated, so later regens
         // that week (tone, swaps, memory changes) keep the same answer.
@@ -59,6 +94,7 @@ extension PlanStore {
             saveOverrides()
         }
         let arc = PlanArc.resolve(choice: overrides.arcDeload, tone: overrides.weekTone)
+        let context = buildGeneratorContext(memory: memory, today: today)
         // User model 2.1: the slots this person keeps, for the placement
         // pass. Built fresh on every generate; it is not a plan input, so it
         // stays out of planInputsHash and never triggers a regen by itself.
@@ -283,6 +319,7 @@ extension PlanStore {
         if let plan {
             context.writtenTemplateIds.formUnion(GeneratorContext.writtenTemplateIds(of: plan))
         }
+        context.arcPosition = arcPosition(today: today)
         return context
     }
 
