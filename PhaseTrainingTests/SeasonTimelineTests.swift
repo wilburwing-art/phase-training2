@@ -170,7 +170,12 @@ final class SeasonTimelineTests: XCTestCase {
         m.seasonMonthsBySport = [:]
         XCTAssertEqual(m.planInputsHash, before)
 
-        m.focusByPhase = [.inSeason: .endurance]
+        // Only the week's own phase focus joins the hash (program quality 2.1).
+        let current = m.seasonForPlanner
+        let other = SeasonPhase.allCases.first { $0 != current }!
+        m.focusByPhase = [other: .endurance]
+        XCTAssertEqual(m.planInputsHash, before, "another phase's focus leaves the week alone")
+        m.focusByPhase = [current: .endurance]
         XCTAssertNotEqual(m.planInputsHash, before)
         m.focusByPhase = [:]
         XCTAssertEqual(m.planInputsHash, before)
