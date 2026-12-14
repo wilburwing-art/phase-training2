@@ -2822,5 +2822,101 @@
   {
     "exercise_id": 1210,
     "movement_pattern_id": 20
+  },
+  {
+    "exercise_id": 1211,
+    "movement_pattern_id": 1
+  },
+  {
+    "exercise_id": 1211,
+    "movement_pattern_id": 23
+  },
+  {
+    "exercise_id": 1212,
+    "movement_pattern_id": 23
+  },
+  {
+    "exercise_id": 1213,
+    "movement_pattern_id": 34
+  },
+  {
+    "exercise_id": 1213,
+    "movement_pattern_id": 50
+  },
+  {
+    "exercise_id": 1214,
+    "movement_pattern_id": 8
+  },
+  {
+    "exercise_id": 1214,
+    "movement_pattern_id": 3
+  },
+  {
+    "exercise_id": 1215,
+    "movement_pattern_id": 3
+  },
+  {
+    "exercise_id": 1216,
+    "movement_pattern_id": 5
+  },
+  {
+    "exercise_id": 1216,
+    "movement_pattern_id": 22
+  },
+  {
+    "exercise_id": 1217,
+    "movement_pattern_id": 4
+  },
+  {
+    "exercise_id": 1217,
+    "movement_pattern_id": 22
+  },
+  {
+    "exercise_id": 1218,
+    "movement_pattern_id": 3
+  },
+  {
+    "exercise_id": 1219,
+    "movement_pattern_id": 34
+  },
+  {
+    "exercise_id": 1220,
+    "movement_pattern_id": 34
+  },
+  {
+    "exercise_id": 1220,
+    "movement_pattern_id": 2
+  },
+  {
+    "exercise_id": 1220,
+    "movement_pattern_id": 23
+  },
+  {
+    "exercise_id": 1221,
+    "movement_pattern_id": 34
+  },
+  {
+    "exercise_id": 1221,
+    "movement_pattern_id": 50
+  },
+  {
+    "exercise_id": 1222,
+    "movement_pattern_id": 34
+  },
+  {
+    "exercise_id": 1222,
+    "movement_pattern_id": 3
+  },
+  {
+    "exercise_id": 1223,
+    "movement_pattern_id": 7
+  },
+  {
+    "exercise_id": 1224,
+    "movement_pattern_id": 34
+  },
+  {
+    "exercise_id": 1224,
+    "movement_pattern_id": 23
   }
 ]

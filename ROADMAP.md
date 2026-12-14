@@ -122,6 +122,7 @@ Added 2026-12-11. Nothing here is specced or scheduled.
 
 **Starting set.**
 - Bring stretch and mobility work back to the catalog. The 15 routines retired in 11e 4.29 and 4.30 stay retired until this track lands (owner decision 2026-12-11, `docs/PLAN-gap-backlog-2026-11e.md:50`).
+- Ski mobility candidates held back on 2026-12-14 when 14 ski strength and plyo rows were added (`scripts/db/distill_ski_instagram.py`): Hip 90/90 and resisted 90/90 internal rotation lifts (@daboardpt), belt-anchored ankle dorsiflexion lunge (@howardheadsportsmedicine), hip flexor march for the inside leg in a carve (@the_ski_pt). Sources and links are in `docs/research/instagram-fitness-saves.md` posts 1, 104 and 127.
 - Measure range of motion from phone camera video with on-device pose estimation: body keypoints and joint angles per rep or per hold.
 - Model reference: a post showing a MediaPipe-style pipeline that tracked 33 body points, joint angles and bar speed per rep from 15 s of gym footage (unverified, from pasted source).
 - Track the measured range of motion over time, so the user sees flexibility gains.

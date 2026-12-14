@@ -20274,5 +20274,243 @@
     "in_season_volume_modifier": 1.0,
     "off_season_volume_modifier": 1.2,
     "notes": "Paddling is all pull; pushing balances lats and posterior shoulder."
+  },
+  {
+    "exercise_id": 1211,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "prehab",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-29."
+  },
+  {
+    "exercise_id": 1211,
+    "sport_id": 221,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "prehab",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-29."
+  },
+  {
+    "exercise_id": 1212,
+    "sport_id": 221,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "prehab",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @daboardpt (physical therapist, snowboarding), Instagram reel 2026-12-09."
+  },
+  {
+    "exercise_id": 1213,
+    "sport_id": 221,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "power",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @daboardpt (physical therapist, snowboarding), Instagram reel 2026-12-09."
+  },
+  {
+    "exercise_id": 1213,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "power",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @daboardpt (physical therapist, snowboarding), Instagram reel 2026-12-09."
+  },
+  {
+    "exercise_id": 1214,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "direct_strength",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-27."
+  },
+  {
+    "exercise_id": 1215,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "direct_strength",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-25."
+  },
+  {
+    "exercise_id": 1216,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "prehab",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @mtnedgeperformance (mountain athlete coach), Instagram reel 2024-04-17."
+  },
+  {
+    "exercise_id": 1216,
+    "sport_id": 221,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "prehab",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @mtnedgeperformance (mountain athlete coach), Instagram reel 2024-04-17."
+  },
+  {
+    "exercise_id": 1217,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "direct_strength",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-25."
+  },
+  {
+    "exercise_id": 1218,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "prehab",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-22."
+  },
+  {
+    "exercise_id": 1219,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "power",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-21."
+  },
+  {
+    "exercise_id": 1220,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "power",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-21."
+  },
+  {
+    "exercise_id": 1221,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "power",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-21."
+  },
+  {
+    "exercise_id": 1222,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "power",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @the_ski_pt (physical therapist, skiing), Instagram reel 2024-08-21."
+  },
+  {
+    "exercise_id": 1223,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "prehab",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @ianosby (ski coach), Instagram reel 2024-06-07."
+  },
+  {
+    "exercise_id": 1224,
+    "sport_id": 201,
+    "relevance_score": 0.8,
+    "specificity": "related",
+    "support_role": "power",
+    "season_emphasis": [
+      "pre_season",
+      "off_season"
+    ],
+    "in_season_volume_modifier": 0.6,
+    "off_season_volume_modifier": 1.2,
+    "notes": "From @ianosby (ski coach), Instagram reel 2024-06-07."
   }
 ]
