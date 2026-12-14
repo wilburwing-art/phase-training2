@@ -162,6 +162,17 @@ enum SportSeasonGenerator {
             Self.heavyLegDemands.contains { m.serves($0) }
                 && CoachDatabase.shared.patternsForExercise(m.exerciseId).contains("squat")
         }.map(\.exerciseId))
+        // Bilateral deadlifts (barbell, dumbbell and trap bar RDLs and
+        // deadlifts) count the same way: two in one session doubled the
+        // erector load, and the climbing session the next day lost its
+        // pull-up to a blocked back (RecoveryWeekProbeTests, after program
+        // quality 2.7 added the barbell RDL beside the dumbbell one). Hip
+        // thrusts and back extensions share the hinge tag and stay free.
+        let deadliftIds = Set(pool.filter { m in
+            Self.heavyLegDemands.contains { m.serves($0) } && !m.isUnilateral
+                && m.name.localizedCaseInsensitiveContains("deadlift")
+                && CoachDatabase.shared.patternsForExercise(m.exerciseId).contains("hip-hinge")
+        }.map(\.exerciseId))
         // Loadability (finding 6): when the athlete owns something to load a
         // movement with, a strength slot prefers a barbell, dumbbell, machine
         // or bar movement over a bodyweight one, and "(Knees)" and band
@@ -179,9 +190,14 @@ enum SportSeasonGenerator {
                                              beginner: level[m.exerciseId] == "beginner"))
             })
         }() : [:]
-        func squatCapped(_ m: SportMovement, _ demand: Demand, _ chosen: [Pick]) -> Bool {
-            Self.heavyLegDemands.contains(demand) && squatIds.contains(m.exerciseId)
-                && chosen.contains { Self.heavyLegDemands.contains($0.demand) && squatIds.contains($0.movement.exerciseId) }
+        func legFamilyCapped(_ m: SportMovement, _ demand: Demand, _ chosen: [Pick]) -> Bool {
+            guard Self.heavyLegDemands.contains(demand) else { return false }
+            for family in [squatIds, deadliftIds] where family.contains(m.exerciseId) {
+                if chosen.contains(where: { Self.heavyLegDemands.contains($0.demand) && family.contains($0.movement.exerciseId) }) {
+                    return true
+                }
+            }
+            return false
         }
         // SCARCEST DEMAND FIRST. A movement can serve several demands, so a
         // demand with one qualifying movement in the pool loses it to a demand
@@ -279,12 +295,12 @@ enum SportSeasonGenerator {
                     return djb2("\(tie)-\(demand.rawValue)-\(lhs.exerciseId)")
                          < djb2("\(tie)-\(demand.rawValue)-\(rhs.exerciseId)")
                 }
-            // One bilateral squat pattern among the heavy leg demands per
-            // session (finding 5: an eccentric back squat and a back squat in
-            // one session). A slot left with only another squat goes to the
-            // shortfall backfill below instead.
+            // One bilateral squat and one bilateral deadlift among the heavy
+            // leg demands per session (finding 5: an eccentric back squat and
+            // a back squat in one session). A slot left with only another
+            // squat or deadlift goes to the shortfall backfill below instead.
             var taken = 0
-            for m in candidates where taken < count && !squatCapped(m, demand, picks) {
+            for m in candidates where taken < count && !legFamilyCapped(m, demand, picks) {
                 picks.append(Pick(movement: m, demand: demand))
                 used.insert(m.exerciseId)
                 taken += 1
@@ -333,7 +349,7 @@ enum SportSeasonGenerator {
                 // between weeks 1 and 3 of a block (11e 1.5).
                 let tie = anchorDemands.contains(demand) ? anchorSeed : seed
                 for m in pool.filter({ $0.serves(demand) && !seen.contains($0.exerciseId)
-                                        && !squatCapped($0, demand, chosen + out)
+                                        && !legFamilyCapped($0, demand, chosen + out)
                                         && !(strength && (loadRank[$0.exerciseId] ?? 1) >= 2) })
                     .sorted(by: {
                         // Backfill only sinks rejected movements; it does not
@@ -378,7 +394,7 @@ enum SportSeasonGenerator {
            picks.count < AuthoredRoutineSelector.minimumMovements {
             picks += recoveryTopUp(picks, athlete: athlete, sportPool: pool,
                                    soreIds: soreIds, seed: seed,
-                                   squatCapped: squatCapped)
+                                   legFamilyCapped: legFamilyCapped)
         }
 
         picks = enforceFatigueCap(picks, cap: rule.sessionVolumeCap,
@@ -1085,7 +1101,7 @@ enum SportSeasonGenerator {
     private static func recoveryTopUp(_ chosen: [Pick], athlete: AthleteState,
                                       sportPool: [SportMovement], soreIds: Set<Int>,
                                       seed: String,
-                                      squatCapped: (SportMovement, Demand, [Pick]) -> Bool) -> [Pick] {
+                                      legFamilyCapped: (SportMovement, Demand, [Pick]) -> Bool) -> [Pick] {
         let owed = AuthoredRoutineSelector.minimumMovements - chosen.count
         guard owed > 0 else { return [] }
         let general = filteredPool(athlete, phase: athlete.season, poolSport: complementPoolSlug)
@@ -1104,7 +1120,7 @@ enum SportSeasonGenerator {
         var seen = Set(chosen.map(\.movement.exerciseId))
         for m in rank(sportPool, sore: soreIds, tag: "topup") where out.count < owed {
             guard let demand = m.primaryDemand, !seen.contains(m.exerciseId),
-                  !squatCapped(m, demand, chosen + out) else { continue }
+                  !legFamilyCapped(m, demand, chosen + out) else { continue }
             out.append(Pick(movement: m, demand: demand))
             seen.insert(m.exerciseId)
         }
