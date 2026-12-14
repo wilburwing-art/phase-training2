@@ -206,12 +206,14 @@ enum WorkoutGenerator {
                 && memory.seasonForPlanner != .maintenance
             let served = pullDay ? pulling() : pressed
             // A deload week serves the session the week before served (11e
-            // 1.14). Its engine sets are cut to 70% and an authored sport
-            // day's are not, so the week's push and pull can land on the
-            // other side of 1:1 and switch the pulling variant on or off: a
-            // swimmer's deload complement day added a Dumbbell Single-Arm Row
-            // (11e 1.23). The same mixed cut and uncut sets move the push
-            // range `balanced` asks for, so even the pressing variant can be
+            // 1.14). In an arc deload week engine and authored sets are both
+            // cut to 70% (program quality 1.4), but each set count rounds on
+            // its own, so the week's push and pull can land on the other side
+            // of 1:1 and switch the pulling variant on or off: a swimmer's
+            // deload complement day added a Dumbbell Single-Arm Row (11e
+            // 1.23), when only engine sets were cut. The rounded counts also
+            // move the push range `balanced` asks for, so even the pressing
+            // variant can be
             // rebuilt around other movements. With last week's session in
             // hand, serve whichever build of this day is closest to it: the
             // unbalanced session, either variant balanced, or the pulling

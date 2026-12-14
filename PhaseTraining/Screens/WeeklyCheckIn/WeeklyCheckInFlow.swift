@@ -254,25 +254,37 @@ struct WeeklyCheckInFlow: View {
         candidateOverrides.unavailableDays = draft.unavailableDays
         candidateOverrides.events = draft.events
         candidateOverrides.weekTone = draft.derivedWeekTone
-        let routines = CoachDatabase.shared.listRoutines()
-        previewPlan = Planner.generate(
-            memory: memoryStore.memory,
-            overrides: candidateOverrides,
-            routines: routines,
-            previousFeedback: Array(memoryStore.memory.feedback.suffix(20)),
-            recentSportLogs: sportLogStore.entries,
-            recentSessions: planStore.sessionStore?.savedSessions ?? [],
-            today: Self.nextWeekStart(),
-            // Without context the readiness lift-day floor defaults to neutral,
-            // so the check-in regen silently ignored detrained-state capping
-            // that every PlanStore regen path applies. Thread the real context.
-            context: planStore.makeGeneratorContext(memory: memoryStore.memory)
-        )
+        previewPlan = Self.makePreviewPlan(memory: memoryStore.memory, overrides: candidateOverrides,
+                                           planStore: planStore, sportLogs: sportLogStore.entries)
         previewLikelihoods = previewPlan.map {
             SessionLikelihoodEngine.week(plan: $0, events: draft.events,
                                          history: planStore.sessionLikelihoodHistory(), now: Date())
         } ?? []
         advance()
+    }
+
+    /// Next week's plan from `overrides` (stamped for next week), without
+    /// touching any store.
+    static func makePreviewPlan(memory: TrainingMemory, overrides: WeekOverrides, planStore: PlanStore,
+                            sportLogs: [SportLogEntry], now: Date = Date()) -> WeekPlan {
+        // Without context the readiness lift-day floor defaults to neutral,
+        // so the check-in regen ignored detrained-state capping that every
+        // PlanStore regen path applies. The context carries next week's arc
+        // (program quality 1.8), so the preview lightens the week the
+        // planner will.
+        let next = planStore.makeNextWeekGeneratorContext(memory: memory, nextTone: overrides.weekTone,
+                                                          today: now)
+        return Planner.generate(
+            memory: memory,
+            overrides: overrides,
+            routines: CoachDatabase.shared.listRoutines(),
+            previousFeedback: Array(memory.feedback.suffix(20)),
+            recentSportLogs: sportLogs,
+            recentSessions: planStore.sessionStore?.savedSessions ?? [],
+            today: nextWeekStart(now: now),
+            context: next.context,
+            deloadWeek: next.deloadWeek
+        )
     }
 
     /// Monday of the week after the current training week.

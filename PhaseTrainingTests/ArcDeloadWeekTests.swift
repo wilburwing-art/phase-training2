@@ -337,6 +337,69 @@ final class ArcDeloadWeekTests: XCTestCase {
         XCTAssertNotEqual(store.makeGeneratorContext(memory: m, today: monday(0)).arcPosition, .deload)
     }
 
+    // MARK: - Check-in preview reads next week's arc (program quality 1.8)
+
+    private func previewOverrides(tone: WeekTone? = nil) -> WeekOverrides {
+        var o = WeekOverrides(weekStart: monday(1))
+        o.weekTone = tone
+        return o
+    }
+
+    /// In an arc deload week, next week is build week 1: the preview's lift
+    /// days are uncut and match a week with no arc history.
+    func test_checkInPreview_fromADeloadWeek_isUncut() {
+        let m = memory(liftDays: 2, sport: "alpine-skiing")
+        let store = makeStore(tag: "preview-from-deload")
+        _ = store.generate(from: m, today: monday(0))
+        XCTAssertEqual(store.arcPosition(today: monday(0)), .deload)
+
+        let next = store.makeNextWeekGeneratorContext(memory: m, nextTone: nil, today: monday(0))
+        XCTAssertEqual(next.context.arcPosition, .build(week: 1, deloadNext: false))
+        XCTAssertFalse(next.deloadWeek)
+
+        let preview = WeeklyCheckInFlow.makePreviewPlan(memory: m, overrides: previewOverrides(),
+                                                        planStore: store, sportLogs: [], now: monday(0))
+        let liftDays = preview.days.filter { $0.kind == .lift && $0.generatedWorkout != nil }
+        XCTAssertFalse(liftDays.isEmpty, "no lift day in the preview")
+        XCTAssertFalse(engineDays(preview).isEmpty, "no engine lift day in the ski preview")
+        for d in liftDays {
+            XCTAssertNil(d.generatedWorkout?.deloadScaled, "'\(d.title)' is cut in next week's preview")
+        }
+
+        let fresh = makeStore(pastWeeks: [], tag: "preview-fresh")
+        let full = WeeklyCheckInFlow.makePreviewPlan(memory: m, overrides: previewOverrides(),
+                                                     planStore: fresh, sportLogs: [], now: monday(0))
+        XCTAssertGreaterThan(liftSets(preview), 0)
+        XCTAssertGreaterThanOrEqual(liftSets(preview), liftSets(full),
+                                    "next week's preview carries full sets")
+    }
+
+    /// In the build week before a projected deload, the preview context says
+    /// deload and the planner lightens the preview.
+    func test_checkInPreview_beforeAProjectedDeload_isTheDeload() {
+        let m = memory(liftDays: 2, sport: "alpine-skiing")
+        let store = makeStore(pastWeeks: [-2, -1], alsoLoggedWeeks: [0], tag: "preview-before-deload")
+        _ = store.generate(from: m, today: monday(0))
+        XCTAssertEqual(store.arcPosition(today: monday(0)), .build(week: 3, deloadNext: true))
+
+        let next = store.makeNextWeekGeneratorContext(memory: m, nextTone: nil, today: monday(0))
+        XCTAssertEqual(next.context.arcPosition, .deload)
+        XCTAssertTrue(next.deloadWeek)
+
+        let preview = WeeklyCheckInFlow.makePreviewPlan(memory: m, overrides: previewOverrides(),
+                                                        planStore: store, sportLogs: [], now: monday(0))
+        let liftDays = preview.days.filter { $0.kind == .lift && $0.generatedWorkout != nil }
+        XCTAssertFalse(liftDays.isEmpty, "no lift day in the preview")
+        for d in liftDays {
+            XCTAssertEqual(d.generatedWorkout?.deloadScaled, true, "'\(d.title)' is not cut in the deload preview")
+        }
+
+        // A Recovery tone on next week is the deload itself: no arc stacking.
+        let recovery = store.makeNextWeekGeneratorContext(memory: m, nextTone: .recovery, today: monday(0))
+        XCTAssertFalse(recovery.deloadWeek)
+        XCTAssertEqual(recovery.context.arcPosition, .build(week: 4, deloadNext: false))
+    }
+
     /// An arc deload on an engine sport cuts its sessions once: sets at 70%
     /// of the same week trained normally, where both cuts stacked gave 49%.
     func test_arcDeload_onEngineSport_cutsEngineSetsOnce() {

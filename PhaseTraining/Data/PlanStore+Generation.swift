@@ -70,6 +70,38 @@ extension PlanStore {
         return .build(week: streak + 1, deloadNext: ahead.count > 1 && ahead[1].deloadWeek)
     }
 
+    /// The week after `today`'s, as the arc projects it (program quality
+    /// 1.8): the weekly check-in previews next week, and `arcPosition` and
+    /// `isArcDeloadWeek` answer for this one. Assumes this week is kept, as
+    /// `PlanArc.project` does. `nextTone` is the tone the check-in will store
+    /// for next week. nil when sessionStore isn't wired.
+    func nextWeekArc(nextTone: WeekTone?, today: Date = Date())
+        -> (position: MesocycleProgression.ArcPosition, deloadWeek: Bool)? {
+        guard let sessionStore, let thisWeek = arcPosition(today: today) else { return nil }
+        let weekStart = today.startOfTrainingWeek()
+        let lastDeload = (defaults.object(forKey: Self.lastDeloadWeekKey) as? Double)
+            .map { Date(timeIntervalSince1970: $0) }
+        let ahead = PlanArc.project(
+            snapshots: pastPlans,
+            sessions: sessionStore.savedSessions,
+            from: weekStart,
+            lastDeloadWeekStart: lastDeload,
+            currentChoice: overrides.arcDeload,
+            tones: [overrides.weekTone, nextTone],
+            weeks: 3)
+        guard ahead.count == 3 else { return nil }
+        if ahead[1].deloadWeek { return (.deload, true) }
+        // The build restarts after this week when it is the deload or a
+        // Recovery week, as `project` resets its streak.
+        let week: Int
+        if case .build(let w, _) = thisWeek, !ahead[0].startsCooldown, overrides.weekTone != .recovery {
+            week = w + 1
+        } else {
+            week = 1
+        }
+        return (.build(week: week, deloadNext: ahead[2].deloadWeek), false)
+    }
+
     /// "Train normally this week": regenerate without the arc deload.
     func declineArcDeload(memory: TrainingMemory, today: Date = Date()) {
         updateOverrides(memory: memory, today: today) { $0.arcDeload = .declined }
@@ -335,6 +367,19 @@ extension PlanStore {
                               includeParkedSignals: Bool = false) -> GeneratorContext {
         buildGeneratorContext(memory: memory, today: today,
                               includeParkedSignals: includeParkedSignals)
+    }
+
+    /// The check-in's seam for next week (program quality 1.8): this week's
+    /// context with next week's arc position, and whether the planner should
+    /// lighten next week. Without it the preview carried this week's arc, so
+    /// a deload week previewed a cut next week and the week before a deload
+    /// previewed a full one.
+    func makeNextWeekGeneratorContext(memory: TrainingMemory, nextTone: WeekTone?,
+                                      today: Date = Date()) -> (context: GeneratorContext, deloadWeek: Bool) {
+        var context = buildGeneratorContext(memory: memory, today: today)
+        let next = nextWeekArc(nextTone: nextTone, today: today)
+        context.arcPosition = next?.position
+        return (context, next?.deloadWeek ?? false)
     }
 
     /// Replace the current plan wholesale. Onboarding used to call this when
