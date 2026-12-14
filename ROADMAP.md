@@ -31,7 +31,7 @@ Specced in `docs/PLAN-showcase.md` (2026-12-02); build steps in `docs/PLAN-backl
 
 ---
 
-## Program quality: the eight characteristics (not specced)
+## Program quality: the eight characteristics (tiers 1 and 2 specced)
 
 Added 2026-12-02 from an audit of the app against eight characteristics of a
 good program, ranked by importance: (1) clear objective, (2) progressive
@@ -44,29 +44,9 @@ surfaces.
 **Audit result.** Adaptability (7) is the most complete part of the app and
 cardio (5) the least. Order of work follows the ranking.
 
-### Tier 1. Objective
+### Tiers 1 and 2. Objective and progressive overload (specced 2026-12-13)
 
-- One stated objective per block on Today and Week: primary sport, phase, goal.
-- Measurable goals (`GoalTemplate`) raise their lift's priority on complement
-  days. Today they show on Progress and reach no planner code.
-- Add goal templates for size, endurance and longevity (7 templates today:
-  5 lifts, a 5k, a climb count).
-- **Owner decision, open.** `TrainingGoal` re-bands 8 strength demands in the
-  season engine only (`DemandScheme.swift:115`). A: goal shapes complement
-  days, written days stay as authored. B: goal also re-bands written strength
-  rows.
-
-### Tier 2. Progressive overload
-
-- One load rule. The plan note ("target: X lb", best-ever e1RM +2.5% plus
-  autoregulation, `WorkoutGenerator+Prescription.swift:15`) and the log pill
-  ("SUGGESTED · X", last session +5 lb, `LogScreenHelpers.swift:50`) use
-  different math and can show different numbers for the same lift.
-- One deload clock. `SeasonPhaseBadge` reads calendar math
-  (`MesocycleProgression.status`, week-of-phase mod 4) on Week and Progress,
-  while the planner deloads through `PlanArc`. The badge reads `PlanArc` and
-  the calendar cycle goes.
-- A per-lift "next 4 weeks" line on the exercise detail.
+Specced in `PLAN-program-quality.md`; build steps in `docs/PLAN-backlog-2026-12-program-quality.md`.
 
 ### Tier 3. Volume and intensity
 
