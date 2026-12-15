@@ -30,12 +30,12 @@ final class SessionStoreGoalMetricsTests: XCTestCase {
         LoggedSet(num: 1, weight: w, reps: r, rpe: "", done: done, setType: warmup ? .warmup : .normal)
     }
 
-    private func session(daysAgo: Int, _ exercises: [(String, [LoggedSet])]) -> SavedSession {
+    private func session(daysAgo: Int, unit: String = "lbs", _ exercises: [(String, [LoggedSet])]) -> SavedSession {
         let start = Date().addingTimeInterval(-Double(daysAgo) * 86_400)
         return SavedSession(
             templateId: "t", name: "S", category: "c", startTime: start,
             exercises: exercises.enumerated().map { i, e in
-                LoggedExercise(id: "ex-\(i)-\(e.0)", name: e.0, type: "Barbell", unit: "lbs",
+                LoggedExercise(id: "ex-\(i)-\(e.0)", name: e.0, type: "Barbell", unit: unit,
                                targetSets: e.1.count, targetReps: 5, rest: 90,
                                // Sets are keyed by number in the store, so
                                // each needs its own or only the first survives.
@@ -63,6 +63,13 @@ final class SessionStoreGoalMetricsTests: XCTestCase {
         let best = try XCTUnwrap(store.bestE1RMByExercise()["bench press"])
         // 200x5 = 233.33, 225x3 = 247.5, 225x3 wins.
         XCTAssertEqual(best, 247.5, accuracy: 0.01)
+    }
+
+    func testKgRowConvertsToPoundsBeforeEpley() throws {
+        let store = makeStore()
+        store.saveAll([session(daysAgo: 1, unit: "kg", [("Bench Press", [set("100", "5")])])])
+        let best = try XCTUnwrap(store.bestE1RMByExercise()["bench press"])
+        XCTAssertEqual(best, 220.46 * (1 + 5.0 / 30), accuracy: 0.05)
     }
 
     func testWarmupsUndoneAndZeroWeightSetsAreExcluded() {

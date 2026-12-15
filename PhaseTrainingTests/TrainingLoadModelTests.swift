@@ -106,6 +106,13 @@ final class TrainingLoadModelTests: XCTestCase {
         XCTAssertEqual(s.weight, 220.462, accuracy: 1e-6)
     }
 
+    func test_nativeKgRow_becomesPounds() throws {
+        var session = saved(day: 0, weight: "100")
+        session.exercises[0].unit = "kg"
+        let s = try XCTUnwrap(TwinInputs.sets(from: [session]).first)
+        XCTAssertEqual(s.weight, 220.462, accuracy: 0.01)
+    }
+
     // MARK: - Frozen on the outcome
 
     private func saved(day: Int, weight: String, reps: String = "5", name: String = "Barbell Back Squat") -> SavedSession {

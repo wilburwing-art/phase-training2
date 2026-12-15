@@ -232,9 +232,9 @@ enum StrengthStandards {
     ///
     /// `bodyweightKg` and `unitImperial`: bodyweight comes from
     /// TrainingMemory.weightKg; the card calls in metric and the function
-    /// internally treats all weights as lb (saved sets store lb strings —
-    /// the data layer doesn't distinguish). Bodyweight is converted to lb
-    /// here for the ratio math.
+    /// works in lb. Each row's logged weight converts through
+    /// `LoggedExercise.lbPerUnit` (a `kg` row from an import becomes lb) and
+    /// bodyweight is converted to lb here for the ratio math.
     ///
     /// `addPullupBodyweight`: when true (default), pull-up rows treat the
     /// loaded weight as ADDITIONAL to bodyweight — bodyweight pull-ups still
@@ -265,7 +265,7 @@ enum StrengthStandards {
                 // tank a 225-lb working top set's tier label.
                 for set in ex.sets where set.done && set.countsForStrength {
                     let reps = set.repsValue ?? 0
-                    let weight = set.weightValue ?? 0
+                    let weight = (set.weightValue ?? 0) * ex.lbPerUnit
                     guard reps > 0 else { continue }
                     let effectiveWeight = (lift.addsBodyweight && addPullupBodyweight)
                         ? weight + bodyweightLb

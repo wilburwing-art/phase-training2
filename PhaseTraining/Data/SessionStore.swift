@@ -363,7 +363,7 @@ final class SessionStore: ObservableObject {
         userDB.allImportedWorkouts()
     }
 
-    /// Best weight per (exercise, reps) across imported sessions, the
+    /// Best weight in lb per (exercise, reps) across imported sessions, the
     /// baseline imported history adds to PR detection.
     private func importedBests(usesImperial: Bool) -> [String: [Int: Double]] {
         var best: [String: [Int: Double]] = [:]
@@ -371,7 +371,7 @@ final class SessionStore: ObservableObject {
             for ex in s.exercises {
                 for set in ex.sets {
                     guard let r = set.repsValue, r > 0, let w = set.weightValue, w > 0 else { continue }
-                    best[ex.name, default: [:]][r] = max(best[ex.name]?[r] ?? 0, w)
+                    best[ex.name, default: [:]][r] = max(best[ex.name]?[r] ?? 0, w * ex.lbPerUnit)
                 }
             }
         }
@@ -667,6 +667,17 @@ final class SessionStore: ObservableObject {
     // Swift — its inputs are either a live ActiveSession's exercises (not
     // in DB yet) or a single SQL fetch of qualifying-set rows.
 
+    /// A set beats the prior best only by more than this many lb. Imported
+    /// weights are rounded to 0.1 in the display unit (up to 0.11 lb off), so
+    /// 135 lb imported as 61.2 kg must not make a native 135 lb set a PR.
+    private static let prMarginLb = 0.2
+
+    /// A prior best in lb, back in the row's unit. Rounded to 4 decimals so a
+    /// 100 kg best reads 100 after the round trip and the gain shows "+5".
+    private static func inRowUnit(_ lb: Double, lbPerUnit: Double) -> Double {
+        (lb / lbPerUnit * 10_000).rounded() / 10_000
+    }
+
     /// Personal records achieved by `exercises` — completed sets whose weight
     /// at given rep count beats every prior set of the same exercise (matched
     /// by name, ACROSS all templates) in stored history. Used by
@@ -694,8 +705,9 @@ final class SessionStore: ObservableObject {
                 let reps = set.repsValue ?? 0
                 let weight = set.weightValue ?? 0
                 guard reps > 0, weight > 0 else { continue }
-                let prior = best[ex.name]?[reps] ?? 0
-                guard weight > prior else { continue }
+                let priorLb = best[ex.name]?[reps] ?? 0
+                guard weight * ex.lbPerUnit > priorLb + Self.prMarginLb else { continue }
+                let prior = Self.inRowUnit(priorLb, lbPerUnit: ex.lbPerUnit)
                 let key = "\(ex.name)|\(reps)"
                 if emitted.contains(key) { continue }
                 emitted.insert(key)
@@ -726,6 +738,7 @@ final class SessionStore: ObservableObject {
                 for set in ex.sets {
                     guard let r = set.repsValue, r > 0, let w = set.weightValue, w > 0 else { continue }
                     imported.append(UserDatabase.PRSetRow(name: ex.name, reps: r, weight: w,
+                                                          lbPerUnit: ex.lbPerUnit,
                                                           sessionStart: Int64(s.startTime.timeIntervalSince1970)))
                 }
             }
@@ -745,8 +758,10 @@ final class SessionStore: ObservableObject {
                 currentSession = r.sessionStart
                 emitted = []
             }
-            let prior = best[r.name, default: [:]][r.reps] ?? 0
-            guard r.weight > prior else { continue }
+            let priorLb = best[r.name, default: [:]][r.reps] ?? 0
+            let weightLb = r.weight * r.lbPerUnit
+            guard weightLb > priorLb + Self.prMarginLb else { continue }
+            let prior = Self.inRowUnit(priorLb, lbPerUnit: r.lbPerUnit)
             let key = "\(r.name)|\(r.reps)"
             if !emitted.contains(key) {
                 emitted.insert(key)
@@ -758,7 +773,7 @@ final class SessionStore: ObservableObject {
                     date: Date(timeIntervalSince1970: TimeInterval(r.sessionStart))
                 ))
             }
-            best[r.name, default: [:]][r.reps] = r.weight
+            best[r.name, default: [:]][r.reps] = weightLb
         }
         return events.reversed()
     }

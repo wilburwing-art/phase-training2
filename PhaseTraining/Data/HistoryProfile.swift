@@ -161,7 +161,6 @@ struct HistoryProfile: Equatable {
     }
 
     static func build(sessions: [SavedSession], imported: [ImportedSet], now: Date) -> HistoryProfile {
-        let kgToLb = 1 / ImportUnitCorrection.kgPerLb
         var entries: [Entry] = []
         var rawNames: [String: Set<String>] = [:]
         var workoutDates: Set<Date> = []
@@ -172,7 +171,7 @@ struct HistoryProfile: Equatable {
                 let key = ExerciseKey.id(for: ex.name) ?? ExerciseKey.raw(ex.name)
                 rawNames[key, default: []].insert(ExerciseKey.raw(ex.name))
                 // Native sets are in the row's unit; the profile is in lb.
-                let toLb = ex.unit.lowercased() == "kg" ? kgToLb : 1
+                let toLb = ex.lbPerUnit
                 for (s, set) in ex.sets.enumerated() where set.done && set.countsForStrength {
                     guard let w = set.weightValue, w > 0, let r = set.repsValue, r > 0 else { continue }
                     entries.append(Entry(id: "\(session.id)-\(e)-\(s)", key: key, name: ex.name,
@@ -188,7 +187,7 @@ struct HistoryProfile: Equatable {
             guard let id = set.exerciseId, let kg = set.weight, kg > 0, let r = set.reps, r > 0 else { continue }
             if catalogNames[id] == nil { catalogNames[id] = catalog.exercise(id: id)?.name ?? set.exerciseNameRaw }
             entries.append(Entry(id: set.id, key: "id:\(id)", name: catalogNames[id]!,
-                                 date: set.performedAt, weightLb: kg * kgToLb, reps: r,
+                                 date: set.performedAt, weightLb: kg / ImportUnitCorrection.kgPerLb, reps: r,
                                  rir: effortRIR(rir: set.rir, rpe: set.rpe)))
         }
 

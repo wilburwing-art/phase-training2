@@ -218,6 +218,7 @@ final class ProgressAggregatesCharacterizationTests: XCTestCase {
                                 weeks: Int = 8,
                                 topExerciseCount: Int = 6,
                                 recentSessionsCount: Int = 5,
+                                usesImperial: Bool = true,
                                 now: Date) -> ProgressAggregates {
         ProgressAggregates(
             sessions: sessions,
@@ -227,6 +228,7 @@ final class ProgressAggregatesCharacterizationTests: XCTestCase {
             weeks: weeks,
             topExerciseCount: topExerciseCount,
             recentSessionsCount: recentSessionsCount,
+            usesImperial: usesImperial,
             now: now
         )
     }
@@ -432,6 +434,63 @@ final class ProgressAggregatesCharacterizationTests: XCTestCase {
         let legacy = Array(sessions.sorted { $0.endTime > $1.endTime }.prefix(3))
         XCTAssertEqual(agg.recentSessions, legacy)
         XCTAssertEqual(agg.recentSessions.count, 3)
+    }
+
+    // MARK: - kg rows
+
+    func test_weeklyVolume_sumsKgAndLbRowsInTheLiftersUnit() {
+        let now = Date()
+        let sessions = [
+            savedSession(offsetDays: 0, exercises: [
+                loggedExercise(name: "Barbell Bench Press", unit: "kg", sets: [("100", "5", true, false)]),
+            ], now: now),
+            savedSession(offsetDays: 0, exercises: [
+                loggedExercise(name: "Barbell Back Squat", sets: [("200", "5", true, false)]),
+            ], now: now),
+        ]
+        let kgPerLb = ImportUnitCorrection.kgPerLb
+        let imperial = makeAggregates(sessions: sessions, usesImperial: true, now: now).weeklyVolume.reduce(0, +)
+        let metric = makeAggregates(sessions: sessions, usesImperial: false, now: now).weeklyVolume.reduce(0, +)
+        XCTAssertEqual(imperial, 500 / kgPerLb + 1000, accuracy: 0.01)
+        XCTAssertEqual(metric, 500 + 1000 * kgPerLb, accuracy: 0.01)
+    }
+
+    func test_topExercises_mixedUnitSeriesComesOutInOneUnit() throws {
+        let now = Date()
+        let sessions = [
+            savedSession(offsetDays: -7, exercises: [
+                loggedExercise(name: "Barbell Bench Press", unit: "kg", sets: [("100", "5", true, false)]),
+            ], now: now),
+            savedSession(offsetDays: -1, exercises: [
+                loggedExercise(name: "Barbell Bench Press", sets: [("225", "5", true, false)]),
+            ], now: now),
+        ]
+        let series = try XCTUnwrap(makeAggregates(sessions: sessions, now: now).topExercises.first)
+        XCTAssertEqual(series.unit, "kg")
+        XCTAssertEqual(series.points.map(\.weight)[0], 100, accuracy: 0.001)
+        XCTAssertEqual(series.points.map(\.weight)[1], 225 * ImportUnitCorrection.kgPerLb, accuracy: 0.01)
+        XCTAssertEqual(series.latest, 225 * ImportUnitCorrection.kgPerLb, accuracy: 0.01)
+    }
+
+    @MainActor
+    func test_cache_recomputesWhenUsesImperialFlips() {
+        let now = Date()
+        let sessions = [savedSession(offsetDays: 0, exercises: [
+            loggedExercise(name: "Barbell Bench Press", unit: "kg", sets: [("100", "5", true, false)]),
+        ], now: now)]
+        let cache = ProgressAggregatesCache()
+        var replays = 0
+        func read(_ imperial: Bool) -> ProgressAggregates {
+            cache.aggregates(sessions: sessions, bodyweightKg: nil, gender: nil, weeks: 8,
+                             topExerciseCount: 6, recentSessionsCount: 5, usesImperial: imperial,
+                             personalRecords: { replays += 1; return [] }, now: now)
+        }
+        let lb = read(true)
+        _ = read(true)
+        XCTAssertEqual(replays, 1)
+        let kg = read(false)
+        XCTAssertEqual(replays, 2, "Flipping the unit must invalidate the memo")
+        XCTAssertNotEqual(lb.weeklyVolume, kg.weeklyVolume)
     }
 
     // MARK: - Memo behavior (item 8 hazard: stale cache)

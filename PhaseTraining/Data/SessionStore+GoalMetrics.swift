@@ -15,7 +15,7 @@ import Foundation
 
 extension SessionStore {
 
-    /// Best epley-1RM per lowercased exercise name over ALL saved sessions.
+    /// Best epley-1RM, in lb, per lowercased exercise name over ALL saved sessions.
     /// Same epley formula the generator context uses for priorBest, but an
     /// independent walk (this one covers full history, not the 4-week
     /// window) and a per-session best (not per-set max across sessions —
@@ -29,7 +29,7 @@ extension SessionStore {
                 for set in ex.sets where set.done && set.countsForStrength {
                     guard let w = set.weightValue, let r = set.repsValue,
                           w > 0, r > 0 else { continue }
-                    let e = StrengthStandards.epley1RM(weight: w, reps: r)
+                    let e = StrengthStandards.epley1RM(weight: w * ex.lbPerUnit, reps: r)
                     best1RM = max(best1RM, e)
                 }
                 if best1RM > 0 {

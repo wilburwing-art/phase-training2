@@ -98,6 +98,28 @@ final class StrengthStandardsTests: XCTestCase {
         XCTAssertGreaterThan(rows.first?.oneRepMaxLb ?? 0, 200)
     }
 
+    func test_rows_kgRowMatchesItsPoundEquivalent() throws {
+        let bodyKg = BodyMetrics.lbToKg(180)
+        let kg = StrengthStandards.rows(from: [savedSession(name: "Bench Press", sets: [("100", "5")], unit: "kg")],
+                                        bodyweightKg: bodyKg, gender: .male)
+        let lb = StrengthStandards.rows(from: [savedSession(name: "Bench Press", sets: [("220.462", "5")])],
+                                        bodyweightKg: bodyKg, gender: .male)
+        let k = try XCTUnwrap(kg.first), l = try XCTUnwrap(lb.first)
+        XCTAssertEqual(k.bestWeightLb, 220.462, accuracy: 0.01)
+        XCTAssertEqual(k.bestWeightLb, l.bestWeightLb, accuracy: 0.01)
+        XCTAssertEqual(k.ratio, l.ratio, accuracy: 0.001)
+    }
+
+    func test_rows_weightedPullupInKgAddsPoundsToBodyweight() throws {
+        let bodyKg = BodyMetrics.lbToKg(180)
+        let kg = StrengthStandards.rows(from: [savedSession(name: "Weighted Pull-Up", sets: [("20", "8")], unit: "kg")],
+                                        bodyweightKg: bodyKg, gender: .male)
+        let row = try XCTUnwrap(kg.first)
+        XCTAssertEqual(row.bestWeightLb, 44.09, accuracy: 0.01)
+        // Epley(180 + 44.09, 8)
+        XCTAssertEqual(row.oneRepMaxLb, (180 + 44.0925) * (1 + 8.0 / 30), accuracy: 0.05)
+    }
+
     /// A 95×5 warmup must not flag as the user's "best bench"; only the
     /// working set counts toward Epley + tier resolution.
     func test_rows_ignoresWarmupSets() {
@@ -171,9 +193,10 @@ final class StrengthStandardsTests: XCTestCase {
     // MARK: - Helpers
 
     private func savedSession(name: String, sets: [(weight: String, reps: String)],
+                              unit: String = "lbs",
                               endingAt end: Date = Date()) -> SavedSession {
         let logged = LoggedExercise(
-            id: name, name: name, type: nil, unit: "lbs",
+            id: name, name: name, type: nil, unit: unit,
             targetSets: sets.count, targetReps: 5, rest: 90,
             sets: sets.enumerated().map { i, s in
                 LoggedSet(num: i + 1, weight: s.weight, reps: s.reps, rpe: "", done: true)

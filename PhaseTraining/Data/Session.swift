@@ -6,6 +6,20 @@
 import Foundation
 
 extension LoggedExercise {
+    /// Pounds per logged unit: a `kg` row converts, `lbs`, `+lbs` and `bw` are pounds.
+    var lbPerUnit: Double {
+        LoadRule.isKg(unit) ? 1 / ImportUnitCorrection.kgPerLb : 1
+    }
+
+    /// Multiplier from this row's logged weight to the lifter's display unit.
+    func weightFactor(usesImperial: Bool) -> Double {
+        switch (LoadRule.isKg(unit), usesImperial) {
+        case (true, true): return 1 / ImportUnitCorrection.kgPerLb
+        case (false, false): return ImportUnitCorrection.kgPerLb
+        default: return 1
+        }
+    }
+
     /// Map an `EquipmentCategory` to the weight-logging unit carried on the
     /// session row. `.repsOnly` collapses to bodyweight; everything else logs
     /// in lbs. Centralised so the generated / custom / bundled template
@@ -55,13 +69,7 @@ extension ActiveSession {
     /// (a vest or plate), since the logged weight is the addition.
     func workingVolume(usesImperial: Bool) -> Double {
         exercises.reduce(0) { total, ex in
-            let isKg = ex.unit.lowercased() == "kg"
-            let factor: Double
-            switch (isKg, usesImperial) {
-            case (true, true): factor = 1 / ImportUnitCorrection.kgPerLb
-            case (false, false): factor = ImportUnitCorrection.kgPerLb
-            default: factor = 1
-            }
+            let factor = ex.weightFactor(usesImperial: usesImperial)
             return total + ex.sets.reduce(0) { sum, set in
                 guard set.done, set.isWorkingSet,
                       let w = set.weightValue, w > 0,

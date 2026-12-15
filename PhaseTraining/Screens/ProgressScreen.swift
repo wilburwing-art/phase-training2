@@ -107,6 +107,7 @@ struct ProgressScreen: View {
             weeks: Self.weeks,
             topExerciseCount: Self.topExerciseCount,
             recentSessionsCount: Self.recentSessionsPreview,
+            usesImperial: memoryStore.memory.usesImperial,
             personalRecords: { store.allPersonalRecords(usesImperial: memoryStore.memory.usesImperial) }
         )
     }

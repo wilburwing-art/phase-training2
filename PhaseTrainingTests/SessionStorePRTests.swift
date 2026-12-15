@@ -15,13 +15,14 @@ final class SessionStorePRTests: XCTestCase {
         templateId: String = "t",
         exerciseName: String,
         sets: [(weight: String, reps: String)],
+        unit: String = "lbs",
         endTime: Date = Date()
     ) -> SavedSession {
         let logged = LoggedExercise(
             id: exerciseName,
             name: exerciseName,
             type: nil,
-            unit: "lbs",
+            unit: unit,
             targetSets: sets.count,
             targetReps: 5,
             rest: 90,
@@ -282,5 +283,80 @@ final class SessionStorePRTests: XCTestCase {
         ])
         let prs = store.personalRecords(in: [logged])
         XCTAssertEqual(prs.first { $0.reps == 4 }?.weight, 145, "the failure set is a PR at its own rep count")
+    }
+
+    // MARK: - kg rows compare in lb
+
+    private func kgBench(_ weight: String) -> SavedSession {
+        savedSession(exerciseName: "Bench Press", sets: [(weight, "5")], unit: "kg",
+                     endTime: Date().addingTimeInterval(-86400))
+    }
+
+    func test_kgPrior_lighterNativeSetIsNotPR_heavierIs() {
+        let store = freshStore()
+        store.saveAll([kgBench("100")])
+        let light = loggedExercise(name: "Bench Press", sets: [(weight: "205", reps: "5", done: true)])
+        XCTAssertTrue(store.personalRecords(in: [light]).isEmpty, "100 kg is 220.5 lb")
+        let heavy = loggedExercise(name: "Bench Press", sets: [(weight: "225", reps: "5", done: true)])
+        let prs = store.personalRecords(in: [heavy])
+        XCTAssertEqual(prs.count, 1)
+        XCTAssertEqual(prs.first?.weight, 225)
+        XCTAssertEqual(prs.first?.previousBest ?? 0, 220.46, accuracy: 0.01)
+    }
+
+    func test_kgPrior_comesBackExactInKg() {
+        for kg in stride(from: 20, through: 200, by: 5) {
+            let store = freshStore()
+            store.saveAll([kgBench(String(kg))])
+            let next = savedSession(exerciseName: "Bench Press", sets: [(String(kg + 5), "5")], unit: "kg")
+            XCTAssertEqual(store.personalRecords(in: next.exercises).first?.previousBest, Double(kg))
+            store.saveAll([next, kgBench(String(kg))])
+            XCTAssertEqual(store.allPersonalRecords().first?.previousBest, Double(kg))
+        }
+    }
+
+    func test_kgPrior_roundedImportEqualToNativeSetIsNotPR() {
+        let store = freshStore()
+        store.saveAll([kgBench("61.2")])
+        let same = loggedExercise(name: "Bench Press", sets: [(weight: "135", reps: "5", done: true)])
+        XCTAssertTrue(store.personalRecords(in: [same]).isEmpty, "61.2 kg is 134.9 lb")
+    }
+
+    func test_allPersonalRecords_kgThenLbs() {
+        let store = freshStore()
+        let now = Date()
+        store.saveAll([
+            savedSession(exerciseName: "Bench Press", sets: [("225", "5")],
+                         endTime: now.addingTimeInterval(-86400)),
+            savedSession(exerciseName: "Bench Press", sets: [("205", "5")],
+                         endTime: now.addingTimeInterval(-2 * 86400)),
+            savedSession(exerciseName: "Bench Press", sets: [("100", "5")], unit: "kg",
+                         endTime: now.addingTimeInterval(-3 * 86400)),
+        ])
+        let events = store.allPersonalRecords()
+        XCTAssertEqual(events.map(\.weight), [225, 100], "205 lb after 100 kg is no PR")
+        XCTAssertEqual(events[0].previousBest ?? 0, 220.46, accuracy: 0.01)
+        XCTAssertNil(events[1].previousBest)
+    }
+
+    func test_allPersonalRecords_roundedKgThenLbsIsNoPR() {
+        let store = freshStore()
+        let now = Date()
+        store.saveAll([
+            savedSession(exerciseName: "Bench Press", sets: [("135", "5")],
+                         endTime: now.addingTimeInterval(-86400)),
+            savedSession(exerciseName: "Bench Press", sets: [("61.2", "5")], unit: "kg",
+                         endTime: now.addingTimeInterval(-2 * 86400)),
+        ])
+        XCTAssertEqual(store.allPersonalRecords().map(\.weight), [61.2])
+    }
+
+    func test_bestWeightsByExerciseAndReps_returnsPounds() {
+        let db = UserDatabase(path: ":memory:")
+        let defaults = UserDefaults(suiteName: "SessionStorePRTests.bestLb")!
+        defaults.removePersistentDomain(forName: "SessionStorePRTests.bestLb")
+        let store = SessionStore(defaults: defaults, userDB: db)
+        store.saveAll([kgBench("100")])
+        XCTAssertEqual(db.bestWeightsByExerciseAndReps()["Bench Press"]?[5] ?? 0, 220.46, accuracy: 0.01)
     }
 }

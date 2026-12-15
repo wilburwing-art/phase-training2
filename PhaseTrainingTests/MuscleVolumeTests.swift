@@ -39,6 +39,15 @@ final class MuscleVolumeTests: XCTestCase {
         XCTAssertEqual(rows[2].volume, 1125 * 0.15, accuracy: 0.5)
     }
 
+    func test_kgRowVolumeEqualsItsPoundEquivalent() {
+        let muscles = resolver(["Bench Press": [(slug: "chest", role: "primary", label: "Chest")]])
+        let kg = MuscleVolume.rows(from: [savedSession(name: "Bench Press", sets: [("100", "5")], unit: "kg")],
+                                   resolve: muscles)
+        let lb = MuscleVolume.rows(from: [savedSession(name: "Bench Press", sets: [("220.462", "5")])],
+                                   resolve: muscles)
+        XCTAssertEqual(kg.first?.volume ?? 0, lb.first?.volume ?? -1, accuracy: 0.5)
+    }
+
     // CI run 44685580351: two identical calls returned 1845.0 and
     // 1845.0000000000002 because the share total was summed in dictionary
     // order. Repeated calls must agree bit for bit.
@@ -149,17 +158,20 @@ final class MuscleVolumeTests: XCTestCase {
 
     private func savedSession(name: String,
                               sets: [(weight: String, reps: String)],
+                              unit: String = "lbs",
                               startTime: Date = Date().addingTimeInterval(-3600)) -> SavedSession {
         savedSession(name: name,
                      sets: sets.map { ($0.weight, $0.reps, true) },
+                     unit: unit,
                      startTime: startTime)
     }
 
     private func savedSession(name: String,
                               sets: [(weight: String, reps: String, done: Bool)],
+                              unit: String = "lbs",
                               startTime: Date = Date().addingTimeInterval(-3600)) -> SavedSession {
         let logged = LoggedExercise(
-            id: name, name: name, type: nil, unit: "lbs",
+            id: name, name: name, type: nil, unit: unit,
             targetSets: sets.count, targetReps: 5, rest: 90,
             sets: sets.enumerated().map { i, s in
                 LoggedSet(num: i + 1, weight: s.weight, reps: s.reps, rpe: "", done: s.done)

@@ -433,9 +433,16 @@ extension UserDatabase {
     struct PRSetRow {
         let name: String
         let reps: Int
+        /// As logged, in the row's unit.
         let weight: Double
+        /// Pounds per logged unit of the row (`LoggedExercise.lbPerUnit`).
+        let lbPerUnit: Double
         let sessionStart: Int64
     }
+
+    /// SQL for `LoggedExercise.lbPerUnit` on the `session_exercises` row `se`.
+    private static let lbPerUnitSQL =
+        "CASE WHEN LOWER(se.unit) = 'kg' THEN \(1 / ImportUnitCorrection.kgPerLb) ELSE 1.0 END"
 
     /// All completed sets with parseable positive (weight, reps), ordered by
     /// session_start ASC then by position. Parsing mirrors Swift's
@@ -452,6 +459,7 @@ extension UserDatabase {
         SELECT se.name,
                CAST(ss.reps AS INTEGER) AS reps_int,
                CAST(REPLACE(ss.weight, ',', '.') AS REAL) AS weight_real,
+               \(Self.lbPerUnitSQL) AS lb_per_unit,
                ss.session_start
         FROM session_sets ss
         JOIN session_exercises se
@@ -473,14 +481,15 @@ extension UserDatabase {
                 name: text(stmt, 0) ?? "",
                 reps: Int(sqlite3_column_int64(stmt, 1)),
                 weight: sqlite3_column_double(stmt, 2),
-                sessionStart: sqlite3_column_int64(stmt, 3)
+                lbPerUnit: sqlite3_column_double(stmt, 3),
+                sessionStart: sqlite3_column_int64(stmt, 4)
             ))
         }
         return out
     } }
 
-    /// Map of `[exerciseName -> [reps -> max_weight]]` across all qualifying
-    /// completed sets. Optionally excludes one session by start_time (used
+    /// Map of `[exerciseName -> [reps -> max_weight]]`, in lb (a `kg` row
+    /// converts), across all qualifying completed sets. Optionally excludes one session by start_time (used
     /// by `personalRecords(in:excludingSessionId:)` when comparing a
     /// just-saved session against pre-existing history).
     ///
@@ -490,7 +499,7 @@ extension UserDatabase {
         var sql = """
         SELECT se.name,
                CAST(ss.reps AS INTEGER) AS reps_int,
-               MAX(CAST(REPLACE(ss.weight, ',', '.') AS REAL)) AS max_weight
+               MAX(CAST(REPLACE(ss.weight, ',', '.') AS REAL) * \(Self.lbPerUnitSQL)) AS max_weight
         FROM session_sets ss
         JOIN session_exercises se
           ON se.session_start = ss.session_start

@@ -71,7 +71,7 @@ enum MuscleVolume {
                 // sets only. Warmups distort weekly volume comparisons.
                 for set in ex.sets where set.done && set.isWorkingSet {
                     let reps = Double(set.repsValue ?? 0)
-                    let weight = set.weightValue ?? 0
+                    let weight = (set.weightValue ?? 0) * ex.lbPerUnit
                     guard reps > 0, weight > 0 else { continue }
                     let setVolume = weight * reps
                     for (slug, share) in allocations {

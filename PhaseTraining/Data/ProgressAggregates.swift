@@ -52,7 +52,8 @@ struct ProgressAggregates {
     /// Sessions per week, oldest at index 0 (`weeks` buckets) — sessions/wk
     /// bar chart.
     let sessionsPerWeek: [Int]
-    /// Σ(weight × reps) of completed working sets per week — volume card.
+    /// Σ(weight × reps) of completed working sets per week, in the lifter's
+    /// unit (`usesImperial`) — volume card.
     /// Warmup sets excluded — VOLUME / WEEK reflects working sets only.
     let weeklyVolume: [Double]
     /// Completed working-set count per week — the volume card's fallback
@@ -94,6 +95,7 @@ struct ProgressAggregates {
          weeks: Int,
          topExerciseCount: Int,
          recentSessionsCount: Int,
+         usesImperial: Bool = true,
          now: Date = Date()) {
         let cal = Calendar.current
         let thisWeekStart = Self.startOfWeek(for: now, calendar: cal)
@@ -116,11 +118,12 @@ struct ProgressAggregates {
             sessionsPerWeek[idx] += 1
             // Warmup sets excluded — VOLUME / WEEK reflects working sets only.
             weeklyVolume[idx] += session.exercises.reduce(0.0) { acc, ex in
-                acc + ex.sets.reduce(0.0) { a, set in
+                let factor = ex.weightFactor(usesImperial: usesImperial)
+                return acc + ex.sets.reduce(0.0) { a, set in
                     guard set.done, set.isWorkingSet,
                           let w = set.weightValue,
                           let r = set.repsValue else { return a }
-                    return a + (w * Double(r))
+                    return a + (w * Double(r) * factor)
                 }
             }
             weeklySetCounts[idx] += Double(session.exercises.reduce(0) { $0 + $1.sets.filter { $0.done && $0.isWorkingSet }.count })
@@ -182,10 +185,17 @@ struct ProgressAggregates {
             for ex in s.exercises {
                 var bestThisSession: Double = 0
                 var hasWeightedSet = false
+                // One series has one unit, the first row's. A later row in the
+                // other unit converts into it before the comparison.
+                let seriesUnit = agg[ex.name]?.unit ?? ex.displayUnit
+                let factor = LoadRule.isKg(seriesUnit) == LoadRule.isKg(ex.unit)
+                    ? 1
+                    : (LoadRule.isKg(seriesUnit) ? ImportUnitCorrection.kgPerLb : 1 / ImportUnitCorrection.kgPerLb)
                 // Warmup and drop sets excluded — per-exercise best-weight sparkline
                 // tracks strength sets only.
                 for set in ex.sets where set.done && set.countsForStrength {
-                    if let w = set.weightValue, w > 0 {
+                    if let raw = set.weightValue, raw > 0 {
+                        let w = raw * factor
                         hasWeightedSet = true
                         if w > bestThisSession { bestThisSession = w }
                     }
@@ -230,6 +240,7 @@ final class ProgressAggregatesCache {
         let sessions: [SavedSession]
         let bodyweightKg: Double?
         let gender: Gender?
+        let usesImperial: Bool
         let day: Date
     }
 
@@ -242,12 +253,14 @@ final class ProgressAggregatesCache {
                     weeks: Int,
                     topExerciseCount: Int,
                     recentSessionsCount: Int,
+                    usesImperial: Bool = true,
                     personalRecords: () -> [PersonalRecord],
                     now: Date = Date()) -> ProgressAggregates {
         let newKey = Key(
             sessions: sessions,
             bodyweightKg: bodyweightKg,
             gender: gender,
+            usesImperial: usesImperial,
             day: Calendar.current.startOfDay(for: now)
         )
         if let key, let value, key == newKey { return value }
@@ -259,6 +272,7 @@ final class ProgressAggregatesCache {
             weeks: weeks,
             topExerciseCount: topExerciseCount,
             recentSessionsCount: recentSessionsCount,
+            usesImperial: usesImperial,
             now: now
         )
         key = newKey
