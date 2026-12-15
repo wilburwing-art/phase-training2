@@ -76,6 +76,44 @@ final class SeasonMonthsEditorTests: XCTestCase {
         XCTAssertEqual(mem.seasonMonthsBySport[climbing], winter)
     }
 
+    // MARK: - Saved season opener (4.5)
+
+    func test_firstMonths_clearSeasonOpener_inPreAndOffSeason() {
+        for manual in [SeasonPhase.preSeason, .offSeason] {
+            var mem = skier()
+            mem.seasonsBySport[ski] = manual
+            mem.peakDate = d(2026, 12, 1)
+            mem.setSeasonMonths(winter, for: ski, on: d(2026, 11, 1), calendar: cal)
+            XCTAssertNil(mem.peakDate, "\(manual)")
+            XCTAssertEqual(mem.season(for: ski, on: d(2026, 11, 1), calendar: cal), .preSeason, "\(manual)")
+        }
+    }
+
+    func test_firstMonths_keepEventPrepDate() {
+        var mem = skier()
+        mem.peakDate = d(2026, 12, 1)
+        mem.setSeasonMonths(winter, for: ski, on: d(2026, 11, 1), calendar: cal)
+        XCTAssertEqual(mem.peakDate, d(2026, 12, 1))
+        XCTAssertEqual(mem.season(for: ski, on: d(2026, 11, 1), calendar: cal), .eventPrep)
+    }
+
+    func test_editingMonthsAlreadySet_keepsDate() {
+        var mem = skier()
+        mem.setSeasonMonths(winter, for: ski, on: d(2026, 7, 1), calendar: cal)
+        mem.peakDate = d(2027, 2, 15)
+        XCTAssertEqual(mem.season(for: ski, on: d(2026, 7, 1), calendar: cal), .offSeason)
+        mem.setSeasonMonths(SeasonMonths(startMonth: 11, endMonth: 3), for: ski, on: d(2026, 7, 1), calendar: cal)
+        XCTAssertEqual(mem.peakDate, d(2027, 2, 15))
+    }
+
+    func test_secondarySportMonths_keepDate() {
+        var mem = skier()
+        mem.seasonsBySport[ski] = .preSeason
+        mem.peakDate = d(2026, 12, 1)
+        mem.setSeasonMonths(winter, for: climbing, on: d(2026, 11, 1), calendar: cal)
+        XCTAssertEqual(mem.peakDate, d(2026, 12, 1))
+    }
+
     func test_removeSport_dropsEntriesAndRepointsPrimary() {
         var mem = skier()
         mem.seasonsBySport[climbing] = .inSeason

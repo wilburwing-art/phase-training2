@@ -395,9 +395,18 @@ extension TrainingMemory {
     /// Writes or clears a sport's season months. Leaves `seasonsBySport`
     /// alone, so clearing brings the manual phase back. Stamps
     /// `phaseStartedAt` only when the planner's phase for `date` changes.
+    ///
+    /// Off- and pre-season store the season opener in `peakDate`; the
+    /// timeline reads any `peakDate` as an event. So the first months set on
+    /// the primary sport in one of those phases clear the date: the months
+    /// now carry the opener. An event prep date stays.
     mutating func setSeasonMonths(_ months: SeasonMonths?, for sport: Sport,
                                   on date: Date = Date(), calendar: Calendar = .current) {
         let before = seasonForPlanner(weekOf: date, calendar: calendar)
+        let isFirstSet = months != nil && seasonMonthsBySport[sport] == nil
+        if isFirstSet, sport == primarySport, before == .offSeason || before == .preSeason {
+            peakDate = nil
+        }
         seasonMonthsBySport[sport] = months
         if seasonForPlanner(weekOf: date, calendar: calendar) != before {
             phaseStartedAt = date
