@@ -217,7 +217,10 @@ A builder's pass/fail report does not tick a box. After review, run the
 test classes the backlog item names, yourself, in a free slot:
   -only-testing:PhaseTrainingTests/<ClassName> for each class named
 Send the full log to a file and grep it as CLAUDE.md says.
-- All named classes green: tick the item.
+Before the commit, run `bash scripts/quality/verify_font_tokens.sh` and
+`bash scripts/db/verify_coachdb_sync.sh`, the guards CI runs before it
+builds (`.github/actions/ios-setup/action.yml`). A nonzero exit is red.
+- All named classes and both guards green: tick the item.
 - Unit classes always run locally. Never push a unit item unticked to
   wait for main CI. If the local runner hangs or the simulator will not
   boot, treat that as red: it becomes the session's item.
