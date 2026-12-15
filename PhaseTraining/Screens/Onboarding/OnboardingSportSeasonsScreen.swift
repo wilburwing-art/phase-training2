@@ -1,7 +1,10 @@
 // OnboardingSportSeasonsScreen.swift — per-sport season picker.
 //
-// For each sport in draft.sports, show a horizontal segmented picker for
-// SeasonPhase. Writes to draft.seasonsBySport[sport].
+// For each sport in draft.sports, show the SeasonPhase chips (writes
+// draft.seasonsBySport[sport]) and an optional season months picker (writes
+// draft.seasonMonthsBySport[sport]). Once a sport has months, a derived row
+// replaces its chips: the phase then follows the calendar. Leaving months
+// alone costs no tap.
 //
 // Edge cases:
 //  - draft.sports empty → show one "default" picker for general fitness; writes
@@ -110,9 +113,18 @@ struct OnboardingSportSeasonsScreen: View {
                     Text(sport.name.uppercased())
                         .styled(.micro)
                         .foregroundStyle(Color.ink3)
-                    SeasonChipRow(
-                        selection: draft.seasonsBySport[sport] ?? draft.defaultSeason,
-                        onPick: { draft.seasonsBySport[sport] = $0 }
+                    if let months = draft.seasonMonthsBySport[sport] {
+                        DerivedSeasonRow(sport: sport, phase: draft.season(for: sport), months: months)
+                    } else {
+                        SeasonChipRow(
+                            selection: draft.seasonsBySport[sport] ?? draft.defaultSeason,
+                            onPick: { draft.seasonsBySport[sport] = $0 }
+                        )
+                    }
+                    SeasonMonthsPicker(
+                        sport: sport,
+                        months: draft.seasonMonthsBySport[sport],
+                        onChange: { draft.setSeasonMonths($0, for: sport) }
                     )
                 }
             }

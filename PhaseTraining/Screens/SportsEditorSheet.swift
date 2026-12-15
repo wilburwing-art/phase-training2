@@ -137,18 +137,8 @@ struct SportsEditorSheet: View {
         // the same floor with `nextEnabled: !draft.sports.isEmpty`.
         if store.memory.sports == [sport] { return }
         store.update { mem in
-            if let idx = mem.sports.firstIndex(of: sport) {
-                mem.sports.remove(at: idx)
-                if mem.primarySport == sport {
-                    mem.primarySport = mem.sports.first
-                }
-                // Drop the season too. Planner.applySecondarySportPromotion
-                // iterates memory.seasonsBySport with no membership check, so a
-                // deselected sport still marked .inSeason kept getting a
-                // placeholder day booked into the week forever — and no UI
-                // could reach the orphaned entry, since SeasonsEditorSheet only
-                // iterates memory.sports.
-                mem.seasonsBySport[sport] = nil
+            if mem.sports.contains(sport) {
+                mem.removeSport(sport)
             } else {
                 mem.sports.append(sport)
                 if mem.primarySport == nil {

@@ -9,6 +9,17 @@ import Foundation
 struct SeasonMonths: Codable, Hashable {
     var startMonth: Int
     var endMonth: Int
+
+    /// "Dec to Mar", or "Jul" when the range is one month. Months outside
+    /// 1 to 12 clamp the way the timeline reads them.
+    func label(calendar: Calendar = .current) -> String {
+        let symbols = calendar.shortStandaloneMonthSymbols
+        let start = SeasonTimeline.clampedMonth(startMonth)
+        let end = SeasonTimeline.clampedMonth(endMonth)
+        guard symbols.count == 12 else { return "" }
+        if start == end { return symbols[start - 1] }
+        return "\(symbols[start - 1]) to \(symbols[end - 1])"
+    }
 }
 
 enum SeasonTimeline {
@@ -91,5 +102,5 @@ enum SeasonTimeline {
         return calendar.date(from: DateComponents(year: year + 1, month: startMonth, day: 1))
     }
 
-    private static func clampedMonth(_ m: Int) -> Int { min(max(m, 1), 12) }
+    static func clampedMonth(_ m: Int) -> Int { min(max(m, 1), 12) }
 }

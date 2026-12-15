@@ -394,6 +394,38 @@ extension TrainingMemory {
         return seasonsBySport[sport] ?? defaultSeason
     }
 
+    /// Writes or clears a sport's season months. Leaves `seasonsBySport`
+    /// alone, so clearing brings the manual phase back. Stamps
+    /// `phaseStartedAt` only when the planner's phase for `date` changes.
+    mutating func setSeasonMonths(_ months: SeasonMonths?, for sport: Sport,
+                                  on date: Date = Date(), calendar: Calendar = .current) {
+        let before = seasonForPlanner(weekOf: date, calendar: calendar)
+        seasonMonthsBySport[sport] = months
+        if seasonForPlanner(weekOf: date, calendar: calendar) != before {
+            phaseStartedAt = date
+        }
+    }
+
+    /// Takes a sport out of the profile: clears primary when the sport was
+    /// primary (reassigning to the first remaining sport), and drops its
+    /// season entries.
+    mutating func removeSport(_ sport: Sport) {
+        guard let idx = sports.firstIndex(of: sport) else { return }
+        sports.remove(at: idx)
+        if primarySport == sport {
+            primarySport = sports.first
+        }
+        // Drop the season too. Planner.applySecondarySportPromotion
+        // iterates memory.seasonsBySport with no membership check, so a
+        // deselected sport still marked .inSeason kept getting a
+        // placeholder day booked into the week forever, and no UI
+        // could reach the orphaned entry, since SeasonsEditorSheet only
+        // iterates memory.sports. Season months go too, or re-adding the
+        // sport would revive months the user cannot see.
+        seasonsBySport[sport] = nil
+        seasonMonthsBySport[sport] = nil
+    }
+
     /// Season the planner should use to pick a WeeklyShape: the primary
     /// sport's season on the first day of this training week. A mid-week
     /// month-boundary flip takes effect at the next week rollover, the same

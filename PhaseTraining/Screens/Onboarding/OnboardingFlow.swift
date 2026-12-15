@@ -434,6 +434,7 @@ struct OnboardingChip: View {
                 .clipShape(RoundedRectangle(cornerRadius: 999))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(optional: a11yId)
     }
 }

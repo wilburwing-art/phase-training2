@@ -1,8 +1,10 @@
 // SeasonsEditorSheet.swift — per-sport season + default-season picker.
 //
-// Lifted out of ProfileScreen during the Option-C condense pass. Preserves
-// the build-78 peak-date row that appears when any selected season is
-// .eventPrep.
+// Lifted out of ProfileScreen during the Option-C condense pass. Per sport,
+// either the manual phase chips or, once the sport has season months, a
+// derived row (the phase then follows the calendar), followed by the months
+// picker. The peak-date row appears when the planner phase counts down to a
+// date, or when a sport without months is set to .eventPrep by hand.
 
 import SwiftUI
 
@@ -20,23 +22,42 @@ struct SeasonsEditorSheet: View {
                             sectionLabel("DEFAULT")
                             seasonChips(
                                 selected: store.memory.defaultSeason,
-                                onPick: { s in pickDefaultSeason(s) }
+                                onPick: { s in pickDefaultSeason(s) },
+                                idSlug: "default"
                             )
                         } else {
                             ForEach(store.memory.sports) { sport in
                                 VStack(alignment: .leading, spacing: 6) {
                                     sectionLabel(sport.name.uppercased())
-                                    seasonChips(
-                                        selected: store.memory.seasonsBySport[sport] ?? store.memory.defaultSeason,
-                                        onPick: { s in pickSportSeason(sport: sport, season: s) }
+                                    if let months = store.memory.seasonMonthsBySport[sport] {
+                                        DerivedSeasonRow(
+                                            sport: sport,
+                                            phase: store.memory.season(for: sport),
+                                            months: months
+                                        )
+                                    } else {
+                                        seasonChips(
+                                            selected: store.memory.seasonsBySport[sport] ?? store.memory.defaultSeason,
+                                            onPick: { s in pickSportSeason(sport: sport, season: s) },
+                                            idSlug: sport.slug
+                                        )
+                                    }
+                                    SeasonMonthsPicker(
+                                        sport: sport,
+                                        months: store.memory.seasonMonthsBySport[sport],
+                                        onChange: { m in
+                                            store.update { $0.setSeasonMonths(m, for: sport) }
+                                        }
                                     )
+                                    .padding(.top, 4)
                                 }
                             }
                             sectionLabel("OTHERWISE")
                                 .padding(.top, 4)
                             seasonChips(
                                 selected: store.memory.defaultSeason,
-                                onPick: { s in pickDefaultSeason(s) }
+                                onPick: { s in pickDefaultSeason(s) },
+                                idSlug: "default"
                             )
                         }
                         if let phase = targetDatePhase {
@@ -96,12 +117,22 @@ struct SeasonsEditorSheet: View {
     /// Which phase the date row serves, or nil when nothing counts down.
     /// The planner phase wins (off-/pre-season read the date as the season
     /// opener, event prep as the peak); otherwise any sport in event prep
-    /// keeps the row visible, as it did before off-/pre-season joined.
+    /// keeps the row visible, as it did before off-/pre-season joined. A
+    /// sport with season months ignores its manual entry, so only sports
+    /// without months count here. With months on the primary sport the
+    /// timeline turns the date into event prep, and event prep can no longer
+    /// be picked by hand, so the row always shows.
     private var targetDatePhase: SeasonPhase? {
-        let planner = store.memory.seasonForPlanner
+        let mem = store.memory
+        if let primary = mem.primarySport, mem.seasonMonthsBySport[primary] != nil {
+            return .eventPrep
+        }
+        let planner = mem.seasonForPlanner
         if planner.countsDownToTarget { return planner }
-        if store.memory.defaultSeason == .eventPrep
-            || store.memory.seasonsBySport.values.contains(.eventPrep) { return .eventPrep }
+        let manualEventPrep = mem.seasonsBySport.contains {
+            $0.value == .eventPrep && mem.seasonMonthsBySport[$0.key] == nil
+        }
+        if mem.defaultSeason == .eventPrep || manualEventPrep { return .eventPrep }
         return nil
     }
 
@@ -146,13 +177,14 @@ struct SeasonsEditorSheet: View {
         }
     }
 
-    private func seasonChips(selected: SeasonPhase, onPick: @escaping (SeasonPhase) -> Void) -> some View {
+    private func seasonChips(selected: SeasonPhase, onPick: @escaping (SeasonPhase) -> Void, idSlug: String) -> some View {
         WrappingFlow(spacing: 6) {
             ForEach(SeasonPhase.allCases) { phase in
                 OnboardingChip(
                     label: phase.label,
                     selected: selected == phase,
-                    action: { onPick(phase) }
+                    action: { onPick(phase) },
+                    a11yId: "season-chip-\(idSlug)-\(phase.rawValue)"
                 )
             }
         }

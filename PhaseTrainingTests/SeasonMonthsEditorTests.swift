@@ -1,0 +1,96 @@
+import XCTest
+@testable import PhaseTraining
+
+/// Program quality 4.1: the editing seams behind the season months picker.
+final class SeasonMonthsEditorTests: XCTestCase {
+
+    private var cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        c.locale = Locale(identifier: "en_US")
+        return c
+    }()
+
+    private let ski = Sport.catalog.first { $0.slug == "alpine-skiing" }!
+    private let climbing = Sport.catalog.first { $0.slug == "climbing" }!
+    private let winter = SeasonMonths(startMonth: 12, endMonth: 3)
+
+    private func d(_ y: Int, _ m: Int, _ day: Int) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: day))!
+    }
+
+    private func skier() -> TrainingMemory {
+        var mem = TrainingMemory()
+        mem.sports = [ski, climbing]
+        mem.primarySport = ski
+        mem.seasonsBySport = [ski: .eventPrep]
+        mem.defaultSeason = .maintenance
+        return mem
+    }
+
+    func test_setThenRead() {
+        var mem = skier()
+        mem.setSeasonMonths(winter, for: ski, on: d(2027, 1, 15), calendar: cal)
+        XCTAssertEqual(mem.seasonMonthsBySport[ski], winter)
+        XCTAssertEqual(mem.season(for: ski, on: d(2027, 1, 15), calendar: cal), .inSeason)
+    }
+
+    func test_decToMarWraps() {
+        var mem = skier()
+        mem.setSeasonMonths(winter, for: ski, on: d(2027, 1, 15), calendar: cal)
+        XCTAssertEqual(mem.season(for: ski, on: d(2027, 1, 15), calendar: cal), .inSeason)
+        XCTAssertEqual(mem.season(for: ski, on: d(2027, 7, 1), calendar: cal), .offSeason)
+    }
+
+    func test_clearRestoresManualPhase() {
+        var mem = skier()
+        mem.setSeasonMonths(winter, for: ski, on: d(2027, 1, 15), calendar: cal)
+        mem.setSeasonMonths(nil, for: ski, on: d(2027, 1, 15), calendar: cal)
+        XCTAssertNil(mem.seasonMonthsBySport[ski])
+        XCTAssertEqual(mem.seasonsBySport[ski], .eventPrep)
+        XCTAssertEqual(mem.season(for: ski, on: d(2027, 1, 15), calendar: cal), .eventPrep)
+    }
+
+    func test_phaseStartedAt_stampedWhenPlannerPhaseChanges() {
+        var mem = skier()
+        let now = d(2027, 7, 1)
+        mem.setSeasonMonths(winter, for: ski, on: now, calendar: cal)
+        XCTAssertEqual(mem.phaseStartedAt, now, "event prep became off-season")
+    }
+
+    func test_phaseStartedAt_untouchedWhenPhaseUnchanged() {
+        var mem = skier()
+        mem.seasonsBySport[ski] = .inSeason
+        let before = d(2020, 1, 1)
+        mem.phaseStartedAt = before
+        mem.setSeasonMonths(winter, for: ski, on: d(2027, 1, 15), calendar: cal)
+        XCTAssertEqual(mem.phaseStartedAt, before, "in-season stays in-season")
+    }
+
+    func test_phaseStartedAt_untouchedForSecondarySport() {
+        var mem = skier()
+        let before = d(2020, 1, 1)
+        mem.phaseStartedAt = before
+        mem.setSeasonMonths(winter, for: climbing, on: d(2027, 7, 1), calendar: cal)
+        XCTAssertEqual(mem.phaseStartedAt, before)
+        XCTAssertEqual(mem.seasonMonthsBySport[climbing], winter)
+    }
+
+    func test_removeSport_dropsEntriesAndRepointsPrimary() {
+        var mem = skier()
+        mem.seasonsBySport[climbing] = .inSeason
+        mem.seasonMonthsBySport = [ski: winter, climbing: winter]
+        mem.removeSport(ski)
+        XCTAssertEqual(mem.sports, [climbing])
+        XCTAssertEqual(mem.primarySport, climbing)
+        XCTAssertNil(mem.seasonsBySport[ski])
+        XCTAssertNil(mem.seasonMonthsBySport[ski])
+        XCTAssertEqual(mem.seasonMonthsBySport[climbing], winter)
+    }
+
+    func test_label() {
+        XCTAssertEqual(winter.label(calendar: cal), "Dec to Mar")
+        XCTAssertEqual(SeasonMonths(startMonth: 7, endMonth: 7).label(calendar: cal), "Jul")
+        XCTAssertEqual(SeasonMonths(startMonth: 0, endMonth: 14).label(calendar: cal), "Jan to Dec")
+    }
+}
