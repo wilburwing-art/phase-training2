@@ -100,7 +100,10 @@ struct YearCalendarCard: View {
                 .offset(x: model.todayFraction * width - 2)
                 ForEach(Array(model.monthStarts.enumerated()), id: \.offset) { _, monthStart in
                     Text(monthInitial(monthStart, model: model))
-                        .font(Font.custom("Inter-Regular", fixedSize: 10))
+                        .font(.scaled("Inter-Regular", size: 10))
+                        // Twelve initials share the card's width, so growth stops
+                        // before they collide. The rows below carry the dates.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(Color.ink3)
                         .fixedSize()
                         .offset(x: model.fraction(of: monthStart) * width + 1,
