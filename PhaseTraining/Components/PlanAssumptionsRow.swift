@@ -113,9 +113,17 @@ struct ProfileFieldEditorHost: View {
         case .equipment:    EquipmentEditorSheet().environmentObject(store)
         case .experience:   ExperienceEditorSheet().environmentObject(store)
         case .availability: AvailabilityEditorSheet().environmentObject(store)
-        case .goal:         GoalEditorSheet().environmentObject(store)
+        case .goal:         goalSheet
         case .history:      PastWorkoutsSheet().environmentObject(store)
         }
+    }
+
+    /// The phase the planner trains in, with its dates from the year calendar.
+    private var goalSheet: some View {
+        let phase = store.memory.seasonForPlanner
+        let calendar = YearCalendarModel(memory: store.memory, arc: [], today: Date())
+        return PhaseSheet(phase: phase, dateLine: PhaseSheetModel.dateLine(for: phase, in: calendar))
+            .environmentObject(store)
     }
 }
 

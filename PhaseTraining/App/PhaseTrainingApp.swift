@@ -505,13 +505,18 @@ struct PhaseTrainingApp: App {
 
     /// Write memory directly (key + encoder mirror MemoryStore), leaving
     /// `onboardedAt` nil so PlanStore's auto-regen stays gated off.
+    /// The memory an earlier seed wrote, else a fresh one.
+    private static func seededMemory() -> TrainingMemory {
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .secondsSince1970
+        return UserDefaults.standard.data(forKey: "pt_training_memory")
+            .flatMap { try? dec.decode(TrainingMemory.self, from: $0) } ?? TrainingMemory()
+    }
+
     /// --seed-season-countdown: see the launch-arg comment. Reads whatever
     /// memory an earlier seed wrote so the sport is not duplicated here.
     private static func seedSeasonCountdown() {
-        let dec = JSONDecoder()
-        dec.dateDecodingStrategy = .secondsSince1970
-        var m = UserDefaults.standard.data(forKey: "pt_training_memory")
-            .flatMap { try? dec.decode(TrainingMemory.self, from: $0) } ?? TrainingMemory()
+        var m = seededMemory()
         if let sport = m.primarySport {
             m.seasonsBySport[sport] = .preSeason
         } else {
@@ -562,7 +567,8 @@ struct PhaseTrainingApp: App {
         })
     }
 
-    /// --seed-progress-demo: a populated Progress tab.
+    /// --seed-progress-demo: a populated Progress tab. Keeps the memory an
+    /// earlier seed wrote (a primary sport from --seed-ski-primary).
     ///
     /// Writes seven saved sessions (one 100 days back, six across the last five weeks) with progressing
     /// weights (so sessions/wk, volume/wk, top exercises, PR feed and recent
@@ -590,7 +596,7 @@ struct PhaseTrainingApp: App {
             UserDefaults.standard.removeObject(forKey: "pt_sessions_migrated_v1")
         }
 
-        var memory = TrainingMemory()
+        var memory = seededMemory()
         memory.liftDaysPerWeek = 3
         memory.gender = .male
         memory.weightKg = BodyMetrics.lbToKg(180)

@@ -112,6 +112,56 @@ final class ProgressScreenUITests: XCTestCase {
                       "the button should open the Seasons sheet" + elementDump(app))
     }
 
+    /// Program quality 4.3: a block row on the year card opens the phase
+    /// sheet, a focus pick there lands on the row after Done.
+    func test_progressTab_yearCalendarBlockOpensPhaseSheetAndPicksFocus() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset",
+                                "--seed-progress-demo", "--seed-ski-primary"]
+        app.launch()
+        openProgress(in: app)
+
+        let edit = app.buttons["year-calendar-edit-months"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the card should offer the Seasons editor")
+        edit.tap()
+        pickMonth(app, menu: "season-months-start-alpine-skiing", month: "December")
+        pickMonth(app, menu: "season-months-end-alpine-skiing", month: "March")
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 4), "the Seasons sheet should have Done")
+        done.tap()
+
+        let offSeason = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Off-season'")).firstMatch
+        XCTAssertTrue(scrollTo(offSeason, in: app), "an Off-season row should list" + elementDump(app))
+        offSeason.tap()
+
+        let size = app.buttons["goal-size"]
+        XCTAssertTrue(size.waitForExistence(timeout: 6), "the phase sheet should offer Muscle size" + elementDump(app))
+        XCTAssertTrue(app.staticTexts["WHAT IT BUILDS"].exists)
+        size.tap()
+        let open = XCTAttachment(screenshot: app.screenshot())
+        open.name = "phase-sheet-open"
+        open.lifetime = .keepAlways
+        add(open)
+
+        app.buttons["Done"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Off-season'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 6))
+        XCTAssertTrue(row.label.contains("Muscle size focus"), "row label was: \(row.label)")
+        let after = XCTAttachment(screenshot: app.screenshot())
+        after.name = "year-calendar-after-pick"
+        after.lifetime = .keepAlways
+        add(after)
+    }
+
+    private func pickMonth(_ app: XCUIApplication, menu id: String, month: String) {
+        let menu = app.buttons[id]
+        XCTAssertTrue(menu.waitForExistence(timeout: 6), "'\(id)' should appear")
+        menu.tap()
+        let item = app.buttons[month]
+        XCTAssertTrue(item.waitForExistence(timeout: 4), "'\(month)' should be in the menu")
+        item.tap()
+    }
+
     func test_progressTab_volumeCardShowsVolumeNotSetsWhenWeightsLogged() throws {
         // The card swaps its title AND its series when no weights exist. The
         // seed logs weights, so it must be the volume form.

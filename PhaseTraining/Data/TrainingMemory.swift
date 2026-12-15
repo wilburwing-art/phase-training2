@@ -490,6 +490,14 @@ extension TrainingMemory {
         focusByPhase[phase] = goal == .sportPerformance ? nil : goal
     }
 
+    /// The user's pick from the phase sheet. The Week chip and the setup
+    /// checklist track the current phase's focus, so only a pick for that
+    /// phase marks the goal as stated.
+    mutating func pickFocus(_ goal: TrainingGoal, for phase: SeasonPhase) {
+        setFocus(goal, for: phase)
+        if phase == seasonForPlanner { markStated(.goal) }
+    }
+
     /// Days until the configured peak date (.eventPrep). Negative when the
     /// peak has passed; nil when no peak is set. The badge uses this to
     /// render "T-21d to peak" instead of just the phase label.

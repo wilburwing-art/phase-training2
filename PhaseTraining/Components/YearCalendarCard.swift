@@ -1,6 +1,7 @@
 // YearCalendarCard.swift: "Your year" on Progress. The next twelve months as
 // one strip of phase blocks with the planned deload weeks under it, then one
-// row per block naming the phase, its focus and its dates. Color never
+// row per block naming the phase, its focus and its dates. A block, in the
+// strip or the list, opens the phase sheet. Color never
 // stands alone: every swatch in the strip is repeated beside its row.
 //
 // Reads the primary sport's season months from MemoryStore and the deload
@@ -13,6 +14,15 @@ struct YearCalendarCard: View {
     @EnvironmentObject private var memoryStore: MemoryStore
     @EnvironmentObject private var planStore: PlanStore
     @State private var presentingEditor = false
+    @State private var phaseSheet: PhaseSheetItem?
+
+    /// The block a sheet was opened for. Holds the phase and its date line,
+    /// not the block index, which moves when the months change.
+    private struct PhaseSheetItem: Identifiable {
+        let phase: SeasonPhase
+        let dateLine: String
+        var id: String { phase.rawValue }
+    }
 
     private static let barHeight: CGFloat = 22
     private static let laneHeight: CGFloat = 8
@@ -52,6 +62,9 @@ struct YearCalendarCard: View {
         .sheet(isPresented: $presentingEditor) {
             SeasonsEditorSheet().environmentObject(memoryStore)
         }
+        .sheet(item: $phaseSheet) { item in
+            PhaseSheet(phase: item.phase, dateLine: item.dateLine).environmentObject(memoryStore)
+        }
     }
 
     // MARK: - Title
@@ -83,14 +96,18 @@ struct YearCalendarCard: View {
                 ForEach(Array(model.blocks.enumerated()), id: \.offset) { _, block in
                     let x = model.fraction(of: block.start) * width
                     let w = (model.fraction(of: block.end) - model.fraction(of: block.start)) * width
-                    swatch(block.phase, radius: 4)
-                        .frame(width: max(w - 2, 1), height: Self.barHeight)
-                        .offset(x: x)
+                    Button { open(block, in: model) } label: {
+                        swatch(block.phase, radius: 4)
+                            .frame(width: max(w - 2, 1), height: Self.barHeight)
+                    }
+                    .buttonStyle(.plain)
+                    .offset(x: x)
                 }
                 ForEach(Array(model.deloadWeekStarts.enumerated()), id: \.offset) { _, weekStart in
                     let x = model.fraction(of: weekStart) * width
                     deloadMark
                         .offset(x: x, y: laneTop)
+                        .allowsHitTesting(false)
                 }
                 ZStack {
                     Rectangle().fill(Color.bg).frame(width: 4)
@@ -98,6 +115,7 @@ struct YearCalendarCard: View {
                 }
                 .frame(height: lineHeight)
                 .offset(x: model.todayFraction * width - 2)
+                .allowsHitTesting(false)
                 ForEach(Array(model.monthStarts.enumerated()), id: \.offset) { _, monthStart in
                     Text(monthInitial(monthStart, model: model))
                         .font(.scaled("Inter-Regular", size: 10))
@@ -108,6 +126,7 @@ struct YearCalendarCard: View {
                         .fixedSize()
                         .offset(x: model.fraction(of: monthStart) * width + 1,
                                 y: lineHeight + 6)
+                        .allowsHitTesting(false)
                 }
             }
             .frame(width: width, height: geo.size.height, alignment: .topLeading)
@@ -141,38 +160,52 @@ struct YearCalendarCard: View {
 
     // MARK: - Rows
 
+    private func open(_ block: YearCalendarModel.Block, in model: YearCalendarModel) {
+        phaseSheet = PhaseSheetItem(phase: block.phase, dateLine: model.dateLine(for: block))
+    }
+
     private func blockRow(_ block: YearCalendarModel.Block, index: Int,
                           model: YearCalendarModel) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            swatch(block.phase, radius: 3)
-                .frame(width: 14, height: 14)
-                .padding(.top, 3)
-            VStack(alignment: .leading, spacing: 2) {
-                (Text(block.phase.compactLabel).foregroundStyle(Color.ink)
-                    + Text("  \(block.focus.label)").foregroundStyle(Color.ink2))
-                    .styled(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(model.dateLine(for: block))
-                    .styled(.body)
-                    .foregroundStyle(Color.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
+        Button { open(block, in: model) } label: {
+            HStack(alignment: .top, spacing: 10) {
+                swatch(block.phase, radius: 3)
+                    .frame(width: 14, height: 14)
+                    .padding(.top, 3)
+                VStack(alignment: .leading, spacing: 2) {
+                    (Text(block.phase.compactLabel).foregroundStyle(Color.ink)
+                        + Text("  \(block.focus.label)").foregroundStyle(Color.ink2))
+                        .styled(.body)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(model.dateLine(for: block))
+                        .styled(.body)
+                        .foregroundStyle(Color.ink2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                if block.isCurrent {
+                    Text("NOW")
+                        .styled(.micro)
+                        .foregroundStyle(Color.accentInk)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.accent)
+                        .clipShape(Capsule())
+                        .padding(.top, 2)
+                }
+                Image(systemName: "chevron.right")
+                    .scaledSystemFont(10, weight: .semibold)
+                    .foregroundStyle(Color.ink3)
+                    .padding(.top, 5)
             }
-            Spacer(minLength: 4)
-            if block.isCurrent {
-                Text("NOW")
-                    .styled(.micro)
-                    .foregroundStyle(Color.accentInk)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.accent)
-                    .clipShape(Capsule())
-                    .padding(.top, 2)
-            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .accessibilityElement(children: .ignore)
+        .buttonStyle(.plain)
         .accessibilityLabel(model.accessibilityLabel(for: block))
+        .accessibilityHint("Opens the phase and its focus")
         .accessibilityIdentifier("year-calendar-block-\(index)")
     }
 
