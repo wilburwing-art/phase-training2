@@ -4,7 +4,9 @@
 // progress (sessions, volume, strength vs your own earlier best) reads
 // before body weight and composition, which research on adherence puts
 // closest to dropout when they lead:
-//   0. Season badge — phase + mesocycle state.
+//   0. Your year    — twelve months of season phases and planned deload
+//                     weeks (Components/YearCalendarCard.swift), above the
+//                     "This week" group because a year is not this week.
 //   1. Heatmap      — a month of day cells shaded by minutes trained; tap a
 //                     day to open its session.
 //   2. Soreness pill, then the stat strip — this week vs. target, weekly-
@@ -192,6 +194,12 @@ struct ProgressScreen: View {
             || !memoryStore.memory.maxHangTests.isEmpty
             || !memoryStore.memory.skiReadinessTests.isEmpty
             || (skiSeasonSummary?.days ?? 0) > 0
+            || hasSeasonMonths
+    }
+
+    private var hasSeasonMonths: Bool {
+        guard let sport = memoryStore.memory.primarySport else { return false }
+        return memoryStore.memory.seasonMonthsBySport[sport] != nil
     }
 
     /// History from the header row, since "See all sessions" sits near the
@@ -230,11 +238,11 @@ struct ProgressScreen: View {
                 )
                 .overlay(alignment: .topTrailing) { historyHeaderButton }
                 .padding(.horizontal, -20)
+                YearCalendarCard()
                 // Fixed groups, in this order (gap 2026-12 3.1, Phase 0 #1).
                 // Each group keeps at least one card that always renders, so
                 // no header stands alone.
                 cardGroup("This week", id: "this-week") {
-                    SeasonPhaseBadge(style: .full, surface: "progress")
                     statStrip
                     if !sessions.isEmpty {
                         heatmapCard

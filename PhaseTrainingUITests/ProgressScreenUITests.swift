@@ -83,6 +83,35 @@ final class ProgressScreenUITests: XCTestCase {
         }
     }
 
+    /// Program quality 4.2: "Your year" is the first card, above the "This
+    /// week" header, and its button opens the Seasons sheet.
+    func test_progressTab_yearCalendarCardLeadsAndOpensSeasons() throws {
+        let app = launch(seed: "--seed-progress-demo")
+        openProgress(in: app)
+
+        let card = app.descendants(matching: .any)["year-calendar-card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5),
+                      "the year calendar card should render" + elementDump(app))
+        let block = app.descendants(matching: .any)["year-calendar-block-0"]
+        XCTAssertTrue(block.exists, "the card should list its first block" + elementDump(app))
+        let thisWeek = app.staticTexts["progress-group-this-week"]
+        XCTAssertTrue(thisWeek.exists)
+        XCTAssertLessThan(block.frame.minY, thisWeek.frame.minY,
+                          "the year sits above the This week group")
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "year-calendar-no-sport"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        let edit = app.buttons["year-calendar-edit-months"]
+        XCTAssertTrue(edit.exists, "the card should offer the Seasons editor")
+        XCTAssertEqual(edit.label, "Set your season phase", "the seed has no primary sport")
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Seasons"].waitForExistence(timeout: 5),
+                      "the button should open the Seasons sheet" + elementDump(app))
+    }
+
     func test_progressTab_volumeCardShowsVolumeNotSetsWhenWeightsLogged() throws {
         // The card swaps its title AND its series when no weights exist. The
         // seed logs weights, so it must be the volume form.

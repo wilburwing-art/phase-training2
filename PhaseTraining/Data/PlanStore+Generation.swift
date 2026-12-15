@@ -59,15 +59,26 @@ extension PlanStore {
                                            to: cal.startOfDay(for: weekStart)).weekOfYear ?? 0
             if since >= 1 { streak = min(streak, since - 1) }
         }
-        let ahead = PlanArc.project(
+        let ahead = projectedArc(weeks: 2, today: today)
+        return .build(week: streak + 1, deloadNext: ahead.count > 1 && ahead[1].deloadWeek)
+    }
+
+    /// The arc for `weeks` weeks from the one holding `today`, as
+    /// `PlanArc.project` resolves it from the stored last deload, this week's
+    /// stored choice and tone. Entry `i` is the week `i * 7` days after
+    /// `today.startOfTrainingWeek()`. Empty when sessionStore isn't wired.
+    func projectedArc(weeks: Int, today: Date = Date()) -> [ArcWeek] {
+        guard let sessionStore else { return [] }
+        let lastDeload = (defaults.object(forKey: Self.lastDeloadWeekKey) as? Double)
+            .map { Date(timeIntervalSince1970: $0) }
+        return PlanArc.project(
             snapshots: pastPlans,
             sessions: sessionStore.savedSessions,
-            from: weekStart,
+            from: today.startOfTrainingWeek(),
             lastDeloadWeekStart: lastDeload,
             currentChoice: overrides.arcDeload,
             tones: [overrides.weekTone],
-            weeks: 2)
-        return .build(week: streak + 1, deloadNext: ahead.count > 1 && ahead[1].deloadWeek)
+            weeks: weeks)
     }
 
     /// The week after `today`'s, as the arc projects it (program quality

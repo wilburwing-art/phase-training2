@@ -301,7 +301,7 @@ struct WeekScreen: View {
                     .styled(.micro)
                     .foregroundStyle(Color.accent)
                 Spacer(minLength: 4)
-                SeasonPhaseBadge(style: .compact, surface: "week")
+                SeasonPhaseBadge(surface: "week")
                 Button { exportCalendar(plan) } label: {
                     Image(systemName: "calendar.badge.clock")
                         .scaledSystemFont(ScreenScale.scaled(13), weight: .semibold)
