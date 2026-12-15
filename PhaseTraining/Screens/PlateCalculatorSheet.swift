@@ -9,8 +9,8 @@
 // 2.5/1.25) when the user's `usesImperial` is false. Bar weight defaults to
 // 45 lb / 20 kg respectively.
 //
-// Storage: the last-used bar weight persists via @AppStorage so a specialty
-// bar (e.g. 55 lb) survives re-opens. Target resets every open.
+// Storage: the last-used bar weight persists per unit (`PlateBar`) so a
+// specialty bar (e.g. 55 lb) survives re-opens. Target resets every open.
 
 import SwiftUI
 
@@ -28,10 +28,6 @@ struct PlateCalculatorSheet: View {
     @State private var barText: String = ""
     @State private var imperial: Bool = true
     @FocusState private var targetFocused: Bool
-
-    /// Last-used bar weight text, persisted across opens so a non-standard
-    /// bar doesn't need re-entering every time.
-    @AppStorage("plateCalculator.barText") private var savedBarText: String = ""
 
     var body: some View {
         NavigationStack {
@@ -68,12 +64,11 @@ struct PlateCalculatorSheet: View {
         .presentationBackground(Color.bg)
         .preferredColorScheme(.dark)
         .onAppear {
+            PlateBar.migrateLegacy(lifterImperial: memory.memory.usesImperial)
             imperial = initialImperial ?? memory.memory.usesImperial
             if targetText.isEmpty { targetText = initialTarget }
             if barText.isEmpty {
-                barText = savedBarText.isEmpty
-                    ? String(format: "%g", defaultBarWeight)
-                    : savedBarText
+                barText = PlateBar.text(imperial: imperial)
             }
             // From Log the target arrives filled; the keyboard would cover the
             // plate breakdown the user opened the sheet to read.
@@ -83,7 +78,7 @@ struct PlateCalculatorSheet: View {
             // Persist only parseable values so a half-typed entry doesn't
             // come back on the next open.
             if BodyMetrics.parseDecimalInput(newValue) != nil {
-                savedBarText = newValue
+                PlateBar.save(newValue, imperial: imperial)
             }
         }
     }
@@ -92,8 +87,8 @@ struct PlateCalculatorSheet: View {
 
     private var unitToggle: some View {
         HStack(spacing: 0) {
-            unitPill(label: "LB", selected: imperial) { imperial = true }
-            unitPill(label: "KG", selected: !imperial) { imperial = false }
+            unitPill(label: "LB", selected: imperial) { setUnit(imperial: true) }
+            unitPill(label: "KG", selected: !imperial) { setUnit(imperial: false) }
         }
         .frame(maxWidth: 160)
         .background(Color.surface)
@@ -102,6 +97,13 @@ struct PlateCalculatorSheet: View {
                 .stroke(Color.lineStrong, lineWidth: 0.5)
         )
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// Switches unit and loads that unit's bar.
+    private func setUnit(imperial newValue: Bool) {
+        guard newValue != imperial else { return }
+        imperial = newValue
+        barText = PlateBar.text(imperial: newValue)
     }
 
     private func unitPill(label: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -342,7 +344,7 @@ struct PlateCalculatorSheet: View {
     // MARK: - Math
 
     private var availablePlates: [Double] { PlateMath.standardPlates(imperial: imperial) }
-    private var defaultBarWeight: Double { imperial ? 45 : 20 }
+    private var defaultBarWeight: Double { PlateBar.defaultWeight(imperial: imperial) }
     private var defaultTarget: Double { imperial ? 135 : 60 }
     private var unitSuffix: String { imperial ? "lb" : "kg" }
 
