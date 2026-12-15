@@ -41,16 +41,18 @@ final class SessionPrefillFromHistoryTests: XCTestCase {
     func test_importedOnly_fillsTheHistoryLoad() throws {
         let s = store(imported: try squatImports())
         let session = s.createSession(from: template("Back Squat", reps: 5))
-        // 100 kg x 5 = 220.46 lb; mapped to 5 reps and snapped down -> 220.
-        XCTAssertEqual(session.exercises[0].sets.map(\.weight), ["220", "220", "220"])
+        // 100 kg x 5 = 220.46 lb (inside the 4-week grace, no discount); the
+        // pill's step up x1.025 = 226.0 -> 225 on the 5 lb compound grid.
+        XCTAssertEqual(session.exercises[0].sets.map(\.weight), ["225", "225", "225"])
         XCTAssertEqual(session.exercises[0].sets.map(\.reps), ["5", "5", "5"])
     }
 
     func test_bigRepChange_remapsTheLoad_andUsesTodaysReps() {
         let s = store(saved: [savedSquat("185", reps: "10")])
         let session = s.createSession(from: template("Back Squat", reps: 5))
-        // 185 x 10 -> e1RM 246.7 -> 211.4 at 5 reps -> 210.
-        XCTAssertEqual(session.exercises[0].sets.first?.weight, "210")
+        // 185 x 10 -> e1RM 246.7 -> 211.4 at 5 reps; hit last time, so
+        // x1.025 = 216.7 -> 215.
+        XCTAssertEqual(session.exercises[0].sets.first?.weight, "215")
         XCTAssertEqual(session.exercises[0].sets.first?.reps, "5")
     }
 

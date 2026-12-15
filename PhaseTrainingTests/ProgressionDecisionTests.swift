@@ -39,15 +39,16 @@ final class ProgressionDecisionTests: XCTestCase {
         XCTAssertEqual(ProgressionDecision.decide(prior: prior, last: last(200, 0, target: 0)), .stepUp)
     }
 
-    func test_targetLb_appliesTheDecision() {
-        let up   = WorkoutGenerator.targetLb(priorWeight: 200, priorReps: 5, prescribedReps: "8", decision: .stepUp)
-        let hold = WorkoutGenerator.targetLb(priorWeight: 200, priorReps: 5, prescribedReps: "8", decision: .hold)
-        let down = WorkoutGenerator.targetLb(priorWeight: 200, priorReps: 5, prescribedReps: "8", decision: .stepDown)
-        XCTAssertGreaterThan(up, hold)
-        XCTAssertGreaterThan(hold, down)
-        for v in [up, hold, down] {
-            XCTAssertEqual(v.truncatingRemainder(dividingBy: 2.5), 0, "loads land on a 2.5-lb plate step")
+    func test_loadRule_appliesTheDecision() {
+        // 200x5 -> e1RM 233.3 -> 184.2 for 8 reps. Up x1.025 = 188.8 -> 190,
+        // hold 184.2 -> 185, down x0.95 = 175.0 -> 175 (2.5 lb isolation grid).
+        func target(_ l: LastAttempt) -> LoadRule.Target? {
+            LoadRule.target(prior: prior, last: l, adjustment: .neutral, targetReps: 8,
+                            exerciseName: "Lateral Raise", typicalStepLb: nil, unit: "lb")
         }
+        XCTAssertEqual(target(last(200, 5)), .load(value: 190, decision: .stepUp))
+        XCTAssertEqual(target(last(200, 4)), .load(value: 185, decision: .hold))
+        XCTAssertEqual(target(last(200, 3)), .load(value: 175, decision: .stepDown))
     }
 
     func test_buildLastAttempt_takesHeaviestWorkingSetOfMostRecentSession() {

@@ -153,19 +153,20 @@ final class WorkoutGeneratorTests: XCTestCase {
 
     // MARK: - Progressive overload step-up
 
-    /// Pins steppedTargetLb: 2.5% snapped to the nearest 2.5 lb, floored at
-    /// the prior weight. The pre-fix 5-lb grid zeroed the step for every
-    /// working weight <= 100 lb (e.g. 95 -> 95), so progression silently
-    /// stalled for all light/dumbbell/beginner loads.
-    func test_steppedTargetLb_progressesMidLoadsNotMicroLoads() {
-        XCTAssertEqual(WorkoutGenerator.steppedTargetLb(priorWeightLb: 65), 67.5, accuracy: 0.001)
-        XCTAssertEqual(WorkoutGenerator.steppedTargetLb(priorWeightLb: 95), 97.5, accuracy: 0.001)
-        XCTAssertEqual(WorkoutGenerator.steppedTargetLb(priorWeightLb: 135), 137.5, accuracy: 0.001)
-        XCTAssertEqual(WorkoutGenerator.steppedTargetLb(priorWeightLb: 225), 230, accuracy: 0.001)
-        // Never below last week's weight.
-        XCTAssertGreaterThanOrEqual(WorkoutGenerator.steppedTargetLb(priorWeightLb: 185), 185)
-        // Sub-~50 lb intentionally no-ops — can't micro-load below a plate.
-        XCTAssertEqual(WorkoutGenerator.steppedTargetLb(priorWeightLb: 30), 30, accuracy: 0.001)
+    /// The step-up with no rep mapping (non-numeric band): prior x1.025 on
+    /// the 2.5 lb isolation grid, never below the prior. Light loads still
+    /// progress (95 -> 97.5); under ~50 lb the step rounds away (30 -> 30).
+    func test_loadRule_stepUpProgressesMidLoadsNotMicroLoads() {
+        func up(_ w: Double) -> LoadRule.Target? {
+            LoadRule.target(prior: PriorBest(weight: w, reps: 5, date: Date()), last: nil,
+                            adjustment: .neutral, targetReps: nil, exerciseName: "Lateral Raise",
+                            typicalStepLb: nil, unit: "lb")
+        }
+        XCTAssertEqual(up(65), .load(value: 67.5, decision: .stepUp))    // 66.6
+        XCTAssertEqual(up(95), .load(value: 97.5, decision: .stepUp))    // 97.4
+        XCTAssertEqual(up(135), .load(value: 137.5, decision: .stepUp))  // 138.4
+        XCTAssertEqual(up(225), .load(value: 230, decision: .stepUp))    // 230.6
+        XCTAssertEqual(up(30), .load(value: 30, decision: .stepUp))      // 30.75
     }
 
     /// T2.1 — bodyweight movements (priorBest.weight == 0) progress by REPS, not
@@ -192,18 +193,18 @@ final class WorkoutGeneratorTests: XCTestCase {
     /// priorBest is the heaviest set at ANY rep count, so the target load must
     /// be mapped to the prescribed rep band — otherwise a 3-rep max is shown as
     /// the target for a 12-rep set (the old rep-blind bug, "target 230" for 6-12).
-    func test_progressiveTargetLb_mapsPriorBestToPrescribedReps() {
-        // 225×3 top set → e1RM ~248 → ~195 lb for a 6-12 set (not 230).
-        XCTAssertEqual(
-            WorkoutGenerator.progressiveTargetLb(priorWeight: 225, priorReps: 3, prescribedReps: "6-12")!,
-            195, accuracy: 0.001)
-        // Lighter, higher-rep history → heavier target for fewer reps.
-        XCTAssertEqual(
-            WorkoutGenerator.progressiveTargetLb(priorWeight: 100, priorReps: 10, prescribedReps: "5")!,
-            117.5, accuracy: 0.001)
-        // Non-numeric bands fall back (caller uses raw stepped prior weight).
-        XCTAssertNil(WorkoutGenerator.progressiveTargetLb(priorWeight: 225, priorReps: 3, prescribedReps: "AMRAP"))
-        XCTAssertNil(WorkoutGenerator.progressiveTargetLb(priorWeight: 100, priorReps: 5, prescribedReps: "30s hold"))
+    func test_loadRule_mapsPriorBestToTargetReps() {
+        func up(_ w: Double, _ r: Int, _ target: Int?) -> LoadRule.Target? {
+            LoadRule.target(prior: PriorBest(weight: w, reps: r, date: Date()), last: nil,
+                            adjustment: .neutral, targetReps: target, exerciseName: "Lateral Raise",
+                            typicalStepLb: nil, unit: "lb")
+        }
+        // 225x3 -> e1RM 247.5 -> 190.4 for 9 reps (6-12) -> x1.025 = 195.1 -> 195.
+        XCTAssertEqual(up(225, 3, WorkoutGenerator.repBandMidpoint("6-12")), .load(value: 195, decision: .stepUp))
+        // 100x10 -> e1RM 133.3 -> 114.3 for 5 -> x1.025 = 117.1 -> 117.5.
+        XCTAssertEqual(up(100, 10, 5), .load(value: 117.5, decision: .stepUp))
+        // No numeric band: the prior weight itself, stepped (225 -> 230).
+        XCTAssertEqual(up(225, 3, WorkoutGenerator.repBandMidpoint("AMRAP")), .load(value: 230, decision: .stepUp))
     }
 
     func test_repBandMidpoint_parsesBands() {

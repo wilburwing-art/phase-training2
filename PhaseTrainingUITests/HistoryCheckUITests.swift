@@ -1,7 +1,7 @@
 import XCTest
 
 /// A 900 lb typo among 225 lb imported squats: History check lists it, and
-/// the "from history" suggestion stays at 225.
+/// the "from history" suggestion steps up from 225 (230.6 -> 230), not 900.
 final class HistoryCheckUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -15,7 +15,7 @@ final class HistoryCheckUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 8))
 
-        let pill = app.staticTexts["SUGGESTED · 225 lbs · from history"]
+        let pill = app.staticTexts["SUGGESTED · 230 lbs · from history"]
         var swipes = 0
         while !(pill.exists && pill.isHittable) && swipes < 8 { app.swipeUp(); swipes += 1 }
         XCTAssertTrue(pill.exists, "the 900 lb typo must not lift the suggestion")

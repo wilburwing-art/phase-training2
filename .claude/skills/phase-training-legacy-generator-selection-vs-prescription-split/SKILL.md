@@ -17,7 +17,7 @@ and the legacy row prescriber with its focus bias, RPE/tempo hints and beginner 
   `SportSeasonGenerator.prescribeRefresh`, the season engine's own `prescribe`, so a refreshed
   custom day and a planned day agree for the same athlete.
 - `WorkoutGenerator+Prescription.swift`: `progressiveOverloadHint` and the target-weight math
-  (`targetLb`, `repBandMidpoint`, `steppedTargetLb`). Reads `GeneratorContext.priorBest`.
+  (`LoadRule.target`, `repBandMidpoint`). Reads `GeneratorContext.priorBest`.
 - `WorkoutGenerator.swift`: `isMuscleSoreForExercise`, `capRPE`, the `WorkoutFocus` enum and
   `.lift()` (used by the season engine, Planner, PlanStore and the LLM path), and the thin
   `generateLift` / `generateConsolidated` season dispatchers.

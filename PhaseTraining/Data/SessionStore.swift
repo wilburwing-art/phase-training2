@@ -378,8 +378,23 @@ final class SessionStore: ObservableObject {
         return best
     }
 
-    func provenStrength(forExerciseNamed name: String) -> PriorBest? {
-        historyProfile.profile(forExerciseNamed: name)?.estimate
+    /// The saved session a row's `prevSets` were carried from: the newest
+    /// saved exercise with this name and exactly these sets. Its target reps
+    /// are what the plan note's `LastAttempt` reads, so the suggestion pill
+    /// judges last session against what last session asked. Nil when the
+    /// sets are empty or no saved row matches.
+    func previousSession(forExerciseNamed name: String,
+                         prevSets: [LoggedSet]) -> ProgressionSuggestion.PreviousSession? {
+        guard !prevSets.isEmpty else { return nil }
+        let key = name.lowercased()
+        var found: ProgressionSuggestion.PreviousSession?
+        for session in savedSessions where session.startTime > (found?.date ?? .distantPast) {
+            guard let ex = session.exercises.first(where: {
+                $0.name.lowercased() == key && $0.sets == prevSets
+            }) else { continue }
+            found = .init(targetReps: ex.targetReps, date: session.startTime)
+        }
+        return found
     }
 
     /// Build a fresh ActiveSession from the named template, pulling prior set
@@ -446,15 +461,17 @@ final class SessionStore: ObservableObject {
             let prevEx = templateMatchedEx ?? userDB.mostRecentExerciseByName(ex.name)
 
             // The weight boxes match the suggestion pill. Never logged here:
-            // the load from proven strength (imports included). Logged at
-            // very different reps (the goal re-bands rows): that load mapped
-            // to today's reps, with today's reps. Otherwise last session's sets.
-            let historyLoad = ex.unit == LoggedExercise.bodyweightUnit ? nil
-                : provenStrength(forExerciseNamed: ex.name).flatMap {
-                    ProgressionSuggestion.fromHistory($0, targetReps: ex.targetReps, unit: ex.unit)?.suggestedWeightString
-                }
-            let lastReps = ProgressionSuggestion.priorPerformance(from: prevEx?.sets ?? [], targetReps: ex.targetReps)?.repsAchieved
-            let repGap = lastReps.map { abs($0 - ex.targetReps) > ProgressionSuggestion.repGapLimit } ?? false
+            // the pill's load from proven strength (imports included). Logged
+            // at very different reps (the goal re-bands rows): the pill's load
+            // for today's reps, with today's reps. Otherwise last session's sets.
+            let suggestion = ex.unit == LoggedExercise.bodyweightUnit ? nil
+                : ProgressionSuggestion.suggest(
+                    prevSets: prevEx?.sets ?? [], targetReps: ex.targetReps,
+                    exerciseName: ex.name, unit: ex.unit,
+                    profile: historyProfile.profile(forExerciseNamed: ex.name),
+                    previous: prevEx.flatMap { previousSession(forExerciseNamed: $0.name, prevSets: $0.sets) })
+            let historyLoad = suggestion?.suggestedWeightString
+            let repGap = suggestion?.basis == .repRemap
 
             // A max-hang test prescribes the added load on the hangboard
             // protocols it covers, over last session's weights: the test is

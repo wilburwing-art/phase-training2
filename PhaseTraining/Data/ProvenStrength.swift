@@ -80,7 +80,7 @@ enum ProvenStrength {
 
     /// The estimate as a `PriorBest`: a set at the most recent workout's best
     /// rep count whose Epley 1RM equals the estimate, so the existing rep
-    /// mapping (`WorkoutGenerator.targetLb`) and progression decision read it
+    /// mapping and progression decision (`LoadRule.target`) read it
     /// unchanged. Nil without usable evidence.
     static func estimate(_ evidence: [Evidence], now: Date, perWeek: Double = discountPerWeek) -> PriorBest? {
         let usable = evidence.filter { $0.weightLb > 0 && repRange.contains($0.reps) }

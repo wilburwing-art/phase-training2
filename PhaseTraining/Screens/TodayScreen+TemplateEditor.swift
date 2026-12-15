@@ -94,25 +94,25 @@ extension TodayScreen {
     /// progression in motion, not just a fresh number.
     private func progressionSegment(ex: ExerciseTemplate, prevEx: LoggedExercise?, prevWeightText: String) -> String? {
         let unit = ex.unit
+        let profile = store.historyProfile.profile(forExerciseNamed: ex.name)
         guard !prevWeightText.isEmpty else {
-            // Never logged here: the same history fallback as the Log pill.
-            if let prior = store.provenStrength(forExerciseNamed: ex.name),
-               let h = ProgressionSuggestion.fromHistory(prior, targetReps: ex.targetReps, unit: unit) {
-                // The tile has one line; "from history" pushed the load into
-                // an ellipsis. The Log pill still says where it came from.
-                return "\(h.suggestedWeightString) \(unit)"
-            }
-            return nil
+            // Never logged here: the same rule as the Log pill, on proven
+            // strength. The tile has one line; "from history" pushed the load
+            // into an ellipsis. The Log pill still says where it came from.
+            return ProgressionSuggestion.suggest(
+                prevSets: [], targetReps: ex.targetReps, exerciseName: ex.name,
+                unit: unit, profile: profile
+            ).map { "\($0.suggestedWeightString) \(unit)" }
         }
-        // Shared extraction (heaviest set that met target reps) so the Today
-        // tile and the Log pill never disagree on the suggested number.
+        // The Log pill's call, so the tile and the pill never disagree.
         guard let prevEx,
               let s = ProgressionSuggestion.suggest(
                 prevSets: prevEx.sets,
                 targetReps: ex.targetReps,
                 exerciseName: ex.name,
                 unit: unit,
-                profile: store.historyProfile.profile(forExerciseNamed: ex.name)
+                profile: profile,
+                previous: previous.map { .init(targetReps: prevEx.targetReps, date: $0.startTime) }
               ) else {
             return "\(prevWeightText) \(unit)"
         }
@@ -120,12 +120,7 @@ extension TodayScreen {
             // "for 5 reps" repeats the "× 5" already on the line.
             return "\(s.suggestedWeightString) \(unit)"
         }
-        if s.basis != .lastSession {
-            return "\(s.suggestedWeightString) \(unit) · \(s.label)"
-        }
-        if s.delta == 0 {
-            return "\(s.suggestedWeightString) \(unit) · hold"
-        }
+        // The label reads "hold" at a zero delta.
         return "\(s.suggestedWeightString) \(unit) · \(s.label)"
     }
 

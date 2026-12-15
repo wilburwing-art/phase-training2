@@ -166,13 +166,13 @@ final class AutoregulationTests: XCTestCase {
     }
 
     func test_hint_softenReducesTarget() throws {
-        // Neutral run: full history window at/above the completion bar
-        // → no adjustment.
+        // Neutral run: completion at/above the soften bar but under the
+        // amplify bar (1.0) → no adjustment.
         let neutral = try hint(
             prior: PriorBest(weight: 200, reps: 8, date: Date()),
             history: [
-                attempt(completion: 1.0, reps: 8, targetReps: 8),
-                attempt(completion: 1.0, reps: 8, targetReps: 8),
+                attempt(completion: 0.9, reps: 8, targetReps: 8),
+                attempt(completion: 0.9, reps: 8, targetReps: 8),
             ])
         // Soften run: same prior (identical base decision path) but
         // sub-bar completion → ×0.95 on the target.
@@ -186,6 +186,9 @@ final class AutoregulationTests: XCTestCase {
             return XCTFail("expected numeric hints, got \(neutral ?? "nil") / \(softened ?? "nil")")
         }
         XCTAssertLessThan(s, n, "soften must reduce the target load")
+        // 200 x 8 for 8: step up to 205. Soften: 194.75 -> 195 on the 5 lb grid.
+        XCTAssertEqual(neutral, "target: 205 lb")
+        XCTAssertEqual(softened, "target: 195 lb")
     }
 
     func test_hint_amplifyRaisesTarget() throws {
@@ -207,8 +210,8 @@ final class AutoregulationTests: XCTestCase {
         guard let n = lb(from: neutral), let a = lb(from: amplified) else {
             return XCTFail("expected numeric hints, got \(neutral ?? "nil") / \(amplified ?? "nil")")
         }
-        XCTAssertEqual(a - n, 5.0, accuracy: 2.6,
-                       "amplify adds +5 lb; 2.5-lb rounding absorbs fractions")
+        XCTAssertEqual(a - n, 5.0, "amplify adds +5 lb")
+        XCTAssertEqual(amplified, "target: 210 lb")
     }
 
     func test_hint_stepDownSurvivesAmplifyHistory() throws {
@@ -225,5 +228,18 @@ final class AutoregulationTests: XCTestCase {
         let without = try hint(prior: prior, history: [], last: last)
         XCTAssertEqual(lb(from: withAmplify), lb(from: without),
                        "amplify must not override a stepDown")
+        // 200 x0.95 = 190.
+        XCTAssertEqual(without, "target: 190 lb")
+    }
+
+    func test_hint_stepDownIsNotSoftenedFurther() throws {
+        // A step-down already cuts 5%; a soften history does not stack on it.
+        let prior = PriorBest(weight: 200, reps: 8, date: Date())
+        let last = LastAttempt(weight: 200, reps: 4, targetReps: 8, date: Date())
+        let softened = try hint(prior: prior, history: [
+            attempt(completion: 0.5, reps: 4, targetReps: 8),
+            attempt(completion: 0.5, reps: 4, targetReps: 8),
+        ], last: last)
+        XCTAssertEqual(softened, "target: 190 lb")
     }
 }

@@ -39,6 +39,11 @@ struct GeneratorContext: Equatable {
     /// the same 4-week window as the other history signals.
     var attemptHistory: [String: [AutoregulationEngine.Attempt]] = [:]
 
+    /// The lifter's usual jump between working weights, in lb, per exercise
+    /// (`HistoryProfile.ExerciseProfile.typicalStepLb`, `ExerciseKey`-keyed).
+    /// `LoadRule` snaps the plan note's load to it.
+    var loadStepLb: [String: Double] = [:]
+
     /// Lowercased body areas the user has reported sore or painful in the
     /// last 7 days. Slot pick excludes exercises whose primary muscle group
     /// label overlaps with this set.
@@ -190,6 +195,25 @@ struct LastAttempt: Equatable {
     let date: Date
 }
 
+extension LastAttempt {
+    /// One session's sets reduced the way progression reads them: the
+    /// heaviest done working set (`countsForStrength`) with weight and reps
+    /// above zero, and the best reps at that weight. `unit` is the row's
+    /// unit; the weight comes back in lb. Nil when no set qualifies. The plan
+    /// note (`GeneratorContext.buildLastAttempt`) and the Log pill
+    /// (`ProgressionSuggestion.suggest`) both reduce through here.
+    static func from(sets: [LoggedSet], unit: String, targetReps: Int, date: Date) -> LastAttempt? {
+        var bestW = 0.0, bestR = 0
+        for set in sets where set.done && set.countsForStrength {
+            guard let w = set.weightValue, w > 0, let r = set.repsValue, r > 0 else { continue }
+            if w > bestW || (w == bestW && r > bestR) { bestW = w; bestR = r }
+        }
+        guard bestW > 0 else { return nil }
+        let lb = LoadRule.isKg(unit) ? bestW / ImportUnitCorrection.kgPerLb : bestW
+        return LastAttempt(weight: lb, reps: bestR, targetReps: targetReps, date: date)
+    }
+}
+
 /// Pure decision: step up, hold, or step down, from the best-ever set and the
 /// most recent attempt. Free of DB and view state so it is testable as a
 /// table. Conservative on purpose: it only HOLDS or STEPS DOWN when the last
@@ -297,10 +321,12 @@ extension GeneratorContext {
         // per exercise, and buildRecentSoreAreas resolves names through
         // CoachDatabase. `computeParkedSignals` is the single switch to flip
         // when the engine starts consuming them.
+        let history = HistoryProfile.build(sessions: sessions, imported: importedSets, now: now)
         return GeneratorContext(
-            priorBest: buildPriorBest(sessions: sessions, importedSets: importedSets, now: now),
+            priorBest: buildPriorBest(history: history, sessions: sessions),
             lastAttempt: buildLastAttempt(sessions: sessions),
             attemptHistory: buildAttemptHistory(sessions: sessions, now: now),
+            loadStepLb: history.exercises.compactMapValues(\.typicalStepLb),
             recentSoreAreas: includeParkedSignals
                 ? buildRecentSoreAreas(soreness: soreness, feedback: feedback, cutoff: weekSoreCutoff)
                 : [],
@@ -452,17 +478,10 @@ extension GeneratorContext {
         for session in sessions.sorted(by: { $0.startTime > $1.startTime }) {
             for ex in session.exercises {
                 let key = ex.name.lowercased()
-                guard out[key] == nil else { continue }
-                var bestW = 0.0, bestR = 0
-                for set in ex.sets where set.done && set.countsForStrength {
-                    let w = set.weightValue ?? 0, r = set.repsValue ?? 0
-                    guard w > 0, r > 0 else { continue }
-                    if w > bestW || (w == bestW && r > bestR) { bestW = w; bestR = r }
-                }
-                guard bestW > 0 else { continue }
-                ExerciseKey.store(LastAttempt(weight: bestW, reps: bestR,
-                                              targetReps: ex.targetReps, date: session.startTime),
-                                  name: ex.name, into: &out)
+                guard out[key] == nil,
+                      let last = LastAttempt.from(sets: ex.sets, unit: ex.unit, targetReps: ex.targetReps,
+                                                  date: session.startTime) else { continue }
+                ExerciseKey.store(last, name: ex.name, into: &out)
             }
         }
         return out
@@ -475,11 +494,10 @@ extension GeneratorContext {
     /// best reps of the most recent session, weight 0, which
     /// `progressiveOverloadHint` reads as "beat it by one rep".
     private static func buildPriorBest(
-        sessions: [SavedSession],
-        importedSets: [ImportedSet] = [],
-        now: Date
+        history: HistoryProfile,
+        sessions: [SavedSession]
     ) -> [String: PriorBest] {
-        var out = HistoryProfile.build(sessions: sessions, imported: importedSets, now: now).priorBest
+        var out = history.priorBest
         for session in sessions.sorted(by: { $0.startTime > $1.startTime }) {
             for ex in session.exercises where ex.isBodyweight {
                 guard ExerciseKey.lookup(out, name: ex.name) == nil else { continue }

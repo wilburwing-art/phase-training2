@@ -44,32 +44,24 @@ extension LogScreen {
                 : hang.addedLb < 0 ? "take off \(load) lbs" : "body weight"
             return ProgressionPillModel(text: "MAX HANG · \(what) · \(hang.percentLabel)", tint: .accent)
         }
-        // Shared extraction: the heaviest set that MET target reps (so a
-        // pyramid's heavy top single doesn't read as a missed target).
-        let profile = store.historyProfile.profile(forExerciseNamed: ex.name)
+        // The plan note's rule (`LoadRule`) on last session's sets, judged
+        // against what that session asked. Never logged here: the same rule
+        // on proven strength from the whole history, imports included.
         guard let r = ProgressionSuggestion.suggest(
             prevSets: ex.prevSets,
             targetReps: ex.targetReps,
             exerciseName: ex.name,
             unit: ex.unit,
-            profile: profile
-        ) else {
-            // Never logged here: fall back to proven strength from the whole
-            // history, imports included.
-            guard !ex.isBodyweight,
-                  let prior = store.provenStrength(forExerciseNamed: ex.name),
-                  let h = ProgressionSuggestion.fromHistory(prior, targetReps: ex.targetReps, unit: ex.unit)
-            else { return nil }
-            return ProgressionPillModel(text: "SUGGESTED · \(h.suggestedWeightString) \(ex.unit) · \(h.label)",
-                                        tint: .accent)
-        }
+            profile: store.historyProfile.profile(forExerciseNamed: ex.name),
+            previous: store.previousSession(forExerciseNamed: ex.name, prevSets: ex.prevSets)
+        ) else { return nil }
         let weightStr = r.suggestedWeightString
         switch r.basis {
-        case .repRemap, .history:
+        case .history where ex.isBodyweight:
+            return nil
+        case .history, .repRemap:
             // A lighter load for more reps is not a back-off.
             return ProgressionPillModel(text: "SUGGESTED · \(weightStr) \(ex.unit) · \(r.label)", tint: .accent)
-        case .addRep:
-            return ProgressionPillModel(text: "HOLD · \(weightStr) \(ex.unit) · add a rep", tint: .ink2)
         case .lastSession:
             break
         }

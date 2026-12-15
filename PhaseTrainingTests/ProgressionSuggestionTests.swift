@@ -1,9 +1,11 @@
 import XCTest
 @testable import PhaseTraining
 
-/// Build 103 — ProgressionSuggestion turns last-session top-set into a
-/// concrete +5 / hold / -5 hint so the user sees progressive overload as a
-/// visible story on the Today exercise tile.
+/// The Log pill's number is `LoadRule.target` on last session's sets. With no
+/// history profile the last session is its own prior, so these numbers are
+/// worked by hand from the rule: Epley e1RM mapped to today's reps, x1.025 /
+/// x1.0 / x0.95 by the decision, snapped to the nearest plate step (5 lb
+/// compound, 2.5 lb isolation, 2.5 / 1.25 kg).
 final class ProgressionSuggestionTests: XCTestCase {
 
     func test_compoundDetection_byKeyword() {
@@ -25,131 +27,147 @@ final class ProgressionSuggestionTests: XCTestCase {
         XCTAssertEqual(ProgressionSuggestion.bumpFor(unit: "stone", compound: true), 5.0)
     }
 
-    func test_suggest_nilWithoutPrior() {
-        XCTAssertNil(ProgressionSuggestion.suggest(prior: nil, exerciseName: "Bench Press", unit: "lb"))
+    // MARK: - Fixtures
+
+    private let lastDate = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func set(_ weight: String, _ reps: String, done: Bool = true,
+                     type: SetType = .normal) -> LoggedSet {
+        LoggedSet(num: 1, weight: weight, reps: reps, rpe: "", done: done, setType: type)
     }
 
-    func test_suggest_hitRepsExactly_bumpsCompound5() {
-        let prior = ProgressionSuggestion.PriorPerformance(weight: 185, repsAchieved: 5, targetReps: 5)
-        let r = ProgressionSuggestion.suggest(prior: prior, exerciseName: "Bench Press", unit: "lb")!
+    private func sets(_ w: String, _ r: String, count: Int = 3) -> [LoggedSet] {
+        (0..<count).map { _ in set(w, r) }
+    }
+
+    /// No profile; last session asked for `lastTarget` reps (today's by default).
+    private func suggest(_ prev: [LoggedSet], target: Int, lastTarget: Int? = nil,
+                         name: String = "Bench Press", unit: String = "lbs") -> ProgressionSuggestion.Result? {
+        ProgressionSuggestion.suggest(
+            prevSets: prev, targetReps: target, exerciseName: name, unit: unit, profile: nil,
+            previous: .init(targetReps: lastTarget ?? target, date: lastDate))
+    }
+
+    // MARK: - The number
+
+    func test_nothingToGoOn_isNil() {
+        XCTAssertNil(suggest([], target: 5))
+        XCTAssertNil(suggest([set("", "")], target: 5))
+        XCTAssertNil(suggest([set("185", "5", done: false)], target: 5))
+    }
+
+    func test_hitReps_compound_stepsUpOnTheFivePoundGrid() throws {
+        // 185 x 5 for 5: base 185, x1.025 = 189.6, nearest 5 -> 190.
+        let r = try XCTUnwrap(suggest(sets("185", "5"), target: 5))
         XCTAssertEqual(r.suggestedWeight, 190)
         XCTAssertEqual(r.delta, 5)
         XCTAssertEqual(r.label, "+5")
+        XCTAssertEqual(r.basis, .lastSession)
     }
 
-    func test_suggest_hitRepsExactly_bumpsIsolation2_5() {
-        let prior = ProgressionSuggestion.PriorPerformance(weight: 25, repsAchieved: 10, targetReps: 10)
-        let r = ProgressionSuggestion.suggest(prior: prior, exerciseName: "Lateral Raise", unit: "lb")!
-        XCTAssertEqual(r.suggestedWeight, 27.5)
-        XCTAssertEqual(r.delta, 2.5)
-        XCTAssertEqual(r.label, "+2.5")
+    func test_beatReps_mapsTheExtraRepIntoTheLoad() throws {
+        // 185 x 6 against 5: e1RM 222, at 5 reps 190.3, x1.025 = 195.0 -> 195.
+        let r = try XCTUnwrap(suggest(sets("185", "6"), target: 5))
+        XCTAssertEqual(r.suggestedWeight, 195)
+        XCTAssertEqual(r.delta, 10)
     }
 
-    func test_suggest_beatReps_stillBumps() {
-        // User did 6 when target was 5 — that's still a bump.
-        let prior = ProgressionSuggestion.PriorPerformance(weight: 185, repsAchieved: 6, targetReps: 5)
-        let r = ProgressionSuggestion.suggest(prior: prior, exerciseName: "Bench Press", unit: "lb")!
-        XCTAssertEqual(r.delta, 5)
-    }
-
-    func test_suggest_missedByOne_holds() {
-        let prior = ProgressionSuggestion.PriorPerformance(weight: 185, repsAchieved: 4, targetReps: 5)
-        let r = ProgressionSuggestion.suggest(prior: prior, exerciseName: "Bench Press", unit: "lb")!
-        XCTAssertEqual(r.suggestedWeight, 185)
+    func test_lightIsolation_holdsWhenTwoAndAHalfPercentIsUnderHalfAStep() throws {
+        // 25 x 10 lateral raise: 25.6 snaps back to 25 on the 2.5 lb grid.
+        let r = try XCTUnwrap(suggest(sets("25", "10"), target: 10, name: "Lateral Raise"))
+        XCTAssertEqual(r.suggestedWeight, 25)
         XCTAssertEqual(r.delta, 0)
         XCTAssertEqual(r.label, "hold")
     }
 
-    func test_suggest_missedByTwo_backsOff() {
-        let prior = ProgressionSuggestion.PriorPerformance(weight: 185, repsAchieved: 3, targetReps: 5)
-        let r = ProgressionSuggestion.suggest(prior: prior, exerciseName: "Bench Press", unit: "lb")!
+    func test_missedByOne_holdsTheMappedLoad() throws {
+        // 185 x 4 against 5: hold. e1RM 209.7, at 5 reps 179.7 -> 180.
+        let r = try XCTUnwrap(suggest(sets("185", "4"), target: 5))
         XCTAssertEqual(r.suggestedWeight, 180)
         XCTAssertEqual(r.delta, -5)
         XCTAssertEqual(r.label, "−5")
     }
 
-    func test_suggest_metricUnits_compoundUses2_5kg() {
-        let prior = ProgressionSuggestion.PriorPerformance(weight: 80, repsAchieved: 5, targetReps: 5)
-        let r = ProgressionSuggestion.suggest(prior: prior, exerciseName: "Squat", unit: "kg")!
-        XCTAssertEqual(r.suggestedWeight, 82.5)
-        XCTAssertEqual(r.delta, 2.5)
+    func test_missedByTwo_stepsDown() throws {
+        // 185 x 3 against 5: step down. e1RM 203.5, at 5 reps 174.4, x0.95 = 165.7 -> 165.
+        let r = try XCTUnwrap(suggest(sets("185", "3"), target: 5))
+        XCTAssertEqual(r.suggestedWeight, 165)
+        XCTAssertEqual(r.delta, -20)
+        XCTAssertLessThan(r.delta, 0)
     }
 
-    func test_suggest_metricUnits_isolationUses1_25kg() {
-        let prior = ProgressionSuggestion.PriorPerformance(weight: 10, repsAchieved: 12, targetReps: 12)
-        let r = ProgressionSuggestion.suggest(prior: prior, exerciseName: "Lateral Raise", unit: "kg")!
-        XCTAssertEqual(r.suggestedWeight, 11.25)
-        XCTAssertEqual(r.delta, 1.25)
+    func test_judgedAgainstLastSessionsTarget_notTodays() throws {
+        // 185 x 8 hit an 8-rep target last time (step up); the same sets
+        // against a 10-rep target are a miss by 2 (step down).
+        let hit = try XCTUnwrap(suggest(sets("185", "8"), target: 8, lastTarget: 8))
+        let missed = try XCTUnwrap(suggest(sets("185", "8"), target: 8, lastTarget: 10))
+        XCTAssertEqual(hit.suggestedWeight, 190)     // 185 x1.025 = 189.6
+        XCTAssertEqual(missed.suggestedWeight, 175)  // 185 x0.95 = 175.75
     }
 
-    func test_backoff_clampsAtZero() {
-        let prior = ProgressionSuggestion.PriorPerformance(weight: 2, repsAchieved: 0, targetReps: 5)
-        let r = ProgressionSuggestion.suggest(prior: prior, exerciseName: "Lateral Raise", unit: "lb")!
-        XCTAssertGreaterThanOrEqual(r.suggestedWeight, 0)
+    func test_metricUnits_compoundOnTheTwoAndAHalfKgGrid() throws {
+        // 80 kg x 5: x1.025 = 82.0 kg -> 82.5.
+        let r = try XCTUnwrap(suggest(sets("80", "5"), target: 5, name: "Squat", unit: "kg"))
+        XCTAssertEqual(r.suggestedWeight, 82.5, accuracy: 1e-9)
+        XCTAssertEqual(r.delta, 2.5, accuracy: 1e-9)
     }
 
-    // MARK: - priorPerformance extraction (pyramid / top-set fix)
-
-    private func set(_ weight: String, _ reps: String, done: Bool = true, warmup: Bool = false) -> LoggedSet {
-        LoggedSet(num: 1, weight: weight, reps: reps, rpe: "", done: done, setType: warmup ? .warmup : .normal)
+    func test_metricUnits_isolationOnTheOnePointTwoFiveKgGrid() throws {
+        // 30 kg x 12: x1.025 = 30.75 kg -> 31.25.
+        let r = try XCTUnwrap(suggest(sets("30", "12"), target: 12, name: "Lateral Raise", unit: "kg"))
+        XCTAssertEqual(r.suggestedWeight, 31.25, accuracy: 1e-9)
+        XCTAssertEqual(r.suggestedWeightString, "31.25")
     }
 
-    func test_priorPerformance_pyramidPicksHeaviestSetThatMetTarget() {
-        // Heavy top single 200×3 then working 185×8×8, target 8. The OLD
-        // logic picked 200/3 -> "missed by 5 -> BACK OFF". The fix picks the
-        // heaviest set that hit 8 reps (185) -> a clean bump.
+    func test_repGap_isWordedForTodaysReps() throws {
+        // 135 x 10 against today's 5: e1RM 180, at 5 reps 154.3, x1.025 = 158.1 -> 160.
+        let r = try XCTUnwrap(suggest(sets("135", "10"), target: 5, lastTarget: 10))
+        XCTAssertEqual(r.basis, .repRemap)
+        XCTAssertEqual(r.label, "for 5 reps")
+        XCTAssertEqual(r.suggestedWeight, 160)
+        XCTAssertEqual(r.delta, 25)
+    }
+
+    func test_repGapLimitIsInclusiveOfTwo() throws {
+        // Two reps apart is still last session's rule.
+        XCTAssertEqual(try XCTUnwrap(suggest(sets("185", "7"), target: 5, lastTarget: 7)).basis, .lastSession)
+        XCTAssertEqual(try XCTUnwrap(suggest(sets("185", "8"), target: 5, lastTarget: 8)).basis, .repRemap)
+    }
+
+    func test_pyramid_topSingleIsTheLastAttempt() throws {
+        // 200 x 3 over 185 x 8, target 8: the heaviest set is the attempt
+        // (the plan note reads it the same way). Missed by 5 -> step down:
+        // e1RM 220, at 8 reps 173.7, x0.95 = 165.0. The 5-rep gap words it
+        // for today's reps, so the pill does not read BACK OFF.
         let prev = [set("200", "3"), set("185", "8"), set("185", "8")]
-        let prior = ProgressionSuggestion.priorPerformance(from: prev, targetReps: 8)!
-        XCTAssertEqual(prior.weight, 185)
-        XCTAssertEqual(prior.repsAchieved, 8)
-        let r = ProgressionSuggestion.suggest(prevSets: prev, targetReps: 8, exerciseName: "Bench Press", unit: "lb")!
-        XCTAssertGreaterThan(r.delta, 0, "pyramid should suggest a bump, not a back-off")
+        let r = try XCTUnwrap(suggest(prev, target: 8))
+        XCTAssertEqual(r.suggestedWeight, 165)
+        XCTAssertEqual(r.basis, .repRemap)
     }
 
-    func test_priorPerformance_straightSetsUnchanged() {
-        let prev = [set("135", "5"), set("135", "5"), set("135", "5")]
-        let prior = ProgressionSuggestion.priorPerformance(from: prev, targetReps: 5)!
-        XCTAssertEqual(prior.weight, 135)
-        XCTAssertEqual(prior.repsAchieved, 5)
+    // MARK: - Last-attempt reduction
+
+    func test_lastAttempt_heaviestWorkingSetAndBestRepsAtIt() throws {
+        let prev = [set("225", "1", type: .warmup), set("185", "8"), set("205", "8", done: false),
+                    set("195", "5"), set("195", "6"), set("245", "8", type: .drop)]
+        let la = try XCTUnwrap(LastAttempt.from(sets: prev, unit: "lbs", targetReps: 8, date: lastDate))
+        XCTAssertEqual(la.weight, 195)
+        XCTAssertEqual(la.reps, 6)
+        XCTAssertEqual(la.targetReps, 8)
+        XCTAssertEqual(la.date, lastDate)
     }
 
-    func test_priorPerformance_allMissed_fallsBackToHeaviest() {
-        // No set hit target 8 — user genuinely failed. Fall back to the
-        // heaviest set so the suggestion is a hold/back-off.
-        let prev = [set("185", "5"), set("185", "4"), set("175", "6")]
-        let prior = ProgressionSuggestion.priorPerformance(from: prev, targetReps: 8)!
-        XCTAssertEqual(prior.weight, 185)
-        XCTAssertEqual(prior.repsAchieved, 5)  // the heaviest set's reps
+    func test_lastAttempt_nilWhenNoUsableSets() {
+        XCTAssertNil(LastAttempt.from(sets: [], unit: "lbs", targetReps: 5, date: lastDate))
+        XCTAssertNil(LastAttempt.from(sets: [set("", "")], unit: "lbs", targetReps: 5, date: lastDate))
+        XCTAssertNil(LastAttempt.from(sets: [set("0", "10")], unit: "lbs", targetReps: 5, date: lastDate))
+        XCTAssertNil(LastAttempt.from(sets: [set("135", "0")], unit: "lbs", targetReps: 5, date: lastDate))
     }
 
-    func test_priorPerformance_dropSetIsNotThePriorTopSet() {
-        let drop = LoggedSet(num: 3, weight: "225", reps: "8", rpe: "", done: true, setType: .drop)
-        let prev = [set("185", "8"), set("185", "8"), drop]
-        let prior = ProgressionSuggestion.priorPerformance(from: prev, targetReps: 8)!
-        XCTAssertEqual(prior.weight, 185)
-    }
-
-    func test_priorPerformance_excludesWarmupsAndUndone() {
-        let prev = [
-            set("225", "1", warmup: true),   // warmup — ignore even though heaviest
-            set("185", "8"),
-            set("205", "8", done: false),    // not done — ignore
-        ]
-        let prior = ProgressionSuggestion.priorPerformance(from: prev, targetReps: 8)!
-        XCTAssertEqual(prior.weight, 185)
-    }
-
-    func test_priorPerformance_nilWhenNoUsableSets() {
-        XCTAssertNil(ProgressionSuggestion.priorPerformance(from: [], targetReps: 5))
-        XCTAssertNil(ProgressionSuggestion.priorPerformance(from: [set("", "")], targetReps: 5))
-    }
-
-    func test_suggestedWeightString_formatsTidily() {
-        let bump = ProgressionSuggestion.PriorPerformance(weight: 185, repsAchieved: 5, targetReps: 5)
-        let r = ProgressionSuggestion.suggest(prior: bump, exerciseName: "Bench Press", unit: "lb")!
-        XCTAssertEqual(r.suggestedWeightString, "190")
-        let iso = ProgressionSuggestion.PriorPerformance(weight: 25, repsAchieved: 10, targetReps: 10)
-        let r2 = ProgressionSuggestion.suggest(prior: iso, exerciseName: "Lateral Raise", unit: "lb")!
-        XCTAssertEqual(r2.suggestedWeightString, "27.5")
+    func test_suggestedWeightString_formatsTidily() throws {
+        XCTAssertEqual(try XCTUnwrap(suggest(sets("185", "5"), target: 5)).suggestedWeightString, "190")
+        // 135 x 5 lateral raise (isolation): 138.4 -> 137.5.
+        XCTAssertEqual(try XCTUnwrap(suggest(sets("135", "5"), target: 5, name: "Lateral Raise")).suggestedWeightString,
+                       "137.5")
     }
 }
