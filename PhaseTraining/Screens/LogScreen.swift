@@ -241,7 +241,7 @@ struct LogScreen: View {
             ExerciseDetailSheet(exercise: ex)
         }
         .sheet(item: $plateTarget) { target in
-            PlateCalculatorSheet(initialTarget: target.weight)
+            PlateCalculatorSheet(initialTarget: target.weight, initialImperial: target.imperial)
                 .environmentObject(memoryStore)
         }
         .sheet(item: $holdTarget) { target in

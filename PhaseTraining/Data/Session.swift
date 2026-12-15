@@ -112,4 +112,7 @@ struct PersonalRecord: Equatable, Hashable {
     let weight: Double
     let previousBest: Double?
     let date: Date
+    /// Pounds per unit of `weight` and `previousBest`, which stay in the
+    /// row's unit as logged (`LoggedExercise.lbPerUnit`).
+    var lbPerUnit: Double = 1
 }

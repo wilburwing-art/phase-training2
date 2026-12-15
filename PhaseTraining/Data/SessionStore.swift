@@ -716,7 +716,8 @@ final class SessionStore: ObservableObject {
                     reps: reps,
                     weight: weight,
                     previousBest: prior > 0 ? prior : nil,
-                    date: sessionDate
+                    date: sessionDate,
+                    lbPerUnit: ex.lbPerUnit
                 ))
             }
         }
@@ -770,7 +771,8 @@ final class SessionStore: ObservableObject {
                     reps: r.reps,
                     weight: r.weight,
                     previousBest: prior > 0 ? prior : nil,
-                    date: Date(timeIntervalSince1970: TimeInterval(r.sessionStart))
+                    date: Date(timeIntervalSince1970: TimeInterval(r.sessionStart)),
+                    lbPerUnit: r.lbPerUnit
                 ))
             }
             best[r.name, default: [:]][r.reps] = weightLb

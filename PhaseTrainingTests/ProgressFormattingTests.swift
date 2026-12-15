@@ -63,6 +63,32 @@ final class ProgressFormattingTests: XCTestCase {
         XCTAssertEqual(ProgressStats.formatBigNum(999_999), "999k")
     }
 
+    // MARK: - prFeedLine
+
+    /// An imported kg record and a native lbs record read in the lifter's
+    /// unit, with the unit. 100 kg is 220.5 lb; 225 lb over a 100 kg prior
+    /// gains 4.5 lb, and 225 lb is 102.1 kg.
+    func test_prFeedLine_convertsEachRowToLifterUnit() {
+        let kg = PersonalRecord(exerciseName: "Squat", reps: 5, weight: 100, previousBest: 95,
+                                date: now, lbPerUnit: 1 / ImportUnitCorrection.kgPerLb)
+        let lbs = PersonalRecord(exerciseName: "Squat", reps: 5, weight: 225, previousBest: 220.4623,
+                                 date: now)
+
+        XCTAssertEqual(ProgressStats.prFeedLine(kg, usesImperial: false).load, "100 kg × 5")
+        XCTAssertEqual(ProgressStats.prFeedLine(kg, usesImperial: false).gain, "+5 kg")
+        XCTAssertEqual(ProgressStats.prFeedLine(kg, usesImperial: true).load, "220.5 lb × 5")
+
+        XCTAssertEqual(ProgressStats.prFeedLine(lbs, usesImperial: true).load, "225 lb × 5")
+        XCTAssertEqual(ProgressStats.prFeedLine(lbs, usesImperial: true).gain, "+4.5 lb")
+        XCTAssertEqual(ProgressStats.prFeedLine(lbs, usesImperial: false).load, "102.1 kg × 5")
+        XCTAssertEqual(ProgressStats.prFeedLine(lbs, usesImperial: false).gain, "+2.1 kg")
+    }
+
+    func test_prFeedLine_firstRecordHasNoGain() {
+        let pr = PersonalRecord(exerciseName: "Squat", reps: 3, weight: 135, previousBest: nil, date: now)
+        XCTAssertNil(ProgressStats.prFeedLine(pr, usesImperial: true).gain)
+    }
+
     // MARK: - daysAgo
 
     func test_daysAgo_todayYesterdayAndN() {

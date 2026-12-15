@@ -164,6 +164,26 @@ final class GeneratorContextTests: XCTestCase {
         XCTAssertFalse(ctx.stagnantExercises.contains("bench press"))
     }
 
+    /// A kg row converts to lb before the 5 lb floor: 100, 102, 104 kg x5 is
+    /// a 4.7 kg (10.3 lb) Epley gain, so the lifter is progressing. Read as
+    /// lb the gain is 4.7 and the exercise would be flagged.
+    func test_stagnantExercises_convertsKgRowsToLb() {
+        let now = Date()
+        let cal = Calendar.current
+        let weights = ["100", "102", "104"]
+        let sessions: [SavedSession] = weights.enumerated().map { i, w in
+            savedSession(
+                name: "Bench Press",
+                sets: [(w, "5", true)],
+                startTime: cal.date(byAdding: .day, value: -(15 - i * 5), to: now)!,
+                unit: "kg"
+            )
+        }
+        let ctx = GeneratorContext.from(sessions: sessions, soreness: [],
+                                        feedback: [], now: now, includeParkedSignals: true)
+        XCTAssertFalse(ctx.stagnantExercises.contains("bench press"))
+    }
+
     // MARK: - Empty case
 
     func test_empty_isIdentityForNoInputs() {
@@ -208,10 +228,11 @@ final class GeneratorContextTests: XCTestCase {
     private func savedSession(
         name: String,
         sets: [(weight: String, reps: String, done: Bool)],
-        startTime: Date = Date().addingTimeInterval(-3600)
+        startTime: Date = Date().addingTimeInterval(-3600),
+        unit: String = "lbs"
     ) -> SavedSession {
         let logged = LoggedExercise(
-            id: name, name: name, type: nil, unit: "lbs",
+            id: name, name: name, type: nil, unit: unit,
             targetSets: sets.count, targetReps: 5, rest: 90,
             sets: sets.enumerated().map { i, s in
                 LoggedSet(num: i + 1, weight: s.weight, reps: s.reps, rpe: "", done: s.done)

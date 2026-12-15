@@ -540,8 +540,8 @@ extension GeneratorContext {
 
     // MARK: - stagnantExercises
 
-    /// Walk completed sets newest-first, computing the best Epley 1RM per
-    /// exercise per session. If the best 1RM hasn't improved by ≥5 lb in 4
+    /// Walk completed sets newest-first, computing the best Epley 1RM (in lb,
+    /// so a kg row converts first) per exercise per session. If the best 1RM hasn't improved by ≥5 lb in 4
     /// weeks (the strength-velocity noise floor), the exercise is stagnant.
     /// We only flag exercises with ≥3 sessions in window — flagging based
     /// on a single data point is noise.
@@ -562,7 +562,7 @@ extension GeneratorContext {
                     let w = set.weightValue ?? 0
                     let r = set.repsValue ?? 0
                     guard w > 0, r > 0 else { continue }
-                    let e = StrengthStandards.epley1RM(weight: w, reps: r)
+                    let e = StrengthStandards.epley1RM(weight: w * ex.lbPerUnit, reps: r)
                     if e > bestEpley { bestEpley = e }
                 }
                 if bestEpley > 0 {

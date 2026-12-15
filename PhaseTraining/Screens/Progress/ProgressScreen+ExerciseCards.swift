@@ -178,18 +178,19 @@ extension ProgressScreen {
     }
 
     private func prRow(_ pr: PersonalRecord) -> some View {
-        HStack(spacing: 10) {
+        let line = ProgressStats.prFeedLine(pr, usesImperial: memoryStore.memory.usesImperial)
+        return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(pr.exerciseName)
                     .font(.scaled("Inter-Regular", size: 13))
                     .foregroundStyle(Color.ink)
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    Text("\(formatBigNum(pr.weight)) × \(pr.reps)")
+                    Text(line.load)
                         .font(.monoXS)
                         .foregroundStyle(Color.accent)
-                    if let prior = pr.previousBest {
-                        Text("+\(formatBigNum(pr.weight - prior))")
+                    if let gain = line.gain {
+                        Text(gain)
                             .font(.monoXS)
                             .foregroundStyle(Color.ok)
                     } else {

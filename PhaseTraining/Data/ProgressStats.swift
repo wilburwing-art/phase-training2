@@ -222,6 +222,22 @@ extension ProgressStats {
         return "\(Int(v / 1000))k"
     }
 
+    /// A PR feed row's load and gain in the lifter's unit, with the unit:
+    /// ("102.1 kg × 5", "+2.3 kg"), gain nil for a first record. The record
+    /// stays in its row's unit, so an imported kg best and a native lbs best
+    /// convert to the same unit here. Each value rounds to 0.1 before the
+    /// subtraction, so the gain matches the two numbers the lifter can see.
+    static func prFeedLine(_ pr: PersonalRecord, usesImperial: Bool) -> (load: String, gain: String?) {
+        let toDisplay = usesImperial ? pr.lbPerUnit : pr.lbPerUnit * ImportUnitCorrection.kgPerLb
+        let unit = usesImperial ? "lb" : "kg"
+        func tenth(_ v: Double) -> Double { (v * 10).rounded() / 10 }
+        let weight = tenth(pr.weight * toDisplay)
+        let load = "\(formatBigNum(weight)) \(unit) × \(pr.reps)"
+        guard let prior = pr.previousBest else { return (load, nil) }
+        let gain = tenth(weight - tenth(prior * toDisplay))
+        return (load, "+\(formatBigNum(gain)) \(unit)")
+    }
+
     /// Relative day label for the PR feed, feedback rows and per-exercise
     /// PR suffixes.
     ///

@@ -6,10 +6,21 @@ struct PlateTarget: Identifiable {
     let id = UUID()
     /// The next undone set's weight, else the last set's; empty when none.
     let weight: String
+    /// The row's unit for the sheet to open in: false for a `kg` row, true
+    /// for `lbs`, nil for a bodyweight row (the sheet falls back to the
+    /// lifter's unit).
+    let imperial: Bool?
 
     init(exercise ex: LoggedExercise) {
         let next = ex.sets.first { !$0.done && $0.weightValue != nil } ?? ex.sets.last { $0.weightValue != nil }
         weight = next?.weightValue.map { String(format: "%g", $0) } ?? ""
+        if LoadRule.isKg(ex.unit) {
+            imperial = false
+        } else if ex.unit == LoggedExercise.bodyweightUnit {
+            imperial = nil
+        } else {
+            imperial = true
+        }
     }
 
     static let barSlugs: Set<String> = ["barbell", "trap-bar", "ez-bar"]

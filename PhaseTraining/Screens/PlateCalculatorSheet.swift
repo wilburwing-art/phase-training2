@@ -19,6 +19,9 @@ struct PlateCalculatorSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// Pre-fills the target when opened from a set in Log; empty from Profile.
     var initialTarget: String = ""
+    /// The unit to open in when opened from a set in Log: the row's unit, so
+    /// a metric lifter's lbs row opens in lb. Nil uses the lifter's unit.
+    var initialImperial: Bool? = nil
 
     @ScaledMetric(relativeTo: .caption2) private var plateTile: CGFloat = 30
     @State private var targetText: String = ""
@@ -65,7 +68,7 @@ struct PlateCalculatorSheet: View {
         .presentationBackground(Color.bg)
         .preferredColorScheme(.dark)
         .onAppear {
-            imperial = memory.memory.usesImperial
+            imperial = initialImperial ?? memory.memory.usesImperial
             if targetText.isEmpty { targetText = initialTarget }
             if barText.isEmpty {
                 barText = savedBarText.isEmpty
