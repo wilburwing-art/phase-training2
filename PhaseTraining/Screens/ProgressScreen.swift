@@ -51,6 +51,7 @@ struct ProgressScreen: View {
     @EnvironmentObject var sportLogStore: SportLogStore
     @EnvironmentObject var tabSelection: TabSelectionStore
     @EnvironmentObject var planStore: PlanStore
+    @Environment(\.dynamicTypeSize) var typeSize
 
     /// Build 92: history surfaced from here via "See all sessions" on the
     /// Recent Sessions card. Previously lived as a tab off the Today screen.
@@ -204,7 +205,8 @@ struct ProgressScreen: View {
 
     /// History from the header row, since "See all sessions" sits near the
     /// bottom of a long scroll. Sits in the eyebrow row, which Progress
-    /// leaves empty on the trailing side.
+    /// leaves empty on the trailing side; at accessibility text sizes the two
+    /// do not fit on one line, so it takes its own row under the title.
     private var historyHeaderButton: some View {
         Button {
             showingHistory = true
@@ -221,23 +223,37 @@ struct ProgressScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.trailing, 20)
-        .padding(.top, -3)
         .accessibilityLabel("History")
         .accessibilityHint("Shows every logged session")
         .accessibilityIdentifier("progress-header-history")
     }
 
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TabHeader(
+                eyebrow: "PROGRESS",
+                title: "Last \(Self.weeks) weeks",
+                subtitle: nil
+            )
+            .overlay(alignment: .topTrailing) {
+                if !typeSize.isAccessibilitySize {
+                    historyHeaderButton
+                        .padding(.trailing, 20)
+                        .padding(.top, -3)
+                }
+            }
+            if typeSize.isAccessibilitySize {
+                historyHeaderButton
+                    .padding(.horizontal, 20)
+            }
+        }
+    }
+
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                TabHeader(
-                    eyebrow: "PROGRESS",
-                    title: "Last \(Self.weeks) weeks",
-                    subtitle: nil
-                )
-                .overlay(alignment: .topTrailing) { historyHeaderButton }
-                .padding(.horizontal, -20)
+                header
+                    .padding(.horizontal, -20)
                 YearCalendarCard()
                 // Fixed groups, in this order (gap 2026-12 3.1, Phase 0 #1).
                 // Each group keeps at least one card that always renders, so

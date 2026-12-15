@@ -16,6 +16,7 @@ struct YearCalendarCard: View {
 
     @EnvironmentObject private var memoryStore: MemoryStore
     @EnvironmentObject private var planStore: PlanStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var presentingEditor = false
     @State private var phaseSheet: PhaseSheetItem?
 
@@ -170,37 +171,33 @@ struct YearCalendarCard: View {
     private func blockRow(_ block: YearCalendarModel.Block, index: Int,
                           model: YearCalendarModel) -> some View {
         Button { open(block, in: model) } label: {
-            HStack(alignment: .top, spacing: 10) {
-                swatch(block.phase, radius: 3)
-                    .frame(width: 14, height: 14)
-                    .padding(.top, 3)
-                VStack(alignment: .leading, spacing: 2) {
-                    (Text(block.phase.compactLabel).foregroundStyle(Color.ink)
-                        + Text("  \(block.focus.label)").foregroundStyle(Color.ink2))
-                        .styled(.body)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(model.dateLine(for: block))
-                        .styled(.body)
-                        .foregroundStyle(Color.ink2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // The text needs the card's full width to keep its words
+                    // whole, so the marks sit on a line above it.
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 10) {
+                            rowSwatch(block.phase)
+                            if block.isCurrent { nowPill }
+                            Spacer(minLength: 4)
+                            rowChevron
+                        }
+                        rowText(block, model: model)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 10) {
+                        rowSwatch(block.phase)
+                            .padding(.top, 3)
+                        rowText(block, model: model)
+                        Spacer(minLength: 4)
+                        if block.isCurrent {
+                            nowPill
+                                .padding(.top, 2)
+                        }
+                        rowChevron
+                            .padding(.top, 5)
+                    }
                 }
-                Spacer(minLength: 4)
-                if block.isCurrent {
-                    Text("NOW")
-                        .styled(.micro)
-                        .foregroundStyle(Color.accentInk)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.accent)
-                        .clipShape(Capsule())
-                        .padding(.top, 2)
-                }
-                Image(systemName: "chevron.right")
-                    .scaledSystemFont(10, weight: .semibold)
-                    .foregroundStyle(Color.ink3)
-                    .padding(.top, 5)
             }
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -210,6 +207,42 @@ struct YearCalendarCard: View {
         .accessibilityLabel(model.accessibilityLabel(for: block))
         .accessibilityHint("Opens the phase and its focus")
         .accessibilityIdentifier("year-calendar-block-\(index)")
+    }
+
+    private func rowSwatch(_ phase: SeasonPhase) -> some View {
+        swatch(phase, radius: 3)
+            .frame(width: 14, height: 14)
+    }
+
+    private func rowText(_ block: YearCalendarModel.Block, model: YearCalendarModel) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            (Text(block.phase.compactLabel).foregroundStyle(Color.ink)
+                + Text("  \(block.focus.label)").foregroundStyle(Color.ink2))
+                .styled(.body)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(model.dateLine(for: block))
+                .styled(.body)
+                .foregroundStyle(Color.ink2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var nowPill: some View {
+        Text("NOW")
+            .styled(.micro)
+            .foregroundStyle(Color.accentInk)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.accent)
+            .clipShape(Capsule())
+    }
+
+    private var rowChevron: some View {
+        Image(systemName: "chevron.right")
+            .scaledSystemFont(10, weight: .semibold)
+            .foregroundStyle(Color.ink3)
     }
 
     private var legend: some View {

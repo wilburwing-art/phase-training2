@@ -233,6 +233,31 @@ final class ProgressScreenUITests: XCTestCase {
                       "header History should present HistoryScreen" + elementDump(app))
     }
 
+    /// Program quality 4.7: at the largest text size the History button has
+    /// its own row, clear of the PROGRESS eyebrow.
+    func test_headerHistory_clearsTheEyebrowAtTheLargestTextSize() throws {
+        let app = launch(seed: "--seed-progress-demo",
+                         textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        openProgress(in: app)
+
+        let eyebrow = app.staticTexts["PROGRESS"]
+        let history = app.buttons["progress-header-history"]
+        XCTAssertTrue(eyebrow.waitForExistence(timeout: 5),
+                      "the header should render" + elementDump(app))
+        XCTAssertTrue(history.exists, "header History should render" + elementDump(app))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "progress-header-largest-text"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        // About 13 pt tall at the default size: a small frame here means the
+        // launch argument was ignored and the check below proves nothing.
+        XCTAssertGreaterThan(eyebrow.frame.height, 24, "the text size should apply")
+        XCTAssertFalse(eyebrow.frame.intersects(history.frame),
+                       "PROGRESS \(eyebrow.frame) and HISTORY \(history.frame) should not overlap")
+        XCTAssertTrue(history.isHittable, "header History should be on screen")
+    }
+
     /// History search narrows the list, a session saves to the Library once,
     /// and Repeat lands in Log with the session's exercises.
     func test_history_searchSaveAsRoutineAndRepeat() throws {
@@ -367,10 +392,13 @@ final class ProgressScreenUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func launch(seed: String?) -> XCUIApplication {
+    private func launch(seed: String?, textSize: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset"]
         if let seed { app.launchArguments.append(seed) }
+        if let textSize {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]
+        }
         app.launch()
         return app
     }

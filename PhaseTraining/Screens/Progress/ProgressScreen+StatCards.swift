@@ -24,11 +24,19 @@ extension ProgressScreen {
         let streak = currentWeeklyTargetStreak(target: target, byWeek: agg.sessionCountByWeekStart)
         let prsThisMonth = prsInLastDays(30, in: agg.personalRecords)
         let total = agg.totalSessions
-        return HStack(spacing: 8) {
-            statCell(label: "WEEK", spoken: "This week", value: "\(thisWeek)", sub: "/ \(target)", emphasised: thisWeek >= target)
-            statCell(label: "STREAK", spoken: "Streak", value: "\(streak)", sub: streak == 1 ? "wk" : "wks", emphasised: streak > 0)
-            statCell(label: "PRs 30D", spoken: "Personal records, last 30 days", value: "\(prsThisMonth)", sub: nil, emphasised: prsThisMonth > 0)
-            statCell(label: "TOTAL", spoken: "Total sessions", value: "\(total)", sub: nil, emphasised: false)
+        // One row of four at the usual sizes, two rows of two once the labels
+        // outgrow a quarter of the width.
+        let pairs = typeSize >= .xLarge
+            ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return pairs {
+            HStack(spacing: 8) {
+                statCell(label: "WEEK", spoken: "This week", value: "\(thisWeek)", sub: "/ \(target)", emphasised: thisWeek >= target)
+                statCell(label: "STREAK", spoken: "Streak", value: "\(streak)", sub: streak == 1 ? "wk" : "wks", emphasised: streak > 0)
+            }
+            HStack(spacing: 8) {
+                statCell(label: "PRs 30D", spoken: "Personal records, last 30 days", value: "\(prsThisMonth)", sub: nil, emphasised: prsThisMonth > 0)
+                statCell(label: "TOTAL", spoken: "Total sessions", value: "\(total)", sub: nil, emphasised: false)
+            }
         }
     }
 
@@ -37,7 +45,8 @@ extension ProgressScreen {
             Text(label)
                 .styled(.micro)
                 .foregroundStyle(Color.ink3)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
                     .font(.scaled("SpaceGrotesk-SemiBold", size: 26))
@@ -52,7 +61,7 @@ extension ProgressScreen {
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.surface)
         .overlay(
             RoundedRectangle(cornerRadius: 10)
