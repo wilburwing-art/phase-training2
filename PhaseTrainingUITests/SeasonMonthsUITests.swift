@@ -42,6 +42,10 @@ final class SeasonMonthsUITests: XCTestCase {
         XCTAssertTrue(badge.waitForExistence(timeout: 10))
         badge.tap()
 
+        let editMonths = app.buttons["year-calendar-edit-months"]
+        XCTAssertTrue(editMonths.waitForExistence(timeout: 6))
+        editMonths.tap()
+
         let eventPrep = app.buttons["season-chip-alpine-skiing-event_prep"]
         XCTAssertTrue(eventPrep.waitForExistence(timeout: 6))
         eventPrep.tap()
@@ -68,5 +72,45 @@ final class SeasonMonthsUITests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 6), "the manual chips return")
         XCTAssertFalse(derived.exists)
         XCTAssertTrue(back.isSelected, "the manual Event prep pick is restored")
+    }
+
+    func test_weekBadge_opensYearCalendar() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-test-reset", "--ui-test-onboarded", "--seed-ski-primary", "--seed-plan-demo"]
+        app.launch()
+
+        let week = app.tabBars.buttons["Week"]
+        XCTAssertTrue(week.waitForExistence(timeout: 10))
+        week.tap()
+        let badge = app.buttons["season-phase-badge-week"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 10))
+
+        let headerShot = XCTAttachment(screenshot: app.screenshot())
+        headerShot.name = "week-header-badge"
+        headerShot.lifetime = .keepAlways
+        add(headerShot)
+
+        badge.tap()
+        XCTAssertTrue(app.navigationBars["Your year"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.descendants(matching: .any)["year-calendar-card"].waitForExistence(timeout: 6))
+        let block = app.buttons["year-calendar-block-0"]
+        XCTAssertTrue(block.waitForExistence(timeout: 6))
+
+        let sheetShot = XCTAttachment(screenshot: app.screenshot())
+        sheetShot.name = "year-calendar-sheet"
+        sheetShot.lifetime = .keepAlways
+        add(sheetShot)
+
+        block.tap()
+        let size = app.buttons["goal-size"]
+        XCTAssertTrue(size.waitForExistence(timeout: 6))
+        size.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 4))
+        app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.navigationBars["Your year"].waitForExistence(timeout: 4))
+        app.buttons["Done"].firstMatch.tap()
+
+        XCTAssertTrue(badge.waitForExistence(timeout: 6))
+        XCTAssertTrue(badge.label.contains("Muscle size focus"), "badge label was '\(badge.label)'")
     }
 }

@@ -36,7 +36,7 @@ extension PlanStore {
     }
 
     /// This week's place in the arc, the one deload clock (program quality
-    /// 1.4): the season engine, the planner and the badge all read it. nil
+    /// 1.4): the season engine and the planner read it. nil
     /// when sessionStore isn't wired, as `planArcSignal`. A build week counts
     /// the kept build weeks before it; `deloadNext` is the arc's projection
     /// of the week after this one.

@@ -11,6 +11,9 @@
 import SwiftUI
 
 struct YearCalendarCard: View {
+    /// Replaces the card's own Seasons sheet when the card sits in a sheet.
+    var onEditMonths: (() -> Void)?
+
     @EnvironmentObject private var memoryStore: MemoryStore
     @EnvironmentObject private var planStore: PlanStore
     @State private var presentingEditor = false
@@ -222,7 +225,9 @@ struct YearCalendarCard: View {
     // MARK: - Edit
 
     private func editButton(_ model: YearCalendarModel) -> some View {
-        Button { presentingEditor = true } label: {
+        Button {
+            if let onEditMonths { onEditMonths() } else { presentingEditor = true }
+        } label: {
             HStack(spacing: 4) {
                 Text(editTitle(model))
                     .styled(.body)

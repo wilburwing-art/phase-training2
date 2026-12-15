@@ -90,14 +90,14 @@ final class ProfileFieldCoverageTests: XCTestCase {
               skipReason: "Display preference; planner+coach use metric internally."),
 
         // Build 103 phase counter — stamped when the user re-picks a season.
-        // Drives ONLY the SeasonPhaseBadge "Week N of {phase}" + MesocycleProgression
-        // display (SeasonPhaseBadge is its sole consumer). Not in planInputsHash:
+        // Feeds weeksInCurrentPhase, which the generator, the widget and the day
+        // preview read. Not in planInputsHash:
         // the season change that stamps it already drifts the hash via
         // seasonsBySport/defaultSeason, so the timestamp itself doesn't need to
         // retrigger regen. Not in the coach snapshot (no phase-week line there).
         Probe(name: "phaseStartedAt", mutateForHash: nil, mutateForSnapshot: nil,
               snapshotMarker: nil,
-              skipReason: "Display-only phase-week counter (SeasonPhaseBadge); the season change that stamps it already drives plan regen, and the coach snapshot has no phase-week line."),
+              skipReason: "Phase-week counter (read by the generator, the widget and the day preview); the season change that stamps it already drives plan regen, and the coach snapshot has no phase-week line."),
 
         // Build 103 append-only body-metric series. The newest entry is mirrored
         // onto weightKg, which IS surfaced to the coach (bodySection) and is

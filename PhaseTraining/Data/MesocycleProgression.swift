@@ -1,5 +1,5 @@
 // MesocycleProgression.swift — this week's place in the training arc, for
-// the SeasonPhaseBadge and the season engine.
+// the season engine.
 //
 // Build 103 added the badge warning; program quality 1.4 made the planner's
 // arc (`PlanArc`, stored as `WeekOverrides.arcDeload`) the only deload clock.

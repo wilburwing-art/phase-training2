@@ -84,7 +84,7 @@ struct SeasonsEditorSheet: View {
     }
 
     /// Stamp `phaseStartedAt` whenever the planner-active season actually
-    /// changes — the SeasonPhaseBadge reads this to render "Week N". A tap
+    /// changes: `weeksInCurrentPhase` counts from it. A tap
     /// that re-picks the same chip leaves the stamp alone so the user can
     /// re-open the sheet without resetting their counter.
     private func pickDefaultSeason(_ season: SeasonPhase) {

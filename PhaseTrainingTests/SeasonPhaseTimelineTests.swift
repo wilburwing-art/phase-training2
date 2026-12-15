@@ -1,10 +1,9 @@
 import XCTest
 @testable import PhaseTraining
 
-/// Build 103 — TrainingMemory.weeksInCurrentPhase + daysUntilPeak power the
-/// SeasonPhaseBadge subtext on Today / Progress / Week. These guards lock
-/// the math so the badge can't silently drift to "Week 0" or skip weeks
-/// because of rounding.
+/// TrainingMemory.weeksInCurrentPhase + daysUntilPeak feed the generator, the
+/// widget and the day preview. These guards lock the math so it cannot drift
+/// to "Week 0" or skip weeks because of rounding.
 final class SeasonPhaseTimelineTests: XCTestCase {
 
     func test_weeksInCurrentPhase_nilWhenNeitherTimestampSet() {

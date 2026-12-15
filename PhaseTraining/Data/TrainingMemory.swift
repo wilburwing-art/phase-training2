@@ -53,10 +53,8 @@ struct TrainingMemory: Codable {
     /// style taper to the week containing this date.
     var peakDate: Date? = nil
     /// Stamped when the user changes their planner season (default or per-sport).
-    /// Powers the "Week N of {phase}" subtext on the SeasonPhaseBadge so the
-    /// user can see how deep they are into the current block at a glance.
-    /// Nil for installs that pre-date the badge — the badge falls back to
-    /// just the phase label without a week counter.
+    /// Feeds `weeksInCurrentPhase`, read by the generator, the widget and the
+    /// day preview. Nil on installs older than build 103.
     var phaseStartedAt: Date? = nil
 
     // Schedule / capacity
