@@ -413,6 +413,19 @@ extension TrainingMemory {
         }
     }
 
+    /// Changes the primary sport. A season opener saved in `peakDate` belongs
+    /// to the old primary's manual off- or pre-season; a new primary with
+    /// months would read it as an event, so it is cleared. An event prep date
+    /// stays. Call before dropping the old primary's season entries.
+    mutating func setPrimarySport(_ sport: Sport?) {
+        if let old = primarySport, let sport,
+           seasonMonthsBySport[old] == nil, seasonMonthsBySport[sport] != nil,
+           [.offSeason, .preSeason].contains(season(for: old)) {
+            peakDate = nil
+        }
+        primarySport = sport
+    }
+
     /// Takes a sport out of the profile: clears primary when the sport was
     /// primary (reassigning to the first remaining sport), and drops its
     /// season entries.
@@ -420,7 +433,7 @@ extension TrainingMemory {
         guard let idx = sports.firstIndex(of: sport) else { return }
         sports.remove(at: idx)
         if primarySport == sport {
-            primarySport = sports.first
+            setPrimarySport(sports.first)
         }
         // Drop the season too. Planner.applySecondarySportPromotion
         // iterates memory.seasonsBySport with no membership check, so a

@@ -57,7 +57,7 @@ struct SportsEditorSheet: View {
                                         subtitle: nil,
                                         selected: store.memory.primarySport == sport,
                                         action: {
-                                            store.update { $0.primarySport = sport }
+                                            store.update { $0.setPrimarySport(sport) }
                                         }
                                     )
                                 }

@@ -126,6 +126,75 @@ final class SeasonMonthsEditorTests: XCTestCase {
         XCTAssertEqual(mem.seasonMonthsBySport[climbing], winter)
     }
 
+    // MARK: - Primary sport change (4.11)
+
+    /// No months on ski, a Dec 1 date, months on climbing as second sport.
+    private func skierWithClimbingMonths(_ manual: SeasonPhase) -> TrainingMemory {
+        var mem = skier()
+        mem.seasonsBySport[ski] = manual
+        mem.seasonMonthsBySport = [climbing: SeasonMonths(startMonth: 4, endMonth: 9)]
+        mem.peakDate = d(2026, 12, 1)
+        return mem
+    }
+
+    func test_switchPrimary_toSportWithMonths_clearsSeasonOpener() {
+        for manual in [SeasonPhase.preSeason, .offSeason] {
+            var mem = skierWithClimbingMonths(manual)
+            mem.setPrimarySport(climbing)
+            XCTAssertEqual(mem.primarySport, climbing)
+            XCTAssertNil(mem.peakDate, "\(manual)")
+            XCTAssertEqual(mem.season(for: climbing, on: d(2026, 11, 1), calendar: cal), .offSeason, "\(manual)")
+        }
+    }
+
+    func test_switchPrimary_readsDefaultSeasonWhenOldPrimaryHasNoEntry() {
+        var mem = skierWithClimbingMonths(.preSeason)
+        mem.seasonsBySport[ski] = nil
+        mem.defaultSeason = .preSeason
+        mem.setPrimarySport(climbing)
+        XCTAssertNil(mem.peakDate)
+    }
+
+    func test_removePrimary_leavingSportWithMonths_clearsSeasonOpener() {
+        for manual in [SeasonPhase.preSeason, .offSeason] {
+            var mem = skierWithClimbingMonths(manual)
+            mem.removeSport(ski)
+            XCTAssertEqual(mem.primarySport, climbing)
+            XCTAssertNil(mem.peakDate, "\(manual)")
+            XCTAssertEqual(mem.season(for: climbing, on: d(2026, 11, 1), calendar: cal), .offSeason, "\(manual)")
+        }
+    }
+
+    func test_primaryChange_keepsEventPrepDate() {
+        var switched = skierWithClimbingMonths(.eventPrep)
+        switched.setPrimarySport(climbing)
+        XCTAssertEqual(switched.peakDate, d(2026, 12, 1))
+        XCTAssertEqual(switched.season(for: climbing, on: d(2026, 11, 1), calendar: cal), .eventPrep)
+
+        var removed = skierWithClimbingMonths(.eventPrep)
+        removed.removeSport(ski)
+        XCTAssertEqual(removed.peakDate, d(2026, 12, 1))
+    }
+
+    func test_switchPrimary_keepsDate_whenOldHasMonthsOrNewHasNone() {
+        var oldHasMonths = skierWithClimbingMonths(.preSeason)
+        oldHasMonths.seasonMonthsBySport[ski] = winter
+        oldHasMonths.setPrimarySport(climbing)
+        XCTAssertEqual(oldHasMonths.peakDate, d(2026, 12, 1))
+
+        var newHasNone = skierWithClimbingMonths(.preSeason)
+        newHasNone.seasonMonthsBySport = [:]
+        newHasNone.setPrimarySport(climbing)
+        XCTAssertEqual(newHasNone.peakDate, d(2026, 12, 1))
+    }
+
+    func test_removeSecondarySport_keepsSeasonOpener() {
+        var mem = skierWithClimbingMonths(.preSeason)
+        mem.removeSport(climbing)
+        XCTAssertEqual(mem.primarySport, ski)
+        XCTAssertEqual(mem.peakDate, d(2026, 12, 1))
+    }
+
     func test_label() {
         XCTAssertEqual(winter.label(calendar: cal), "Dec to Mar")
         XCTAssertEqual(SeasonMonths(startMonth: 7, endMonth: 7).label(calendar: cal), "Jul")
