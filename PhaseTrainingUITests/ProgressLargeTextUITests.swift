@@ -180,4 +180,62 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         XCTAssertGreaterThanOrEqual(date.frame.minY, note.frame.maxY,
                                     "the date should sit under the note")
     }
+
+    /// Program quality 4.19: Planned / Done and Weekly Check-ins at the
+    /// smallest and largest accessibility sizes, one card and size per test.
+    func test_pastWeeksAtTheSmallestAccessibilityTextSize() throws {
+        checkPastWeeks(at: "AccessibilityM")
+    }
+
+    func test_pastWeeksAtTheLargestTextSize() throws {
+        checkPastWeeks(at: "AccessibilityXXXL")
+    }
+
+    func test_checkInsAtTheSmallestAccessibilityTextSize() throws {
+        checkCheckIns(at: "AccessibilityM")
+    }
+
+    func test_checkInsAtTheLargestTextSize() throws {
+        checkCheckIns(at: "AccessibilityXXXL")
+    }
+
+    private func checkPastWeeks(at size: String) {
+        let app = launch(seed: "--seed-progress-demo",
+                         textSize: "UICTContentSizeCategory\(size)",
+                         extra: ["--seed-past-weeks-demo"])
+        openProgress(in: app)
+
+        let title = app.staticTexts["PLANNED / DONE"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Planned / Done should render" + elementDump(app))
+        bringToTop(title, in: app)
+        attach(app, name: "progress-past-weeks-\(size)")
+        // The chart is one element. Eight lines stand taller than
+        // the 70 pt bars with a count and a caption under them.
+        let chart = app.descendants(matching: .any)["progress-past-weeks"].firstMatch
+        XCTAssertTrue(chart.exists, "the seeded weeks should list" + elementDump(app))
+        XCTAssertGreaterThan(chart.frame.height, 270, "each week should have its own line")
+    }
+
+    private func checkCheckIns(at size: String) {
+        let app = launch(seed: "--seed-progress-demo",
+                         textSize: "UICTContentSizeCategory\(size)",
+                         extra: ["--seed-past-weeks-demo"])
+        openProgress(in: app)
+
+        let title = app.staticTexts["WEEKLY CHECK-INS"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Weekly Check-ins should render" + elementDump(app))
+        bringToTop(title, in: app)
+        attach(app, name: "progress-check-ins-\(size)")
+        // Each row is one element. The second has a rating and its week, the
+        // third only its week. A rating or a week broken inside a word would
+        // make the second a line taller.
+        let rows = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Week of '"))
+        XCTAssertEqual(rows.count, 4, "four check-ins should list" + elementDump(app))
+        bringToTop(rows.element(boundBy: 1), in: app)
+        attach(app, name: "progress-check-ins-rows-\(size)")
+        let rated = rows.element(boundBy: 1).frame.height
+        let bare = rows.element(boundBy: 2).frame.height
+        XCTAssertLessThan(rated - bare, 15, "the rating and its week should break only between words")
+    }
 }

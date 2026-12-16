@@ -163,29 +163,11 @@ extension ProgressScreen {
             EmptyView()
         } else {
             card(title: "PLANNED / DONE") {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top, spacing: 6) {
-                        ForEach(rows) { row in
-                            VStack(spacing: 4) {
-                                pastWeekBar(row)
-                                    .frame(height: 70)
-                                Text(row.planned == 0 ? "rest" : "\(row.done)/\(row.planned)")
-                                    .font(.monoXS)
-                                    .foregroundStyle(Color.ink3)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                    HStack {
-                        Text("\(rows.count)w ago")
-                            .font(.monoXS)
-                            .foregroundStyle(Color.ink3)
-                        Spacer()
-                        Text("last week")
-                            .font(.monoXS)
-                            .foregroundStyle(Color.ink3)
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        pastWeeksList(rows)
+                    } else {
+                        pastWeeksColumns(rows)
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -196,16 +178,75 @@ extension ProgressScreen {
         }
     }
 
-    private func pastWeekBar(_ row: PastWeekRow) -> some View {
+    private func pastWeeksColumns(_ rows: [PastWeekRow]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(rows) { row in
+                    VStack(spacing: 4) {
+                        pastWeekBar(row)
+                            .frame(height: 70)
+                        Text(pastWeekCount(row))
+                            .font(.monoXS)
+                            .foregroundStyle(Color.ink3)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            HStack {
+                Text("\(rows.count)w ago")
+                    .font(.monoXS)
+                    .foregroundStyle(Color.ink3)
+                Spacer()
+                Text("last week")
+                    .font(.monoXS)
+                    .foregroundStyle(Color.ink3)
+            }
+        }
+    }
+
+    /// Accessibility sizes: one line per week, oldest first, so each count
+    /// shows in full beside its bar.
+    private func pastWeeksList(_ rows: [PastWeekRow]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(rows.count)w ago")
+                .font(.monoXS)
+                .foregroundStyle(Color.ink3)
+            Grid(horizontalSpacing: 12, verticalSpacing: 8) {
+                ForEach(rows) { row in
+                    GridRow {
+                        pastWeekBar(row, axis: .horizontal)
+                            .frame(height: 16)
+                        Text(pastWeekCount(row))
+                            .font(.monoXS)
+                            .foregroundStyle(Color.ink3)
+                            .fixedSize()
+                            .gridColumnAlignment(.trailing)
+                    }
+                }
+            }
+            Text("last week")
+                .font(.monoXS)
+                .foregroundStyle(Color.ink3)
+        }
+    }
+
+    private func pastWeekCount(_ row: PastWeekRow) -> String {
+        row.planned == 0 ? "rest" : "\(row.done)/\(row.planned)"
+    }
+
+    private func pastWeekBar(_ row: PastWeekRow, axis: Axis = .vertical) -> some View {
         GeometryReader { geo in
-            let h = geo.size.height
-            let fillH = h * CGFloat(min(row.ratio, 1))
-            ZStack(alignment: .bottom) {
+            let length = axis == .vertical ? geo.size.height : geo.size.width
+            let fill = max(length * CGFloat(min(row.ratio, 1)), row.done == 0 ? 0 : 2)
+            ZStack(alignment: axis == .vertical ? .bottom : .leading) {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(Color.elevated)
                 RoundedRectangle(cornerRadius: 4)
                     .fill(row.planned > 0 && row.done >= row.planned ? Color.accent : Color.accentDim)
-                    .frame(height: max(fillH, row.done == 0 ? 0 : 2))
+                    .frame(width: axis == .horizontal ? fill : nil,
+                           height: axis == .vertical ? fill : nil)
             }
         }
     }

@@ -202,6 +202,12 @@ struct PhaseTrainingApp: App {
         if ProcessInfo.processInfo.arguments.contains("--seed-feedback-demo") {
             Self.seedFeedbackDemo()
         }
+        //   --seed-past-weeks-demo → pairs with --seed-progress-demo and runs
+        //     after it: eight past week plans and five weekly check-ins, for the
+        //     Planned / Done and Weekly Check-ins cards.
+        if ProcessInfo.processInfo.arguments.contains("--seed-past-weeks-demo") {
+            Self.seedPastWeeksDemo()
+        }
         //   --seed-body-only-demo → body-weight + body-composition logs and
         //     NO saved sessions. Progress gates per card rather than per tab
         //     precisely for this user; the whole screen used to collapse to
@@ -704,6 +710,44 @@ struct PhaseTrainingApp: App {
             FeedbackEntry(date: seedProgressClock.addingTimeInterval(-86400), difficulty: "too_hard",
                           hurtAreas: ["lower back", "shoulder"],
                           notes: "Shoulder ached on the last two bench sets and my lower back was tight coming out of the bottom of every squat"),
+        ]
+        writeSeedMemory(memory)
+    }
+
+    /// --seed-past-weeks-demo: the last eight weeks as plan snapshots (one all
+    /// rest) and five check-ins. The newest check-in has every row part, the
+    /// second only a rating, the third only its week.
+    private static func seedPastWeeksDemo() {
+        let cal = Calendar.current
+        let thisWeek = seedProgressClock.startOfTrainingWeek(calendar: cal)
+        func week(_ back: Int) -> Date {
+            cal.date(byAdding: .day, value: -7 * back, to: thisWeek) ?? thisWeek
+        }
+        let snapshots = (1...8).map { back -> WeekPlanSnapshot in
+            let start = week(back)
+            let liftDays = back == 6 ? 0 : 1 + back % 4
+            let days = (0..<7).map { i in
+                DayPlan(date: cal.date(byAdding: .day, value: i, to: start) ?? start,
+                        kind: i < liftDays ? .lift : .rest,
+                        title: i < liftDays ? "Full body" : "Rest")
+            }
+            return WeekPlanSnapshot(weekStart: start,
+                                    plan: WeekPlan(days: days, generatedAt: start, inputsHash: "ui-test-seed"),
+                                    actualSessionIDs: [], capturedAt: start)
+        }
+        if let data = PersistenceLog.attempt("PhaseTrainingApp encode", .plan, { try PlanStore.encoder().encode(snapshots) }) {
+            UserDefaults.standard.set(data, forKey: PlanStore.pastPlansKey)
+        }
+
+        var memory = seededMemory()
+        memory.weeklyCheckIns = [
+            WeeklyCheckIn(weekStart: week(4), intent: "Deload", lastWeekRating: "too_hard"),
+            WeeklyCheckIn(weekStart: week(3), intent: "More volume", lastWeekRating: "right"),
+            WeeklyCheckIn(weekStart: week(2)),
+            WeeklyCheckIn(weekStart: week(1), lastWeekRating: "too_hard"),
+            WeeklyCheckIn(weekStart: thisWeek, intent: "Less volume before the climbing trip",
+                          lastWeekRating: "too_easy",
+                          notes: "Squats moved well. Pressing after climbing did not."),
         ]
         writeSeedMemory(memory)
     }
