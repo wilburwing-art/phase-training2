@@ -131,7 +131,7 @@ final class ProgressScreenUITests: XCTestCase {
         done.tap()
 
         let offSeason = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Off-season'")).firstMatch
-        XCTAssertTrue(scrollTo(offSeason, in: app), "an Off-season row should list" + elementDump(app))
+        XCTAssertTrue(scrollToTap(offSeason, in: app), "an Off-season row should list" + elementDump(app))
         offSeason.tap()
 
         let size = app.buttons["goal-size"]
@@ -230,7 +230,7 @@ final class ProgressScreenUITests: XCTestCase {
         openProgress(in: app)
 
         let seeAll = app.buttons["progress-see-all-sessions"]
-        XCTAssertTrue(scrollTo(seeAll, in: app),
+        XCTAssertTrue(scrollToTap(seeAll, in: app),
                       "See all sessions should be reachable" + elementDump(app))
         seeAll.tap()
 
@@ -333,7 +333,7 @@ final class ProgressScreenUITests: XCTestCase {
         openProgress(in: app)
 
         let seeAll = app.buttons["progress-see-all-sessions"]
-        XCTAssertTrue(scrollTo(seeAll, in: app), "See all sessions should be reachable")
+        XCTAssertTrue(scrollToTap(seeAll, in: app), "See all sessions should be reachable")
         seeAll.tap()
 
         let search = app.textFields["history-search"]
@@ -384,7 +384,7 @@ final class ProgressScreenUITests: XCTestCase {
         openProgress(in: app)
 
         let card = app.buttons["progress-body-weight-card"]
-        XCTAssertTrue(scrollTo(card, in: app), "body weight card should be reachable")
+        XCTAssertTrue(scrollToTap(card, in: app), "body weight card should be reachable")
         card.tap()
         // Assert on the sheet's own content rather than the `sheets` query:
         // on iOS 26 a presented sheet does not resolve through
@@ -416,7 +416,7 @@ final class ProgressScreenUITests: XCTestCase {
                       "volume value: \(String(describing: volume.value))")
 
         let card = app.buttons["progress-body-weight-card"]
-        XCTAssertTrue(scrollTo(card, in: app), "body weight card should be reachable")
+        XCTAssertTrue(scrollToTap(card, in: app), "body weight card should be reachable")
         XCTAssertTrue(card.label.contains("since the first entry"),
                       "card label should speak the change, got: \(card.label)")
         XCTAssertTrue(app.staticTexts["BODY WEIGHT"].exists, "card title keeps its own static text")
@@ -489,6 +489,34 @@ final class ProgressScreenUITests: XCTestCase {
             swipes += 1
         }
         return element.waitForExistence(timeout: 3)
+    }
+
+    /// Drag until `element` can take a tap: whole frame between the status bar
+    /// and the tab bar, hittable, and at rest. The stack is a plain VStack, so
+    /// `scrollTo` returns at once for a card 2,000 pt down and the tap is left
+    /// to XCUITest's own scroll. Each drag ends in a hold, so no momentum is
+    /// left to swallow the tap.
+    private func scrollToTap(_ element: XCUIElement,
+                             in app: XCUIApplication,
+                             maxDrags: Int = 20) -> Bool {
+        guard element.waitForExistence(timeout: 5) else { return false }
+        let window = app.windows.firstMatch.frame
+        let top = window.minY + 70
+        let bottom = app.tabBars.firstMatch.frame.minY - 12
+        for _ in 0..<maxDrags {
+            let frame = element.frame
+            if frame.minY >= top, frame.maxY <= bottom, element.isHittable, element.frame == frame {
+                return true
+            }
+            // Positive moves the content up. Clamped so one drag stays on screen.
+            let wanted = frame.midY - (top + bottom) / 2
+            let distance = max(-450, min(450, wanted))
+            let start = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: window.midX, dy: window.midY + distance / 2))
+            let end = start.withOffset(CGVector(dx: 0, dy: -distance))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0.2)
+        }
+        return false
     }
 
     /// Per the repo's XCUITest recipe: put the element dump in the failure
