@@ -51,7 +51,11 @@ extension ProgressScreen {
                 }
             }
 
-            HStack(spacing: 6) {
+            // The summary and the legend share a row until the type outgrows it.
+            let legendLayout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(spacing: 6))
+            legendLayout {
                 Text(sessionCount == 0
                      ? "No sessions"
                      : "\(sessionCount) session\(sessionCount == 1 ? "" : "s") · "
@@ -59,14 +63,16 @@ extension ProgressScreen {
                     .font(.monoXS)
                     .foregroundStyle(Color.ink3)
                     .accessibilityIdentifier("progress-heatmap-summary")
-                Spacer()
-                Text("LESS").font(.monoXS).foregroundStyle(Color.ink3)
-                ForEach(0...4, id: \.self) { level in
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Self.heatmapFill(level))
-                        .frame(width: 10, height: 10)
+                if !typeSize.isAccessibilitySize { Spacer() }
+                HStack(spacing: 6) {
+                    Text("LESS").font(.monoXS).foregroundStyle(Color.ink3)
+                    ForEach(0...4, id: \.self) { level in
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Self.heatmapFill(level))
+                            .frame(width: 10, height: 10)
+                    }
+                    Text("MORE").font(.monoXS).foregroundStyle(Color.ink3)
                 }
-                Text("MORE").font(.monoXS).foregroundStyle(Color.ink3)
             }
             .accessibilityElement(children: .combine)
         }
@@ -110,6 +116,10 @@ extension ProgressScreen {
                     .overlay(
                         Text("\(Calendar.current.component(.day, from: day.date))")
                             .font(.monoXS)
+                            // Seven cells share the card's width, so growth
+                            // stops while two digits still fit. The cell
+                            // speaks its full date.
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .foregroundStyle(day.level >= 2 ? Color.accentInk : (day.level == 1 ? Color.ink : Color.ink2))
                     )
                     .overlay(

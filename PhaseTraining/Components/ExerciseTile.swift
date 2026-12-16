@@ -67,9 +67,20 @@ enum TileDensity { case catalog, compact, presentation, flat }
 struct ExerciseTile: View {
     let vm: ExerciseTileVM
     var density: TileDensity = .catalog
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// A sparkline row puts its chart under the text at accessibility sizes,
+    /// where the two side by side cut the meta line.
+    private var stacksTrailing: Bool {
+        guard case .sparkline = vm.trailing else { return false }
+        return typeSize.isAccessibilitySize
+    }
 
     var body: some View {
-        let row = HStack(spacing: rowGap) {
+        let layout = stacksTrailing
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: rowGap))
+        let row = layout {
             leadingView
             VStack(alignment: .leading, spacing: 3) {
                 Text(vm.title)
@@ -86,14 +97,16 @@ struct ExerciseTile: View {
                               ? .scaled("JetBrainsMono-Regular", size: 12)
                               : .monoXS)
                         .foregroundStyle(density == .presentation ? Color.ink2 : Color.ink3)
-                        .lineLimit(1)
+                        .lineLimit(stacksTrailing ? nil : 1)
+                        .multilineTextAlignment(.leading)
                 }
             }
-            Spacer(minLength: 0)
+            if !stacksTrailing { Spacer(minLength: 0) }
             trailingView
         }
         .padding(.horizontal, horizontalPadding)
         .padding(.vertical, verticalPadding)
+        .frame(maxWidth: stacksTrailing ? .infinity : nil, alignment: .leading)
         .frame(minHeight: minHeight, alignment: .center)
         .background(density == .flat ? Color.clear : surfaceFill)
         .overlay {

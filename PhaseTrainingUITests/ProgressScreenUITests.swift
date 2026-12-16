@@ -283,6 +283,49 @@ final class ProgressScreenUITests: XCTestCase {
         XCTAssertTrue(history.isHittable, "header History should be on screen")
     }
 
+    /// Program quality 4.12: the training days grid, the sessions chart and the
+    /// top exercises at the smallest and largest accessibility sizes. The
+    /// screenshots carry the wrapping checks. The assertion covers the
+    /// exercise row, whose chart moves under its text.
+    func test_cardsAtAccessibilityTextSizes() throws {
+        for size in ["AccessibilityM", "AccessibilityXXXL"] {
+            let app = launch(seed: "--seed-progress-demo",
+                             textSize: "UICTContentSizeCategory\(size)")
+            openProgress(in: app)
+
+            for (title, name) in [("TRAINING DAYS", "days"), ("SESSIONS / WEEK", "sessions"),
+                                  ("VOLUME / WEEK", "volume"), ("TOP EXERCISES", "exercises")] {
+                let header = app.staticTexts[title]
+                XCTAssertTrue(header.waitForExistence(timeout: 5),
+                              "\(title) should render at \(size)" + elementDump(app))
+                // Bring the title near the top so its card fills the screen.
+                var drags = 0
+                while header.frame.minY > 220 && drags < 30 {
+                    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
+                    let distance = min(header.frame.minY - 150, 400)
+                    from.press(forDuration: 0.05,
+                               thenDragTo: from.withOffset(CGVector(dx: 0, dy: -distance)),
+                               withVelocity: .slow, thenHoldForDuration: 0.2)
+                    drags += 1
+                }
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "progress-\(name)-\(size)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+
+            let row = app.buttons.matching(
+                NSPredicate(format: "identifier BEGINSWITH 'progress-top-exercise-'")).firstMatch
+            XCTAssertTrue(row.exists, "a top exercise should render" + elementDump(app))
+            if size == "AccessibilityM" {
+                // 88 pt with the chart beside a cut meta line, 125 pt stacked.
+                XCTAssertGreaterThan(row.frame.height, 110,
+                                     "the meta line should wrap with the chart under it")
+            }
+            app.terminate()
+        }
+    }
+
     /// History search narrows the list, a session saves to the Library once,
     /// and Repeat lands in Log with the session's exercises.
     func test_history_searchSaveAsRoutineAndRepeat() throws {

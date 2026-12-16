@@ -95,13 +95,16 @@ extension ProgressScreen {
                             .font(.monoXS)
                             .foregroundStyle(Color.ink3)
                         Spacer()
-                        Text("target: \(target)/wk")
-                            .font(.monoXS)
-                            .foregroundStyle(Color.ink3)
-                        Spacer()
+                        if !typeSize.isAccessibilitySize {
+                            sessionsTargetLabel(target)
+                            Spacer()
+                        }
                         Text("this week")
                             .font(.monoXS)
                             .foregroundStyle(Color.ink3)
+                    }
+                    if typeSize.isAccessibilitySize {
+                        sessionsTargetLabel(target)
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -122,6 +125,12 @@ extension ProgressScreen {
                 }
             }
         }
+    }
+
+    private func sessionsTargetLabel(_ target: Int) -> some View {
+        Text("target: \(target)/wk")
+            .font(.monoXS)
+            .foregroundStyle(Color.ink3)
     }
 
     private func sessionBar(count: Int, maxCount: Int, target: Int) -> some View {
