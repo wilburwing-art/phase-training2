@@ -7,6 +7,26 @@
 
 import SwiftUI
 
+/// The line that tells a metric lifter to type pounds. Rows logged in the app
+/// stay in lbs whatever the unit setting (owner decision 2026-12-16).
+enum LogUnitNote {
+    static let text = "Weights are logged in lbs"
+
+    /// True when the setting is metric and at least one weight column reads
+    /// lbs. Follows `LogScreen.weightColumnLabel`: an empty unit reads lbs, and
+    /// a bodyweight row reads "+lbs" once its weight field is showing.
+    /// `weightEntry` holds the indices of bodyweight rows opened for weight.
+    static func shows(exercises: [LoggedExercise], weightEntry: Set<Int> = [], usesImperial: Bool) -> Bool {
+        guard !usesImperial else { return false }
+        return exercises.enumerated().contains { idx, ex in
+            if ex.isBodyweight {
+                return weightEntry.contains(idx) || ex.sets.contains { !$0.weight.isEmpty }
+            }
+            return ex.unit.isEmpty || ex.unit == "lbs"
+        }
+    }
+}
+
 extension LogScreen {
     /// Whether the weight column shows an editable number field for this
     /// exercise. Always true for weighted exercises. Bodyweight exercises

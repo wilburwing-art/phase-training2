@@ -561,6 +561,14 @@ struct LogScreen: View {
                     .foregroundStyle(Color.ink3)
                     .accessibilityIdentifier("log-watch-hint")
             }
+            if LogUnitNote.shows(exercises: session.exercises,
+                                 weightEntry: weightEntryExercises,
+                                 usesImperial: memoryStore.memory.usesImperial) {
+                Text(LogUnitNote.text)
+                    .styled(.body)
+                    .foregroundStyle(Color.ink3)
+                    .accessibilityIdentifier("log-unit-note")
+            }
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text("\(session.exercises.count) exercises · \(stats.doneSets)/\(stats.totalSets) sets logged")
                     .styled(.body)

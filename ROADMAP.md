@@ -31,7 +31,7 @@ Specced in `docs/PLAN-showcase.md` (2026-12-02); build steps in `docs/PLAN-backl
 
 ---
 
-## Program quality: the eight characteristics (tiers 1 and 2 specced)
+## Program quality: the eight characteristics (tiers 1 and 2 shipped 2026-12-16)
 
 Added 2026-12-02 from an audit of the app against eight characteristics of a
 good program, ranked by importance: (1) clear objective, (2) progressive
@@ -44,7 +44,7 @@ surfaces.
 **Audit result.** Adaptability (7) is the most complete part of the app and
 cardio (5) the least. Order of work follows the ranking.
 
-### Tiers 1 and 2. Objective and progressive overload (specced 2026-12-13)
+### Tiers 1 and 2. Objective and progressive overload (shipped 2026-12-16)
 
 Specced in `PLAN-program-quality.md`; build steps in `docs/PLAN-backlog-2026-12-program-quality.md`.
 
