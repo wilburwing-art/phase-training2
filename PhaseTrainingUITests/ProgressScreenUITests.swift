@@ -283,21 +283,26 @@ final class ProgressScreenUITests: XCTestCase {
         XCTAssertTrue(history.isHittable, "header History should be on screen")
     }
 
-    /// Program quality 4.12: the training days grid, the sessions chart and the
-    /// top exercises at the smallest and largest accessibility sizes. The
-    /// screenshots carry the wrapping checks. The assertion covers the
-    /// exercise row, whose chart moves under its text.
+    /// Program quality 4.12 and 4.15: the training days grid, the sessions
+    /// chart, the top exercises, the History check row and Recent PRs at the
+    /// smallest and largest accessibility sizes. The screenshots carry the
+    /// wrapping checks. The assertions cover the exercise row, whose chart
+    /// moves under its text, and the History check row, which wraps.
     func test_cardsAtAccessibilityTextSizes() throws {
         for size in ["AccessibilityM", "AccessibilityXXXL"] {
             let app = launch(seed: "--seed-progress-demo",
                              textSize: "UICTContentSizeCategory\(size)")
             openProgress(in: app)
 
-            for (title, name) in [("TRAINING DAYS", "days"), ("SESSIONS / WEEK", "sessions"),
-                                  ("VOLUME / WEEK", "volume"), ("TOP EXERCISES", "exercises")] {
-                let header = app.staticTexts[title]
+            let historyCheck = app.buttons["progress-history-check"]
+            for (header, name) in [(app.staticTexts["TRAINING DAYS"], "days"),
+                                   (app.staticTexts["SESSIONS / WEEK"], "sessions"),
+                                   (app.staticTexts["VOLUME / WEEK"], "volume"),
+                                   (app.staticTexts["TOP EXERCISES"], "exercises"),
+                                   (historyCheck, "history-check"),
+                                   (app.staticTexts["RECENT PRs"], "prs")] {
                 XCTAssertTrue(header.waitForExistence(timeout: 5),
-                              "\(title) should render at \(size)" + elementDump(app))
+                              "\(name) should render at \(size)" + elementDump(app))
                 // Bring the title near the top so its card fills the screen.
                 var drags = 0
                 while header.frame.minY > 220 && drags < 30 {
@@ -321,6 +326,9 @@ final class ProgressScreenUITests: XCTestCase {
                 // 88 pt with the chart beside a cut meta line, 125 pt stacked.
                 XCTAssertGreaterThan(row.frame.height, 110,
                                      "the meta line should wrap with the chart under it")
+                // 27 pt on one cut line, 53 pt wrapped to two.
+                XCTAssertGreaterThan(historyCheck.frame.height, 40,
+                                     "the History check row should wrap")
             }
             app.terminate()
         }

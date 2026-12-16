@@ -86,7 +86,8 @@ extension ProgressScreen {
                             Text("History check · \(summary)")
                                 .styled(.micro)
                                 .foregroundStyle(Color.ink2)
-                                .lineLimit(1)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                .multilineTextAlignment(.leading)
                             Image(systemName: "chevron.right")
                                 .scaledSystemFont(10, weight: .semibold)
                                 .foregroundStyle(Color.ink2)
@@ -179,12 +180,18 @@ extension ProgressScreen {
 
     private func prRow(_ pr: PersonalRecord) -> some View {
         let line = ProgressStats.prFeedLine(pr, usesImperial: memoryStore.memory.usesImperial)
-        return HStack(spacing: 10) {
+        // At accessibility sizes the date goes under the load, so the name
+        // gets the full width and wraps.
+        let stacks = typeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             VStack(alignment: .leading, spacing: 3) {
                 Text(pr.exerciseName)
                     .font(.scaled("Inter-Regular", size: 13))
                     .foregroundStyle(Color.ink)
-                    .lineLimit(1)
+                    .lineLimit(stacks ? nil : 1)
                 HStack(spacing: 6) {
                     Text(line.load)
                         .font(.monoXS)
@@ -200,11 +207,12 @@ extension ProgressScreen {
                     }
                 }
             }
-            Spacer(minLength: 8)
+            if !stacks { Spacer(minLength: 8) }
             Text(daysAgo(pr.date))
                 .font(.monoXS)
                 .foregroundStyle(Color.ink3)
         }
+        .frame(maxWidth: stacks ? .infinity : nil, alignment: .leading)
         .padding(.vertical, 10)
     }
 
