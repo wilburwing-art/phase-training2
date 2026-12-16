@@ -396,6 +396,65 @@ final class ProgressScreenUITests: XCTestCase {
                                     "the session name should sit under its date")
     }
 
+    /// Program quality 4.18: the recovery offer and Recent Feedback at the
+    /// smallest and largest accessibility sizes, one card and size per test.
+    func test_recoveryOfferAtTheSmallestAccessibilityTextSize() throws {
+        checkRecoveryOffer(at: "AccessibilityM")
+    }
+
+    func test_recoveryOfferAtTheLargestTextSize() throws {
+        checkRecoveryOffer(at: "AccessibilityXXXL")
+    }
+
+    func test_recentFeedbackAtTheSmallestAccessibilityTextSize() throws {
+        checkRecentFeedback(at: "AccessibilityM")
+    }
+
+    func test_recentFeedbackAtTheLargestTextSize() throws {
+        checkRecentFeedback(at: "AccessibilityXXXL")
+    }
+
+    private func checkRecoveryOffer(at size: String) {
+        let app = launch(seed: "--seed-progress-demo",
+                         textSize: "UICTContentSizeCategory\(size)")
+        openProgress(in: app)
+
+        let title = app.staticTexts["Capture recovery data"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5),
+                      "the recovery offer should render at \(size)" + elementDump(app))
+        bringToTop(title, in: app)
+        attach(app, name: "progress-recovery-offer-\(size)")
+        let on = app.buttons["progress-recovery-preprompt-on"]
+        let off = app.buttons["progress-recovery-preprompt-off"]
+        XCTAssertTrue(on.exists && off.exists, "both answers should render" + elementDump(app))
+        bringToTop(on, in: app)
+        attach(app, name: "progress-recovery-offer-buttons-\(size)")
+        XCTAssertGreaterThanOrEqual(off.frame.minY, on.frame.maxY,
+                                    "Not now should sit under Turn on")
+    }
+
+    private func checkRecentFeedback(at size: String) {
+        let app = launch(seed: "--seed-progress-demo",
+                         textSize: "UICTContentSizeCategory\(size)",
+                         extra: ["--seed-feedback-demo"])
+        openProgress(in: app)
+
+        let title = app.staticTexts["RECENT FEEDBACK"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Recent Feedback should render" + elementDump(app))
+        bringToTop(title, in: app)
+        attach(app, name: "progress-recent-feedback-\(size)")
+        let hurt = app.staticTexts["recent-feedback-hurt"].firstMatch
+        let note = app.staticTexts["recent-feedback-note"].firstMatch
+        let date = app.staticTexts["recent-feedback-date"].firstMatch
+        XCTAssertTrue(hurt.exists && note.exists && date.exists,
+                      "the newest entry should list" + elementDump(app))
+        bringToTop(note, in: app)
+        attach(app, name: "progress-recent-feedback-note-\(size)")
+        XCTAssertGreaterThanOrEqual(note.frame.minY, hurt.frame.maxY)
+        XCTAssertGreaterThanOrEqual(date.frame.minY, note.frame.maxY,
+                                    "the date should sit under the note")
+    }
+
     /// History search narrows the list, a session saves to the Library once,
     /// and Repeat lands in Log with the session's exercises.
     func test_history_searchSaveAsRoutineAndRepeat() throws {
@@ -530,10 +589,12 @@ final class ProgressScreenUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func launch(seed: String?, textSize: String? = nil) -> XCUIApplication {
+    private func launch(seed: String?, textSize: String? = nil,
+                        extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset"]
         if let seed { app.launchArguments.append(seed) }
+        app.launchArguments += extra
         if let textSize {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]
         }
@@ -568,7 +629,10 @@ final class ProgressScreenUITests: XCTestCase {
                            withVelocity: .slow, thenHoldForDuration: 0.2)
             }
             moves += 1
-            top = element.frame.minY
+            let moved = element.frame.minY
+            // The last card stops short of the top at the end of the page.
+            if abs(moved - top) < 1 { break }
+            top = moved
         }
     }
 

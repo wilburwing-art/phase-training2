@@ -196,6 +196,12 @@ struct PhaseTrainingApp: App {
         if ProcessInfo.processInfo.arguments.contains("--seed-belief-demo") {
             Self.seedBeliefDemo()
         }
+        //   --seed-feedback-demo → pairs with --seed-progress-demo and runs after
+        //     it: two feedback entries, one with hurt areas and a long note. Its
+        //     own flag because hurt areas change muscle recovery.
+        if ProcessInfo.processInfo.arguments.contains("--seed-feedback-demo") {
+            Self.seedFeedbackDemo()
+        }
         //   --seed-body-only-demo → body-weight + body-composition logs and
         //     NO saved sessions. Progress gates per card rather than per tab
         //     precisely for this user; the whole screen used to collapse to
@@ -687,6 +693,19 @@ struct PhaseTrainingApp: App {
             TestResult(lift: .bench, date: test.startTime, weight: 175, reps: 5,
                        e1RM: e1RM, sessionId: test.id, predicted: e1RM - 6)
         ]
+    }
+
+    /// --seed-feedback-demo: entries for the Recent Feedback card. The newest
+    /// has every row part, with a note too long for two lines.
+    private static func seedFeedbackDemo() {
+        var memory = seededMemory()
+        memory.feedback = [
+            FeedbackEntry(date: seedProgressClock.addingTimeInterval(-4 * 86400), difficulty: "right"),
+            FeedbackEntry(date: seedProgressClock.addingTimeInterval(-86400), difficulty: "too_hard",
+                          hurtAreas: ["lower back", "shoulder"],
+                          notes: "Shoulder ached on the last two bench sets and my lower back was tight coming out of the bottom of every squat"),
+        ]
+        writeSeedMemory(memory)
     }
 
     /// --seed-body-only-demo: the body logs from `seedProgressDemo` with no

@@ -5,12 +5,17 @@
 import SwiftUI
 
 struct RecoveryPrePromptRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var visible = RecoveryCapturePrePrompt.shouldOffer(
         captureEnabled: PhysiologyStore().isEnabled)
     @State private var working = false
     @State private var note: String?
 
     var body: some View {
+        // Side by side, the two labels wrap at accessibility sizes.
+        let buttons = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
         if visible {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Capture recovery data")
@@ -26,7 +31,7 @@ struct RecoveryPrePromptRow: View {
                         .foregroundStyle(Color.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack(spacing: 10) {
+                buttons {
                     Button(action: turnOn) {
                         Text(working ? "Reading" : "Turn on")
                             .fontWeight(.semibold)

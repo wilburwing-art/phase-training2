@@ -241,9 +241,18 @@ extension ProgressScreen {
     }
 
     private func feedbackRow(_ entry: FeedbackEntry) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        // At accessibility sizes the difficulty, hurt areas, note and date
+        // stack, and the text wraps in full.
+        let stacks = typeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        let tags = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+                tags {
                     if let d = entry.difficulty {
                         difficultyChip(d)
                     }
@@ -251,21 +260,25 @@ extension ProgressScreen {
                         Text("HURT: \(entry.hurtAreas.joined(separator: ", "))")
                             .styled(.micro)
                             .foregroundStyle(Color.danger)
-                            .lineLimit(1)
+                            .lineLimit(stacks ? nil : 1)
+                            .accessibilityIdentifier("recent-feedback-hurt")
                     }
                 }
                 if let n = entry.notes, !n.isEmpty {
                     Text(n)
                         .font(.scaled("Inter-Regular", size: 12))
                         .foregroundStyle(Color.ink2)
-                        .lineLimit(2)
+                        .lineLimit(stacks ? nil : 2)
+                        .accessibilityIdentifier("recent-feedback-note")
                 }
             }
-            Spacer(minLength: 8)
+            if !stacks { Spacer(minLength: 8) }
             Text(daysAgo(entry.date))
                 .font(.monoXS)
                 .foregroundStyle(Color.ink3)
+                .accessibilityIdentifier("recent-feedback-date")
         }
+        .frame(maxWidth: stacks ? .infinity : nil, alignment: .leading)
         .padding(.vertical, 10)
     }
 
