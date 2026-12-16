@@ -718,16 +718,6 @@ enum SeasonPhase: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var subtitle: String {
-        switch self {
-        case .offSeason:   return "Build the engine: high volume, lower specificity"
-        case .preSeason:   return "Sharpen: convert to sport-specific"
-        case .inSeason:    return "Maintain: protect performance, recover hard"
-        case .eventPrep:   return "Peak: taper to a date"
-        case .maintenance: return "Stay strong with no peak in mind"
-        }
-    }
-
     /// Short form for tight chrome (the Today header eyebrow). Identical to
     /// `label` except maintenance, whose full "Year-round / maintenance"
     /// overflows the eyebrow row next to the date.

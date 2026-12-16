@@ -2,9 +2,8 @@ import XCTest
 @testable import PhaseTraining
 
 /// MesocycleProgression turns the planner arc's position for the week
-/// (`PlanStore.arcPosition`) into the badge state and copy on Today /
-/// Progress / Week, and the season engine reads the same state. Event prep
-/// is governed by the peak date first.
+/// (`PlanStore.arcPosition`) into the state the season engine reads. Event
+/// prep is governed by the peak date first.
 final class MesocycleProgressionTests: XCTestCase {
 
     func test_nilArc_isOffCycle() {
@@ -12,8 +11,6 @@ final class MesocycleProgressionTests: XCTestCase {
             let s = MesocycleProgression.status(phase: phase, arc: nil, daysUntilPeak: nil)
             XCTAssertEqual(s.state, .offCycle, phase.rawValue)
             XCTAssertNil(s.weekOfCycle)
-            XCTAssertEqual(s.badge, "")
-            XCTAssertEqual(s.detail, phase.subtitle)
         }
     }
 
@@ -21,8 +18,6 @@ final class MesocycleProgressionTests: XCTestCase {
         let s = MesocycleProgression.status(phase: .preSeason, arc: .deload, daysUntilPeak: nil)
         XCTAssertEqual(s.state, .deload)
         XCTAssertNil(s.weekOfCycle)
-        XCTAssertEqual(s.badge, "DELOAD WK")
-        XCTAssertEqual(s.detail, "Deload. Volume −30%, intensity holds. Earn the recovery.")
     }
 
     func test_buildWeek_withoutDeloadNext_isBuild() {
@@ -30,8 +25,6 @@ final class MesocycleProgressionTests: XCTestCase {
                                             daysUntilPeak: nil)
         XCTAssertEqual(s.state, .build)
         XCTAssertEqual(s.weekOfCycle, 2)
-        XCTAssertEqual(s.badge, "BUILD W2")
-        XCTAssertEqual(s.detail, "Week 2 of the build. \(SeasonPhase.offSeason.subtitle)")
     }
 
     func test_buildWeek_withDeloadNext_warns() {
@@ -39,8 +32,6 @@ final class MesocycleProgressionTests: XCTestCase {
                                             daysUntilPeak: nil)
         XCTAssertEqual(s.state, .deloadNextWeek)
         XCTAssertEqual(s.weekOfCycle, 3)
-        XCTAssertEqual(s.badge, "DELOAD NEXT")
-        XCTAssertEqual(s.detail, "Week 3 of the build. Deload starts in one week, so push the top sets.")
     }
 
     /// The arc answers in every phase; in-season and maintenance carry no
@@ -57,7 +48,6 @@ final class MesocycleProgressionTests: XCTestCase {
     func test_maintenance_withArcDeload_isDeload() {
         let s = MesocycleProgression.status(phase: .maintenance, arc: .deload, daysUntilPeak: nil)
         XCTAssertEqual(s.state, .deload)
-        XCTAssertEqual(s.badge, "DELOAD WK")
     }
 
     // MARK: - Event prep
@@ -66,21 +56,18 @@ final class MesocycleProgressionTests: XCTestCase {
         let s = MesocycleProgression.status(phase: .eventPrep, arc: .build(week: 2, deloadNext: false),
                                             daysUntilPeak: 5)
         XCTAssertEqual(s.state, .taper)
-        XCTAssertEqual(s.badge, "TAPER")
     }
 
     func test_eventPrepBetweenSevenAndFourteenDays_warnsTaperNext() {
         let s = MesocycleProgression.status(phase: .eventPrep, arc: .build(week: 2, deloadNext: false),
                                             daysUntilPeak: 10)
         XCTAssertEqual(s.state, .deloadNextWeek)
-        XCTAssertEqual(s.badge, "TAPER NEXT")
         XCTAssertNil(s.weekOfCycle)
     }
 
     func test_eventPrepOnPeakDay_isPeak() {
         let s = MesocycleProgression.status(phase: .eventPrep, arc: .deload, daysUntilPeak: 0)
         XCTAssertEqual(s.state, .peak)
-        XCTAssertEqual(s.badge, "PEAK")
     }
 
     func test_eventPrepAfterPeak_stillFlagsPeak() {
