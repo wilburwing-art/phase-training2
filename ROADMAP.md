@@ -50,6 +50,8 @@ Specced in `PLAN-program-quality.md`; build steps in `docs/PLAN-backlog-2026-12-
 
 ### Tier 3. Volume and intensity
 
+The ledger, the bands and the complement-day trim are specced in `PLAN-workout-generator.md` (1.2, 1.6, 3.5). Showing them on Week is still open.
+
 - Weekly hard-set ledger per muscle (sets at RIR 3 or less, primary muscle
   counts 1, secondary 0.5). `MuscleVolume` today is tonnage for the top 5
   muscles, display only.
@@ -57,6 +59,8 @@ Specced in `PLAN-program-quality.md`; build steps in `docs/PLAN-backlog-2026-12-
   Complement days trim or add sets to stay in band.
 
 ### Tier 4. Whole body
+
+The pattern ledger is specced in `PLAN-workout-generator.md` (1.2).
 
 - Weekly pattern ledger over five groups: knee, hinge, push, pull, core/carry.
 - A complement day fills any group the week is missing.
@@ -111,6 +115,12 @@ Plan, in build order:
 - "Is it working" card: 4, 8 and 12 week trend of the metric tied to the
   stated objective.
 - Endurance and resting-HR trend cards. Mobility and recovery trends after.
+
+---
+
+## Workout generator: slot templates (specced)
+
+Specced in `PLAN-workout-generator.md` (2026-12-16); build steps in `docs/PLAN-backlog-2026-12-workout-generator.md`.
 
 ---
 
