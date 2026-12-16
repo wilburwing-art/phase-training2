@@ -153,6 +153,31 @@ final class ProgressScreenUITests: XCTestCase {
         add(after)
     }
 
+    /// Program quality 4.9: a manual Event prep pick in the card's Seasons
+    /// sheet re-renders the card under the sheet. The month menus must still
+    /// open after it.
+    func test_progressTab_monthMenusOpenAfterEventPrepPick() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset",
+                                "--seed-progress-demo", "--seed-ski-primary"]
+        app.launch()
+        openProgress(in: app)
+
+        let edit = app.buttons["year-calendar-edit-months"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the card should offer the Seasons editor")
+        edit.tap()
+        let eventPrep = app.buttons["season-chip-alpine-skiing-event_prep"]
+        XCTAssertTrue(eventPrep.waitForExistence(timeout: 6), "the Event prep chip should show" + elementDump(app))
+        eventPrep.tap()
+        XCTAssertTrue(eventPrep.isSelected, "the Event prep pick should land")
+
+        pickMonth(app, menu: "season-months-start-alpine-skiing", month: "December")
+        pickMonth(app, menu: "season-months-end-alpine-skiing", month: "March")
+        let derived = app.descendants(matching: .any)["season-derived-alpine-skiing"]
+        XCTAssertTrue(derived.waitForExistence(timeout: 6),
+                      "both months should land and replace the chips" + elementDump(app))
+    }
+
     private func pickMonth(_ app: XCUIApplication, menu id: String, month: String) {
         let menu = app.buttons[id]
         XCTAssertTrue(menu.waitForExistence(timeout: 6), "'\(id)' should appear")
