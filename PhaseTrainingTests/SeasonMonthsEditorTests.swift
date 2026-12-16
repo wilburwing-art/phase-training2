@@ -195,6 +195,47 @@ final class SeasonMonthsEditorTests: XCTestCase {
         XCTAssertEqual(mem.peakDate, d(2026, 12, 1))
     }
 
+    // MARK: - Phase week counter on a primary change (4.14)
+
+    /// Ten weeks into manual off-season on ski; climbing has no months.
+    private func offSeasonSkier(climbing phase: SeasonPhase) -> TrainingMemory {
+        var mem = skier()
+        mem.seasonsBySport = [ski: .offSeason, climbing: phase]
+        mem.phaseStartedAt = d(2026, 6, 1)
+        return mem
+    }
+
+    func test_switchPrimary_stampsPhaseStart_whenPhaseChanges() {
+        var mem = offSeasonSkier(climbing: .preSeason)
+        mem.setPrimarySport(climbing, on: d(2026, 8, 12), calendar: cal)
+        XCTAssertEqual(mem.phaseStartedAt, d(2026, 8, 12))
+        XCTAssertEqual(mem.currentPhaseStart(on: d(2026, 8, 12), calendar: cal), d(2026, 8, 12))
+    }
+
+    func test_switchPrimary_keepsPhaseStart_whenPhaseIsTheSame() {
+        var mem = offSeasonSkier(climbing: .offSeason)
+        mem.setPrimarySport(climbing, on: d(2026, 8, 12), calendar: cal)
+        XCTAssertEqual(mem.primarySport, climbing)
+        XCTAssertEqual(mem.phaseStartedAt, d(2026, 6, 1))
+    }
+
+    func test_removePrimary_stampsPhaseStart_onlyWhenPhaseChanges() {
+        var changed = offSeasonSkier(climbing: .preSeason)
+        changed.removeSport(ski, on: d(2026, 8, 12), calendar: cal)
+        XCTAssertEqual(changed.primarySport, climbing)
+        XCTAssertEqual(changed.phaseStartedAt, d(2026, 8, 12))
+
+        var same = offSeasonSkier(climbing: .offSeason)
+        same.removeSport(ski, on: d(2026, 8, 12), calendar: cal)
+        XCTAssertEqual(same.phaseStartedAt, d(2026, 6, 1))
+    }
+
+    func test_removeSecondarySport_keepsPhaseStart() {
+        var mem = offSeasonSkier(climbing: .preSeason)
+        mem.removeSport(climbing, on: d(2026, 8, 12), calendar: cal)
+        XCTAssertEqual(mem.phaseStartedAt, d(2026, 6, 1))
+    }
+
     func test_label() {
         XCTAssertEqual(winter.label(calendar: cal), "Dec to Mar")
         XCTAssertEqual(SeasonMonths(startMonth: 7, endMonth: 7).label(calendar: cal), "Jul")
