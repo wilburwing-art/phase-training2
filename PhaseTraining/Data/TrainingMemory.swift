@@ -393,8 +393,8 @@ extension TrainingMemory {
     }
 
     /// Writes or clears a sport's season months. Leaves `seasonsBySport`
-    /// alone, so clearing brings the manual phase back. Stamps
-    /// `phaseStartedAt` only when the planner's phase for `date` changes.
+    /// alone, so clearing brings the manual phase back. Updates
+    /// `phaseStartedAt` as `restampPhaseStart` describes.
     ///
     /// Off- and pre-season store the season opener in `peakDate`; the
     /// timeline reads any `peakDate` as an event. So the first months set on
@@ -403,32 +403,51 @@ extension TrainingMemory {
     mutating func setSeasonMonths(_ months: SeasonMonths?, for sport: Sport,
                                   on date: Date = Date(), calendar: Calendar = .current) {
         let before = seasonForPlanner(weekOf: date, calendar: calendar)
+        let timelineStart = timelinePhaseStart(weekOf: date, calendar: calendar)
         let isFirstSet = months != nil && seasonMonthsBySport[sport] == nil
         if isFirstSet, sport == primarySport, before == .offSeason || before == .preSeason {
             peakDate = nil
         }
         seasonMonthsBySport[sport] = months
-        if seasonForPlanner(weekOf: date, calendar: calendar) != before {
-            phaseStartedAt = date
-        }
+        restampPhaseStart(before: before, timelineStart: timelineStart, on: date, calendar: calendar)
     }
 
     /// Changes the primary sport. A season opener saved in `peakDate` belongs
     /// to the old primary's manual off- or pre-season; a new primary with
     /// months would read it as an event, so it is cleared. An event prep date
-    /// stays. Stamps `phaseStartedAt` only when the planner's phase for `date`
-    /// changes. Call before dropping the old primary's season entries.
+    /// stays. Updates `phaseStartedAt` as `restampPhaseStart` describes. Call
+    /// before dropping the old primary's season entries.
     mutating func setPrimarySport(_ sport: Sport?,
                                   on date: Date = Date(), calendar: Calendar = .current) {
         let before = seasonForPlanner(weekOf: date, calendar: calendar)
+        let timelineStart = timelinePhaseStart(weekOf: date, calendar: calendar)
         if let old = primarySport, let sport,
            seasonMonthsBySport[old] == nil, seasonMonthsBySport[sport] != nil,
            [.offSeason, .preSeason].contains(season(for: old, on: date, calendar: calendar)) {
             peakDate = nil
         }
         primarySport = sport
+        restampPhaseStart(before: before, timelineStart: timelineStart, on: date, calendar: calendar)
+    }
+
+    /// The timeline's start of the phase the planner trains in for the week
+    /// holding `date`, read at the week start as `weeksInCurrentPhase` does.
+    /// Nil when the primary sport has no months.
+    private func timelinePhaseStart(weekOf date: Date, calendar: Calendar) -> Date? {
+        guard let sport = primarySport, seasonMonthsBySport[sport] != nil else { return nil }
+        return currentPhaseStart(on: date.startOfTrainingWeek(calendar: calendar), calendar: calendar)
+    }
+
+    /// Keeps `phaseStartedAt` right after an edit to the primary sport or its
+    /// months. A changed planner phase starts on `date`. With the phase
+    /// unchanged and the months gone, the timeline's start is stored, since
+    /// the stamp was not updated while the months were in charge.
+    private mutating func restampPhaseStart(before: SeasonPhase, timelineStart: Date?,
+                                            on date: Date, calendar: Calendar) {
         if seasonForPlanner(weekOf: date, calendar: calendar) != before {
             phaseStartedAt = date
+        } else if let timelineStart, timelinePhaseStart(weekOf: date, calendar: calendar) == nil {
+            phaseStartedAt = timelineStart
         }
     }
 

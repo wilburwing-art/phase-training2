@@ -236,6 +236,70 @@ final class SeasonMonthsEditorTests: XCTestCase {
         XCTAssertEqual(mem.phaseStartedAt, d(2026, 6, 1))
     }
 
+    // MARK: - Phase week counter when the months go away (4.16)
+
+    /// Dec to Mar months on ski, so pre-season runs from October 6, over a
+    /// manual pre-season and a June 1 stamp. Climbing has no months.
+    private func preSeasonSkierWithMonths() -> TrainingMemory {
+        var mem = skier()
+        mem.seasonsBySport = [ski: .preSeason, climbing: .preSeason]
+        mem.seasonMonthsBySport = [ski: winter]
+        mem.phaseStartedAt = d(2026, 6, 1)
+        return mem
+    }
+
+    private func assertCountCarriedOver(_ message: String, _ edit: (inout TrainingMemory) -> Void,
+                                        file: StaticString = #filePath, line: UInt = #line) {
+        let now = d(2026, 11, 11)
+        var mem = preSeasonSkierWithMonths()
+        XCTAssertEqual(mem.currentPhaseStart(on: now, calendar: cal), d(2026, 10, 6), message, file: file, line: line)
+        edit(&mem)
+        XCTAssertEqual(mem.seasonForPlanner(weekOf: now, calendar: cal), .preSeason, message, file: file, line: line)
+        XCTAssertEqual(mem.phaseStartedAt, d(2026, 10, 6), message, file: file, line: line)
+        XCTAssertEqual(mem.currentPhaseStart(on: now, calendar: cal), d(2026, 10, 6), message, file: file, line: line)
+    }
+
+    func test_clearMonths_samePhase_carriesPhaseStartOver() {
+        assertCountCarriedOver("months cleared") {
+            $0.setSeasonMonths(nil, for: ski, on: d(2026, 11, 11), calendar: cal)
+        }
+    }
+
+    func test_switchPrimary_toSportWithoutMonths_samePhase_carriesPhaseStartOver() {
+        assertCountCarriedOver("switched to climbing") {
+            $0.setPrimarySport(climbing, on: d(2026, 11, 11), calendar: cal)
+        }
+    }
+
+    func test_removePrimaryWithMonths_samePhase_carriesPhaseStartOver() {
+        assertCountCarriedOver("ski removed") {
+            $0.removeSport(ski, on: d(2026, 11, 11), calendar: cal)
+        }
+    }
+
+    func test_clearMonths_phaseChanges_stampsTheDate() {
+        var mem = preSeasonSkierWithMonths()
+        mem.seasonsBySport[ski] = .offSeason
+        mem.setSeasonMonths(nil, for: ski, on: d(2026, 11, 11), calendar: cal)
+        XCTAssertEqual(mem.phaseStartedAt, d(2026, 11, 11))
+    }
+
+    /// October 7 is in pre-season, but its week began October 5 in
+    /// off-season, so the planner still holds off-season that week.
+    func test_clearMonths_inTheWeekAPhaseTurns_readsTheWeekStart() {
+        var mem = preSeasonSkierWithMonths()
+        mem.seasonsBySport[ski] = .offSeason
+        mem.setSeasonMonths(nil, for: ski, on: d(2026, 10, 7), calendar: cal)
+        XCTAssertEqual(mem.phaseStartedAt, d(2026, 4, 1))
+    }
+
+    func test_clearSecondaryMonths_keepsPhaseStart() {
+        var mem = preSeasonSkierWithMonths()
+        mem.seasonMonthsBySport[climbing] = SeasonMonths(startMonth: 4, endMonth: 9)
+        mem.setSeasonMonths(nil, for: climbing, on: d(2026, 11, 11), calendar: cal)
+        XCTAssertEqual(mem.phaseStartedAt, d(2026, 6, 1))
+    }
+
     func test_label() {
         XCTAssertEqual(winter.label(calendar: cal), "Dec to Mar")
         XCTAssertEqual(SeasonMonths(startMonth: 7, endMonth: 7).label(calendar: cal), "Jul")
