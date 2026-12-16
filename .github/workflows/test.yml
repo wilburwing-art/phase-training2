@@ -5,9 +5,9 @@ name: test
 #            parallel (2026-11-24). Every push to main or an agent
 #            branch, every PR, manual runs. This is the only compiler agent
 #            sessions have, so it runs on every code push.
-#   ui-tests the XCUITest suite plus the tap-budget report, three shards
-#            in parallel (rebalanced 2026-11-24). PRs, nightly, and manual
-#            runs with ui=true. About 30 minutes per shard. Pushes to main
+#   ui-tests the XCUITest suite plus the tap-budget report, four shards
+#            in parallel (rebalanced 2026-12-16). PRs, nightly, and manual
+#            runs with ui=true. About 35 minutes per shard. Pushes to main
 #            stopped running it on 2026-12-03: the taps shard (37.5 min in
 #            run 47184105794) set every main push's wall time. To check a UI
 #            class on main: gh workflow run test.yml --ref main -f ui_class=<Class>
@@ -75,6 +75,8 @@ jobs:
     # and +16 minutes). filter-grid (16 min) folded back into core (14 min),
     # about 22 minutes together, so the 2 unit plus 3 UI jobs all start at
     # once. Keep the total at 5 jobs.
+    # 2026-12-16: the fourth UI shard makes 5 in the nightly run (4 UI plus
+    # slow-grids). A PR or a ui=true run has 6, so one job waits for a slot.
     # 2026-12-03: core hit 30 minutes in run 47177179201 (6998b61). Its
     # suites had all passed (PhaseTrainingTests.xctest passed at +29:11)
     # and xcodebuild was still closing out when the cancel landed. Build and
@@ -220,7 +222,7 @@ jobs:
   ui-tests:
     runs-on: macos-26
     needs: ui-shards
-    # Three shards (split 2026-11-19), each with its own build (about 10
+    # Sharded since 2026-11-19, each shard with its own build (about 10
     # minutes of setup on CI). One job outgrew 60 minutes: run 44586959390
     # spent 51 minutes in tests, started 41 of 47 suites and was cancelled
     # inside TapBudgetTests. Per-suite seconds from runs 44544230552 and
@@ -236,13 +238,19 @@ jobs:
     # 45425353460 (suite times vary up to 5x between runs from per-case
     # retries). Setup and build add about 8 minutes per job. taps must keep
     # TapBudgetTests: the tap-budget steps run only on that shard.
+    # 2026-12-16: four shards (program quality 4.20). ProgressScreenUITests
+    # had grown to 1,503 s (run 49792571435), so its ten large-text cases
+    # (789 s) became ProgressLargeTextUITests. Test seconds per shard, from
+    # that run and nightly 49717837057: taps 1,261, progress 1,272,
+    # large-text 984, flows 1,270. large-text has the room for new large-text
+    # cases. Setup, build and warm-up took 10 to 13 minutes in those runs.
     name: ui-tests (${{ matrix.shard }})
     # Shard lists live in .github/ui-shards.json.
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.ui-shards.outputs.matrix) }}
-    # 45: each shard should finish in about 32 minutes (8 setup, 24 tests),
+    # 45: each shard should finish in about 36 minutes (13 setup, 23 tests),
     # with room for the per-case retries below.
     timeout-minutes: 45
     steps:
