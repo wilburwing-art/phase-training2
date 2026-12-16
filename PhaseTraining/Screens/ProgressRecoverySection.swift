@@ -10,6 +10,7 @@ import SwiftUI
 struct ProgressRecoverySection: View {
     @EnvironmentObject private var store: SessionStore
     @EnvironmentObject private var memoryStore: MemoryStore
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Front / back toggle for the big body silhouette. Back default —
     /// most lifting hammers posterior chain, so back is more interesting
@@ -34,7 +35,11 @@ struct ProgressRecoverySection: View {
     private func topStats(rows: [MuscleFreshness.Row]) -> some View {
         let daysSince = Self.daysSinceLastWorkout(sessions: store.savedSessions)
         let freshCount = Self.freshMainMuscleCount(rows: rows)
-        return HStack(spacing: 8) {
+        // Side by side, "WORKOUT" breaks inside the word at the largest size.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             statBlock(
                 value: daysSince.map { "\($0)" } ?? "-",
                 unit: daysSince == 1 ? "DAY" : "DAYS",
@@ -141,7 +146,13 @@ struct ProgressRecoverySection: View {
     }
 
     private func muscleRow(row: MuscleFreshness.Row) -> some View {
-        HStack(spacing: 12) {
+        // At accessibility sizes the percentage goes under the text, so the
+        // muscle name gets the width and breaks between words.
+        let stacks = typeSize.isAccessibilitySize
+        let textLayout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return HStack(spacing: 12) {
             // Each thumbnail shows the side its OWN muscle is on, not the
             // screen-wide toggle. With the shared toggle (defaulting to .back)
             // every anterior row — Quadriceps, Chest, Anterior Delt, Rectus
@@ -155,21 +166,24 @@ struct ProgressRecoverySection: View {
             )
             .frame(width: 36, height: 64)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.label)
-                    .styled(.body)
-                    .foregroundStyle(Color.ink)
-                Text(subtitleFor(row: row))
+            textLayout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.label)
+                        .styled(.body)
+                        .foregroundStyle(Color.ink)
+                        .accessibilityIdentifier("recovery-name-\(row.slug)")
+                    Text(subtitleFor(row: row))
+                        .font(.monoXS)
+                        .foregroundStyle(Color.ink3)
+                }
+                if !stacks { Spacer() }
+                Text("\(Int((row.freshness * 100).rounded()))%")
                     .font(.monoXS)
-                    .foregroundStyle(Color.ink3)
+                    .foregroundStyle(freshnessColor(row.freshness))
+                    .accessibilityIdentifier("recovery-percent-\(row.slug)")
             }
-
-            Spacer()
-
-            Text("\(Int((row.freshness * 100).rounded()))%")
-                .font(.monoXS)
-                .foregroundStyle(freshnessColor(row.freshness))
         }
+        .frame(maxWidth: stacks ? .infinity : nil, alignment: .leading)
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
         .background(Color.surface)

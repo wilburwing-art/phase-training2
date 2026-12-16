@@ -312,23 +312,8 @@ final class ProgressScreenUITests: XCTestCase {
                                (app.staticTexts["RECENT PRs"], "prs")] {
             XCTAssertTrue(header.waitForExistence(timeout: 5),
                           "\(name) should render at \(size)" + elementDump(app))
-            // Bring the title near the top so its card fills the screen.
-            // Slow drags: a fast one carries the title off the top.
-            var drags = 0
-            var top = header.frame.minY
-            while top > 220 && drags < 30 {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
-                let distance = min(top - 150, 400)
-                from.press(forDuration: 0.05,
-                           thenDragTo: from.withOffset(CGVector(dx: 0, dy: -distance)),
-                           withVelocity: .slow, thenHoldForDuration: 0.2)
-                drags += 1
-                top = header.frame.minY
-            }
-            let shot = XCTAttachment(screenshot: app.screenshot())
-            shot.name = "progress-\(name)-\(size)"
-            shot.lifetime = .keepAlways
-            add(shot)
+            bringToTop(header, in: app)
+            attach(app, name: "progress-\(name)-\(size)")
         }
 
         let row = app.buttons.matching(
@@ -342,6 +327,73 @@ final class ProgressScreenUITests: XCTestCase {
             XCTAssertGreaterThan(historyCheck.frame.height, 40,
                                  "the History check row should wrap")
         }
+    }
+
+    /// Program quality 4.17: the recovery card and Recent Sessions at the
+    /// smallest and largest accessibility sizes. One card and one size per
+    /// test keeps each well inside the 3 minute allowance on CI.
+    func test_recoveryAtTheSmallestAccessibilityTextSize() throws {
+        checkRecovery(at: "AccessibilityM")
+    }
+
+    func test_recoveryAtTheLargestTextSize() throws {
+        checkRecovery(at: "AccessibilityXXXL")
+    }
+
+    func test_recentSessionsAtTheSmallestAccessibilityTextSize() throws {
+        checkRecentSessions(at: "AccessibilityM")
+    }
+
+    func test_recentSessionsAtTheLargestTextSize() throws {
+        checkRecentSessions(at: "AccessibilityXXXL")
+    }
+
+    private func checkRecovery(at size: String) {
+        let app = launch(seed: "--seed-progress-demo",
+                         textSize: "UICTContentSizeCategory\(size)")
+        openProgress(in: app)
+
+        let recovery = app.staticTexts["RECOVERY"]
+        XCTAssertTrue(recovery.waitForExistence(timeout: 5),
+                      "the recovery card should render at \(size)" + elementDump(app))
+        bringToTop(recovery, in: app)
+        attach(app, name: "progress-recovery-stats-\(size)")
+        XCTAssertGreaterThanOrEqual(app.staticTexts["FRESH MUSCLE GROUPS"].frame.minY,
+                                    app.staticTexts["SINCE LAST WORKOUT"].frame.maxY,
+                                    "the two stat tiles should stack")
+
+        let muscles = app.staticTexts["MUSCLE GROUPS"]
+        XCTAssertTrue(muscles.waitForExistence(timeout: 5),
+                      "the recovery list should render at \(size)" + elementDump(app))
+        bringToTop(muscles, in: app)
+        attach(app, name: "progress-recovery-\(size)")
+        // The names with the longest words. They sit next to each other, so
+        // one screenshot holds both.
+        bringToTop(app.staticTexts["recovery-name-lats"], in: app)
+        attach(app, name: "progress-recovery-long-names-\(size)")
+        for slug in ["lats", "pec-major-clav"] {
+            let name = app.staticTexts["recovery-name-\(slug)"]
+            let percent = app.staticTexts["recovery-percent-\(slug)"]
+            XCTAssertTrue(name.exists && percent.exists, "\(slug) should list" + elementDump(app))
+            XCTAssertGreaterThanOrEqual(percent.frame.minY, name.frame.maxY,
+                                        "the \(slug) percentage should sit under its name")
+        }
+    }
+
+    private func checkRecentSessions(at size: String) {
+        let app = launch(seed: "--seed-progress-demo",
+                         textSize: "UICTContentSizeCategory\(size)")
+        openProgress(in: app)
+
+        let sessions = app.staticTexts["RECENT SESSIONS"]
+        XCTAssertTrue(sessions.waitForExistence(timeout: 5), "Recent Sessions should render" + elementDump(app))
+        bringToTop(sessions, in: app)
+        attach(app, name: "progress-recent-sessions-\(size)")
+        let date = app.staticTexts["recent-session-date"].firstMatch
+        let name = app.staticTexts["recent-session-name"].firstMatch
+        XCTAssertTrue(date.exists && name.exists, "a session should list" + elementDump(app))
+        XCTAssertGreaterThanOrEqual(name.frame.minY, date.frame.maxY,
+                                    "the session name should sit under its date")
     }
 
     /// History search narrows the list, a session saves to the Library once,
@@ -493,6 +545,38 @@ final class ProgressScreenUITests: XCTestCase {
         let progress = app.tabBars.buttons["Progress"]
         XCTAssertTrue(progress.waitForExistence(timeout: 10), "Progress tab should exist")
         progress.tap()
+    }
+
+    /// Bring `element` near the top, so its card fills the screen. Swipes
+    /// cover the distance while it is off screen. Then each drag is slow and
+    /// ends in a hold: a fast one carries the title off the top.
+    private func bringToTop(_ element: XCUIElement, in app: XCUIApplication) {
+        var moves = 0
+        var top = element.frame.minY
+        while top > 220 && moves < 30 {
+            if top > 5000 {
+                // About 4,200 pt.
+                app.swipeUp(velocity: XCUIGestureVelocity(rawValue: 8000))
+            } else if top > 1200 {
+                // About 800 pt.
+                app.swipeUp(velocity: .fast)
+            } else {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
+                let distance = min(top - 150, 400)
+                from.press(forDuration: 0.05,
+                           thenDragTo: from.withOffset(CGVector(dx: 0, dy: -distance)),
+                           withVelocity: .slow, thenHoldForDuration: 0.2)
+            }
+            moves += 1
+            top = element.frame.minY
+        }
+    }
+
+    private func attach(_ app: XCUIApplication, name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     /// Swipe up until `element` exists. The card stack is many screens tall,

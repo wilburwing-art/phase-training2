@@ -399,22 +399,31 @@ extension ProgressScreen {
     }
 
     private func sessionRow(_ session: SavedSession) -> some View {
-        HStack(spacing: 10) {
+        // At accessibility sizes the date, name and duration stack, so the
+        // date leaves its fixed column and the name wraps.
+        let stacks = typeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             Text(SessionRowMeta.monthDayLabel(session.endTime).uppercased())
                 .font(.monoXS)
                 .foregroundStyle(Color.ink3)
-                .frame(width: 56, alignment: .leading)
+                .frame(width: stacks ? nil : 56, alignment: .leading)
+                .accessibilityIdentifier("recent-session-date")
             Text(session.name)
                 .font(.scaled("Inter-Regular", size: 13))
                 .foregroundStyle(Color.ink)
-                .lineLimit(1)
-            Spacer(minLength: 6)
+                .lineLimit(stacks ? nil : 1)
+                .accessibilityIdentifier("recent-session-name")
+            if !stacks { Spacer(minLength: 6) }
             Text(session.importSource == nil
                  ? SessionRowMeta.durationLabel(session.duration, style: .spelled)
                  : "Imported")
                 .font(.monoXS)
                 .foregroundStyle(Color.ink3)
         }
+        .frame(maxWidth: stacks ? .infinity : nil, alignment: .leading)
         .padding(.vertical, 10)
     }
 
