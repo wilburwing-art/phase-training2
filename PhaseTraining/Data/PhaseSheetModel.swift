@@ -27,13 +27,29 @@ struct PhaseSheetModel {
     init(phase: SeasonPhase, memory: TrainingMemory, dateLine: String?, offered: [TrainingGoal]) {
         self.phase = phase
         self.dateLine = dateLine
-        self.objective = PhaseRule.resolve(
-            sportSlug: memory.primarySport?.slug ?? "general-fitness",
-            variant: memory.skiDiscipline ?? .inbounds,
-            season: phase).objective
+        self.objective = Self.objective(for: phase, memory: memory)
         let stored = memory.focus(for: phase)
         self.focuses = TrainingGoal.allCases.filter { offered.contains($0) || $0 == stored }
         self.hidesSomeFocuses = Set(offered).count < TrainingGoal.allCases.count
+    }
+
+    /// The sport's rule for the phase. With no primary sport, or General
+    /// Fitness as the primary, the general table answers, and its off-season
+    /// and pre-season lines name a sport the athlete does not have, so those
+    /// two read differently here.
+    private static func objective(for phase: SeasonPhase, memory: TrainingMemory) -> String {
+        let slug = memory.primarySport?.slug ?? "general-fitness"
+        if slug == "general-fitness" {
+            switch phase {
+            case .offSeason: return "Build strength with the most lifting of the year"
+            case .preSeason: return "Hold the strength you built in the off-season"
+            case .inSeason, .maintenance, .eventPrep: break
+            }
+        }
+        return PhaseRule.resolve(
+            sportSlug: slug,
+            variant: memory.skiDiscipline ?? .inbounds,
+            season: phase).objective
     }
 
     /// The current block when its phase matches, else the first block with

@@ -52,9 +52,15 @@ final class PhaseSheetTests: XCTestCase {
                        "Hold strength while the sport's volume builds")
     }
 
-    func test_objective_noPrimarySportReadsTheGeneralFitnessRule() {
-        let model = PhaseSheetModel(phase: .offSeason, memory: memory(), dateLine: nil)
-        XCTAssertEqual(model.objective, "Build strength beside the sport's base")
+    func test_objective_noSportNeverMentionsASport() {
+        let generalFitness = Sport.catalog.first(where: { $0.slug == "general-fitness" })!
+        for m in [memory(), memory(sport: generalFitness)] {
+            for phase in SeasonPhase.allCases {
+                let objective = PhaseSheetModel(phase: phase, memory: m, dateLine: nil).objective
+                XCTAssertFalse(objective.isEmpty, "\(phase)")
+                XCTAssertFalse(objective.localizedCaseInsensitiveContains("sport"), "\(phase): \(objective)")
+            }
+        }
     }
 
     // MARK: - Focuses
