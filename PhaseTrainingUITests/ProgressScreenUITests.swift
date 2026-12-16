@@ -288,49 +288,59 @@ final class ProgressScreenUITests: XCTestCase {
     /// smallest and largest accessibility sizes. The screenshots carry the
     /// wrapping checks. The assertions cover the exercise row, whose chart
     /// moves under its text, and the History check row, which wraps.
-    func test_cardsAtAccessibilityTextSizes() throws {
-        for size in ["AccessibilityM", "AccessibilityXXXL"] {
-            let app = launch(seed: "--seed-progress-demo",
-                             textSize: "UICTContentSizeCategory\(size)")
-            openProgress(in: app)
+    /// One test per size: both sizes in one test ran past the 3 minute
+    /// allowance on CI.
+    func test_cardsAtTheSmallestAccessibilityTextSize() throws {
+        checkCards(at: "AccessibilityM")
+    }
 
-            let historyCheck = app.buttons["progress-history-check"]
-            for (header, name) in [(app.staticTexts["TRAINING DAYS"], "days"),
-                                   (app.staticTexts["SESSIONS / WEEK"], "sessions"),
-                                   (app.staticTexts["VOLUME / WEEK"], "volume"),
-                                   (app.staticTexts["TOP EXERCISES"], "exercises"),
-                                   (historyCheck, "history-check"),
-                                   (app.staticTexts["RECENT PRs"], "prs")] {
-                XCTAssertTrue(header.waitForExistence(timeout: 5),
-                              "\(name) should render at \(size)" + elementDump(app))
-                // Bring the title near the top so its card fills the screen.
-                var drags = 0
-                while header.frame.minY > 220 && drags < 30 {
-                    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
-                    let distance = min(header.frame.minY - 150, 400)
-                    from.press(forDuration: 0.05,
-                               thenDragTo: from.withOffset(CGVector(dx: 0, dy: -distance)),
-                               withVelocity: .slow, thenHoldForDuration: 0.2)
-                    drags += 1
-                }
-                let shot = XCTAttachment(screenshot: app.screenshot())
-                shot.name = "progress-\(name)-\(size)"
-                shot.lifetime = .keepAlways
-                add(shot)
-            }
+    func test_cardsAtTheLargestTextSize() throws {
+        checkCards(at: "AccessibilityXXXL")
+    }
 
-            let row = app.buttons.matching(
-                NSPredicate(format: "identifier BEGINSWITH 'progress-top-exercise-'")).firstMatch
-            XCTAssertTrue(row.exists, "a top exercise should render" + elementDump(app))
-            if size == "AccessibilityM" {
-                // 88 pt with the chart beside a cut meta line, 125 pt stacked.
-                XCTAssertGreaterThan(row.frame.height, 110,
-                                     "the meta line should wrap with the chart under it")
-                // 27 pt on one cut line, 53 pt wrapped to two.
-                XCTAssertGreaterThan(historyCheck.frame.height, 40,
-                                     "the History check row should wrap")
+    private func checkCards(at size: String) {
+        let app = launch(seed: "--seed-progress-demo",
+                         textSize: "UICTContentSizeCategory\(size)")
+        openProgress(in: app)
+
+        let historyCheck = app.buttons["progress-history-check"]
+        for (header, name) in [(app.staticTexts["TRAINING DAYS"], "days"),
+                               (app.staticTexts["SESSIONS / WEEK"], "sessions"),
+                               (app.staticTexts["VOLUME / WEEK"], "volume"),
+                               (app.staticTexts["TOP EXERCISES"], "exercises"),
+                               (historyCheck, "history-check"),
+                               (app.staticTexts["RECENT PRs"], "prs")] {
+            XCTAssertTrue(header.waitForExistence(timeout: 5),
+                          "\(name) should render at \(size)" + elementDump(app))
+            // Bring the title near the top so its card fills the screen.
+            // Slow drags: a fast one carries the title off the top.
+            var drags = 0
+            var top = header.frame.minY
+            while top > 220 && drags < 30 {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
+                let distance = min(top - 150, 400)
+                from.press(forDuration: 0.05,
+                           thenDragTo: from.withOffset(CGVector(dx: 0, dy: -distance)),
+                           withVelocity: .slow, thenHoldForDuration: 0.2)
+                drags += 1
+                top = header.frame.minY
             }
-            app.terminate()
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "progress-\(name)-\(size)"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+
+        let row = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'progress-top-exercise-'")).firstMatch
+        XCTAssertTrue(row.exists, "a top exercise should render" + elementDump(app))
+        if size == "AccessibilityM" {
+            // 88 pt with the chart beside a cut meta line, 125 pt stacked.
+            XCTAssertGreaterThan(row.frame.height, 110,
+                                 "the meta line should wrap with the chart under it")
+            // 27 pt on one cut line, 53 pt wrapped to two.
+            XCTAssertGreaterThan(historyCheck.frame.height, 40,
+                                 "the History check row should wrap")
         }
     }
 

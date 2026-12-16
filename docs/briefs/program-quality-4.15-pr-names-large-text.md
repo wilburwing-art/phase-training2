@@ -13,7 +13,7 @@ Files: `Screens/Progress/ProgressScreen+ExerciseCards.swift`, `PhaseTrainingUITe
 
 ## Done
 
-- `test_cardsAtAccessibilityTextSizes` also attaches Recent PRs and the History check row at the smallest
-  and largest accessibility sizes. Both read in full with no mid-word break.
+- `test_cardsAtTheSmallestAccessibilityTextSize` and `test_cardsAtTheLargestTextSize` also attach Recent
+  PRs and the History check row. (One test held both sizes until it ran past the 3 minute CI allowance.) Both read in full with no mid-word break.
 - Default-size screenshots of both rows are identical before and after.
 - ProgressScreenUITests passes in a UI run (tick then, per the test gate).
