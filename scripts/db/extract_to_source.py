@@ -5,7 +5,7 @@ tables we keep into db/source/*.json files.
 Run once to bootstrap the source-of-truth pipeline. After that the workflow
 is: edit JSON files → run build_db.py → commit JSON + regenerated coach.db.
 
-Tables that aren't in TABLES below are *intentionally dropped*. The old
+Tables that aren't in build_db.TABLES are *intentionally dropped*. The old
 server-product schema bundled chat threads, idempotency caches, user
 profile tables — none of those are referenced by the iOS app.
 
@@ -22,46 +22,18 @@ import sqlite3
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_db import JSON_ARRAY_COLUMNS, TABLES  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_DIR = REPO_ROOT / "db" / "source"
 SCHEMA_FILE = SOURCE_DIR / "_schema.sql"
 DB_PATH = REPO_ROOT / "PhaseTraining" / "Resources" / "coach.db"
 
-# Same list as build_db.py — keep in sync.
-TABLES = [
-    "movement_patterns",
-    "muscle_groups",
-    "equipment",
-    "common_injuries",
-    "sport_categories",
-    "sport_recovery_profiles",
-    "exercises",
-    "exercise_aliases",
-    "exercise_equipment",
-    "exercise_muscles",
-    "exercise_movement_patterns",
-    "exercise_substitutions",
-    "exercise_injury_relevance",
-    "exercise_sport_relevance",
-    "injury_sport_prevalence",
-    "routines",
-    "routine_exercises",
-    "routine_sports",
-]
-
-JSON_ARRAY_COLUMNS = {
-    ("exercises", "cues"),
-    ("sport_categories", "common_injuries"),
-    ("sport_recovery_profiles", "primary_fatigue_type"),
-    ("sport_recovery_profiles", "muscles_loaded"),
-    ("sport_recovery_profiles", "avoid_before_session"),
-    ("exercise_sport_relevance", "season_emphasis"),
-    ("routine_exercises", "reps_by_week"),
-    ("routine_exercises", "sets_by_week"),
-}
-
 # Sort key per table for deterministic output. For record tables: by id. For
 # relation tables: by composite key in the same order the schema declares it.
+# An empty list keeps the database's order: the slot files are grouped by kind
+# by hand. A table missing here stops the export before it writes a file.
 SORT_KEYS = {
     "movement_patterns": ["id"],
     "muscle_groups": ["id"],
@@ -77,6 +49,9 @@ SORT_KEYS = {
     "exercise_substitutions": ["exercise_id", "substitute_id", "context"],
     "exercise_injury_relevance": ["exercise_id", "injury_id", "role"],
     "exercise_sport_relevance": ["exercise_id", "sport_id", "support_role"],
+    "sport_movements": ["id"],
+    "slot_movements": [],
+    "slot_fallbacks": [],
     "injury_sport_prevalence": ["injury_id", "sport_id"],
     "routines": ["id"],
     "routine_exercises": ["routine_id", "position", "id"],
@@ -87,6 +62,9 @@ SORT_KEYS = {
 def extract():
     if not DB_PATH.exists():
         sys.exit(f"missing bundled DB: {DB_PATH}")
+    unsorted = [t for t in TABLES if t not in SORT_KEYS]
+    if unsorted:
+        sys.exit(f"no SORT_KEYS entry for: {', '.join(unsorted)}")
 
     SOURCE_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
@@ -128,7 +106,7 @@ def extract():
                         pass  # leave as-is if not valid JSON
 
         # Sort deterministically
-        keys = SORT_KEYS.get(table, [])
+        keys = SORT_KEYS[table]
         if keys:
             rows.sort(
                 key=lambda r: tuple(

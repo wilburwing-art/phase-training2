@@ -1,14 +1,18 @@
-"""Tests for build_db.py's rename and slot movement guards. Run: python3 -m unittest scripts/db/test_build_db.py"""
+"""Tests for build_db.py's guards and the extract_to_source.py export. Run: python3 -m unittest scripts/db/test_build_db.py"""
 
+import contextlib
+import io
 import json
 import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_db  # noqa: E402
+import extract_to_source  # noqa: E402
 
 
 class RenameGuardTests(unittest.TestCase):
@@ -126,6 +130,44 @@ class SlotFallbackTests(unittest.TestCase):
         stored = conn.execute("SELECT slot_kind, position, fallback_kind FROM slot_fallbacks").fetchall()
         conn.close()
         self.assertEqual(sorted(stored), sorted((r["slot_kind"], r["position"], r["fallback_kind"]) for r in rows))
+
+
+class SourceExportTests(unittest.TestCase):
+
+    def export(self, root):
+        source = root / "source"
+        with mock.patch.multiple(extract_to_source, REPO_ROOT=root, SOURCE_DIR=source,
+                                 SCHEMA_FILE=source / "_schema.sql"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            extract_to_source.extract()
+        return source
+
+    def test_both_scripts_share_one_table_list(self):
+        self.assertIs(extract_to_source.TABLES, build_db.TABLES)
+        self.assertIs(extract_to_source.JSON_ARRAY_COLUMNS, build_db.JSON_ARRAY_COLUMNS)
+
+    def test_table_without_a_sort_key_stops_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(extract_to_source, "TABLES", build_db.TABLES + ["new_table"]):
+            with self.assertRaisesRegex(SystemExit, "new_table"):
+                self.export(Path(tmp))
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_export_keeps_every_table_and_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = self.export(Path(tmp))
+            conn = sqlite3.connect(":memory:")
+            conn.executescript((source / "_schema.sql").read_text())
+            created = {r[0] for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
+            conn.close()
+            self.assertEqual(created, set(build_db.TABLES))
+
+            def rows(folder, table):
+                return sorted(json.dumps(r, sort_keys=True)
+                              for r in json.loads((folder / f"{table}.json").read_text()))
+            for table in build_db.TABLES:
+                self.assertEqual(rows(source, table), rows(build_db.SOURCE_DIR, table), table)
 
 
 if __name__ == "__main__":
