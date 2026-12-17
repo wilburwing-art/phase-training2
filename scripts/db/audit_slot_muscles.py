@@ -8,9 +8,12 @@ movement miscounts the week. A row is flagged when it has:
   - three or more primaries
   - no primary among the muscles its slot kind is for
   - a primary outside the muscles that kind may train as a prime mover
+  - no primary or secondary among the helpers every movement of the kind uses
+  - a secondary outside the muscles that kind works. Muscles that only brace are
+    stabilizers, which the ledger does not count.
 
 Read-only. Reads db/source/*.json. Exit code 1 on any flag that has no entry in
-EXCEPTIONS, and on an exception whose row is no longer flagged.
+EXCEPTIONS or SECONDARY_EXCEPTIONS, and on an exception whose row is no longer flagged.
 """
 
 import json
@@ -49,6 +52,33 @@ KIND_MUSCLES = {
     "carry": (TRUNK | GRIP | {"traps", "shoulders"}, set()),
 }
 
+BICEPS = {"biceps", "brachialis", "brachioradialis"}
+FRONT_DELT = {"shoulders", "delt-anterior"}
+LOWER_BACK = {"erector-lumbar"}
+
+# kind: ([helpers: at least one tag from each set], other secondaries it may have).
+# The kind's own primaries are always allowed as secondaries.
+KIND_HELPERS = {
+    "squat": ([GLUTES], HAMSTRINGS | {"adductors"}),
+    "hinge": ([HAMSTRINGS, GLUTES, LOWER_BACK], BACK | GRIP | QUADS | {"adductors"}),
+    "horizontal-push": ([FRONT_DELT, {"triceps"}], set()),
+    "incline-push": ([FRONT_DELT, {"triceps"}], set()),
+    "horizontal-pull": ([BICEPS], {"delt-posterior"}),
+    "vertical-push": ([{"triceps"}], set()),
+    "vertical-pull": ([BICEPS], set()),
+    "single-leg": ([QUADS, GLUTES, HAMSTRINGS], {"calves"}),
+    "hamstring-isolation": ([], GLUTES | LOWER_BACK),
+    "quad-isolation": ([], set()),
+    "glute": ([HAMSTRINGS], set()),
+    "lateral-delt": ([], set()),
+    "rear-delt": ([BACK], set()),
+    "biceps": ([], set()),
+    "triceps": ([], CHEST | FRONT_DELT),
+    "calf": ([], set()),
+    "core": ([], GRIP),
+    "carry": ([], GLUTES | {"biceps", "triceps"}),
+}
+
 # (slug, slot kind): why the flagged tags are right.
 THREE_PRIME_MOVERS = ("{} all work as prime movers, and the recovery gate reads primaries: a demoted one "
                       "would let this lift into a session that blocks that muscle")
@@ -60,25 +90,39 @@ EXCEPTIONS = {
     ("chin-up", "vertical-pull"): "the underhand grip at full bodyweight makes the biceps a prime mover",
 }
 
+# Kept apart from EXCEPTIONS, so a reason for the primaries never hides a
+# secondary flag on the same row.
+SIDEWAYS = "a sideways squat: the adductors, already a primary, do the work the hamstrings do in a forward lunge"
+SECONDARY_EXCEPTIONS = {
+    ("cable-straight-arm-pulldown", "vertical-pull"): "the elbow stays fixed, so the biceps do not pull",
+    ("cossack-squat", "single-leg"): SIDEWAYS,
+    ("lateral-lunge", "single-leg"): SIDEWAYS,
+    ("hip-abduction-machine", "glute"): "the hip moves sideways, so the hamstrings do not extend it",
+}
 
-def flags(source_dir=None):
-    """{(slug, slot kind): [problem, ...]} for every flagged row."""
+
+def vetted(source_dir=None):
+    """(slug, slot kind, {role: muscle slugs}) for every slot_movements row."""
     source_dir = Path(source_dir or SOURCE_DIR)
 
     def load(name):
         return json.loads((source_dir / f"{name}.json").read_text())
 
     slug_of = {m["id"]: m["slug"] for m in load("muscle_groups")}
-    primaries = {}
+    tags = {}
     for row in load("exercise_muscles"):
-        if row["role"] == "primary":
-            primaries.setdefault(row["exercise_id"], set()).add(slug_of[row["muscle_group_id"]])
+        roles = tags.setdefault(row["exercise_id"], {})
+        roles.setdefault(row["role"], set()).add(slug_of[row["muscle_group_id"]])
+    return [(row["slug"], row["slot_kind"], tags.get(row["exercise_id"], {}))
+            for row in load("slot_movements")]
 
+
+def flags(source_dir=None):
+    """{(slug, slot kind): [problem, ...]} for every row with a primary problem."""
     found = {}
-    for row in load("slot_movements"):
-        kind = row["slot_kind"]
+    for slug, kind, roles in vetted(source_dir):
         target, also = KIND_MUSCLES[kind]
-        have = primaries.get(row["exercise_id"], set())
+        have = roles.get("primary", set())
         problems = []
         if not have:
             problems.append("no primary")
@@ -91,7 +135,24 @@ def flags(source_dir=None):
             if outside:
                 problems.append(f"primary outside a {kind} slot: {', '.join(sorted(outside))}")
         if problems:
-            found[(row["slug"], kind)] = problems
+            found[(slug, kind)] = problems
+    return found
+
+
+def secondary_flags(source_dir=None):
+    """{(slug, slot kind): [problem, ...]} for every row with a secondary problem."""
+    found = {}
+    for slug, kind, roles in vetted(source_dir):
+        helpers, extra = KIND_HELPERS[kind]
+        secondary = roles.get("secondary", set())
+        credited = roles.get("primary", set()) | secondary
+        problems = [f"no primary or secondary among {', '.join(sorted(group))}"
+                    for group in helpers if not credited & group]
+        outside = secondary - set().union(*KIND_MUSCLES[kind], *helpers, extra)
+        if outside:
+            problems.append(f"secondary outside a {kind} slot: {', '.join(sorted(outside))}")
+        if problems:
+            found[(slug, kind)] = problems
     return found
 
 
@@ -108,10 +169,10 @@ def main():
     total = len(json.loads((SOURCE_DIR / "slot_movements.json").read_text()))
     if not total:
         sys.exit("slot_movements.json is empty: nothing was checked")
-    lines = report(flags(), EXCEPTIONS)
+    lines = report(flags(), EXCEPTIONS) + report(secondary_flags(), SECONDARY_EXCEPTIONS)
     for line in lines:
         print(line)
-    print(f"{total} rows checked, {len(EXCEPTIONS)} exceptions, {len(lines)} problems")
+    print(f"{total} rows checked, {len(EXCEPTIONS) + len(SECONDARY_EXCEPTIONS)} exceptions, {len(lines)} problems")
     sys.exit(1 if lines else 0)
 
 

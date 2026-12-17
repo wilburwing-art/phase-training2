@@ -54,7 +54,7 @@ final class WeeklySetBandsTests: XCTestCase {
         try assertFits(.size, [
             ("barbell-bench-press", 4), ("barbell-bent-over-row", 4), ("barbell-overhead-press", 3),
             ("weighted-pull-up", 3), ("barbell-curl", 3),
-            ("barbell-back-squat", 4), ("romanian-deadlift", 3), ("lying-leg-curl", 3),
+            ("barbell-back-squat", 4), ("romanian-deadlift", 3), ("lying-leg-curl", 2),
             ("standing-calf-raise", 3), ("pallof-press", 3),
             ("incline-barbell-bench-press", 4), ("weighted-pull-up", 3), ("dumbbell-lateral-raise", 3),
             ("tricep-pushdown", 3),

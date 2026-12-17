@@ -635,6 +635,11 @@
     "role": "primary"
   },
   {
+    "exercise_id": 61,
+    "muscle_group_id": 54,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 62,
     "muscle_group_id": 65,
     "role": "primary"
@@ -643,6 +648,11 @@
     "exercise_id": 62,
     "muscle_group_id": 74,
     "role": "primary"
+  },
+  {
+    "exercise_id": 62,
+    "muscle_group_id": 70,
+    "role": "secondary"
   },
   {
     "exercise_id": 63,
@@ -715,6 +725,11 @@
     "role": "primary"
   },
   {
+    "exercise_id": 103,
+    "muscle_group_id": 70,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 108,
     "muscle_group_id": 70,
     "role": "primary"
@@ -723,6 +738,11 @@
     "exercise_id": 108,
     "muscle_group_id": 74,
     "role": "primary"
+  },
+  {
+    "exercise_id": 108,
+    "muscle_group_id": 54,
+    "role": "secondary"
   },
   {
     "exercise_id": 111,
@@ -868,6 +888,11 @@
     "exercise_id": 128,
     "muscle_group_id": 74,
     "role": "primary"
+  },
+  {
+    "exercise_id": 128,
+    "muscle_group_id": 70,
+    "role": "secondary"
   },
   {
     "exercise_id": 129,
@@ -1192,6 +1217,11 @@
   {
     "exercise_id": 238,
     "muscle_group_id": 83,
+    "role": "secondary"
+  },
+  {
+    "exercise_id": 238,
+    "muscle_group_id": 70,
     "role": "secondary"
   },
   {
@@ -1645,6 +1675,11 @@
     "role": "primary"
   },
   {
+    "exercise_id": 372,
+    "muscle_group_id": 36,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 373,
     "muscle_group_id": 26,
     "role": "primary"
@@ -1827,7 +1862,7 @@
   {
     "exercise_id": 420,
     "muscle_group_id": 78,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 422,
@@ -1892,7 +1927,7 @@
   {
     "exercise_id": 450,
     "muscle_group_id": 50,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 450,
@@ -1918,6 +1953,11 @@
     "exercise_id": 451,
     "muscle_group_id": 74,
     "role": "primary"
+  },
+  {
+    "exercise_id": 451,
+    "muscle_group_id": 54,
+    "role": "secondary"
   },
   {
     "exercise_id": 452,
@@ -1947,6 +1987,11 @@
   {
     "exercise_id": 458,
     "muscle_group_id": 51,
+    "role": "stabilizer"
+  },
+  {
+    "exercise_id": 458,
+    "muscle_group_id": 36,
     "role": "secondary"
   },
   {
@@ -2377,12 +2422,12 @@
   {
     "exercise_id": 538,
     "muscle_group_id": 25,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 538,
     "muscle_group_id": 54,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 538,
@@ -2457,7 +2502,7 @@
   {
     "exercise_id": 546,
     "muscle_group_id": 27,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 548,
@@ -2668,6 +2713,11 @@
     "exercise_id": 601,
     "muscle_group_id": 82,
     "role": "stabilizer"
+  },
+  {
+    "exercise_id": 601,
+    "muscle_group_id": 70,
+    "role": "secondary"
   },
   {
     "exercise_id": 602,
@@ -4540,6 +4590,11 @@
     "role": "secondary"
   },
   {
+    "exercise_id": 916,
+    "muscle_group_id": 54,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 917,
     "muscle_group_id": 54,
     "role": "primary"
@@ -4573,6 +4628,11 @@
     "exercise_id": 918,
     "muscle_group_id": 74,
     "role": "primary"
+  },
+  {
+    "exercise_id": 918,
+    "muscle_group_id": 54,
+    "role": "secondary"
   },
   {
     "exercise_id": 919,
@@ -4720,6 +4780,11 @@
     "role": "stabilizer"
   },
   {
+    "exercise_id": 927,
+    "muscle_group_id": 36,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 928,
     "muscle_group_id": 26,
     "role": "primary"
@@ -4825,6 +4890,11 @@
     "role": "primary"
   },
   {
+    "exercise_id": 938,
+    "muscle_group_id": 54,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 939,
     "muscle_group_id": 54,
     "role": "primary"
@@ -4895,6 +4965,11 @@
     "role": "secondary"
   },
   {
+    "exercise_id": 943,
+    "muscle_group_id": 70,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 944,
     "muscle_group_id": 65,
     "role": "primary"
@@ -4905,6 +4980,11 @@
     "role": "primary"
   },
   {
+    "exercise_id": 944,
+    "muscle_group_id": 70,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 945,
     "muscle_group_id": 65,
     "role": "primary"
@@ -4913,6 +4993,11 @@
     "exercise_id": 945,
     "muscle_group_id": 74,
     "role": "primary"
+  },
+  {
+    "exercise_id": 945,
+    "muscle_group_id": 70,
+    "role": "secondary"
   },
   {
     "exercise_id": 946,
@@ -5013,6 +5098,11 @@
     "exercise_id": 957,
     "muscle_group_id": 39,
     "role": "primary"
+  },
+  {
+    "exercise_id": 957,
+    "muscle_group_id": 16,
+    "role": "secondary"
   },
   {
     "exercise_id": 958,
@@ -5802,7 +5892,7 @@
   {
     "exercise_id": 1020,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1020,
@@ -5827,7 +5917,7 @@
   {
     "exercise_id": 1022,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1022,
@@ -5842,7 +5932,7 @@
   {
     "exercise_id": 1022,
     "muscle_group_id": 28,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1022,
@@ -6222,7 +6312,7 @@
   {
     "exercise_id": 1044,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1044,
@@ -6592,7 +6682,7 @@
   {
     "exercise_id": 1061,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1061,
@@ -6812,7 +6902,7 @@
   {
     "exercise_id": 1071,
     "muscle_group_id": 28,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1071,
@@ -6887,7 +6977,7 @@
   {
     "exercise_id": 1075,
     "muscle_group_id": 28,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1075,
@@ -7052,7 +7142,7 @@
   {
     "exercise_id": 1086,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1086,
@@ -7077,7 +7167,7 @@
   {
     "exercise_id": 57,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 57,
@@ -7087,7 +7177,7 @@
   {
     "exercise_id": 1088,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1088,
@@ -7112,7 +7202,7 @@
   {
     "exercise_id": 1089,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1089,
@@ -7582,7 +7672,7 @@
   {
     "exercise_id": 1117,
     "muscle_group_id": 28,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1117,
@@ -7602,7 +7692,7 @@
   {
     "exercise_id": 1118,
     "muscle_group_id": 28,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1118,
@@ -7805,11 +7895,6 @@
     "role": "secondary"
   },
   {
-    "exercise_id": 1128,
-    "muscle_group_id": 36,
-    "role": "secondary"
-  },
-  {
     "exercise_id": 1129,
     "muscle_group_id": 28,
     "role": "primary"
@@ -7962,7 +8047,7 @@
   {
     "exercise_id": 1148,
     "muscle_group_id": 27,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1149,
@@ -8022,7 +8107,7 @@
   {
     "exercise_id": 1156,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1156,
@@ -8072,7 +8157,7 @@
   {
     "exercise_id": 1159,
     "muscle_group_id": 50,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1159,
@@ -8095,6 +8180,11 @@
     "role": "secondary"
   },
   {
+    "exercise_id": 1160,
+    "muscle_group_id": 70,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 1161,
     "muscle_group_id": 65,
     "role": "primary"
@@ -8112,6 +8202,11 @@
   {
     "exercise_id": 1162,
     "muscle_group_id": 74,
+    "role": "secondary"
+  },
+  {
+    "exercise_id": 1162,
+    "muscle_group_id": 70,
     "role": "secondary"
   },
   {
@@ -8165,6 +8260,11 @@
     "role": "primary"
   },
   {
+    "exercise_id": 1165,
+    "muscle_group_id": 70,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 1166,
     "muscle_group_id": 65,
     "role": "primary"
@@ -8175,6 +8275,11 @@
     "role": "primary"
   },
   {
+    "exercise_id": 1166,
+    "muscle_group_id": 70,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 1167,
     "muscle_group_id": 65,
     "role": "primary"
@@ -8183,6 +8288,11 @@
     "exercise_id": 1167,
     "muscle_group_id": 74,
     "role": "primary"
+  },
+  {
+    "exercise_id": 1167,
+    "muscle_group_id": 70,
+    "role": "secondary"
   },
   {
     "exercise_id": 1168,
@@ -8200,6 +8310,11 @@
     "role": "secondary"
   },
   {
+    "exercise_id": 1168,
+    "muscle_group_id": 70,
+    "role": "secondary"
+  },
+  {
     "exercise_id": 1169,
     "muscle_group_id": 65,
     "role": "primary"
@@ -8212,6 +8327,11 @@
   {
     "exercise_id": 1169,
     "muscle_group_id": 83,
+    "role": "secondary"
+  },
+  {
+    "exercise_id": 1169,
+    "muscle_group_id": 70,
     "role": "secondary"
   },
   {
@@ -8327,7 +8447,7 @@
   {
     "exercise_id": 1177,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1177,
@@ -8342,7 +8462,7 @@
   {
     "exercise_id": 1178,
     "muscle_group_id": 3,
-    "role": "secondary"
+    "role": "stabilizer"
   },
   {
     "exercise_id": 1178,
@@ -8712,6 +8832,11 @@
   {
     "exercise_id": 1214,
     "muscle_group_id": 75,
+    "role": "secondary"
+  },
+  {
+    "exercise_id": 1214,
+    "muscle_group_id": 70,
     "role": "secondary"
   },
   {
