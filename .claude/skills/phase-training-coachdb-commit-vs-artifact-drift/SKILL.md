@@ -74,7 +74,8 @@ prehab/mobility/balance firehose). Two operations, opposite directions:
   phases}). Keeps the prune; ships exactly your rows.
 - **Permanently fix the drift (make build_db idempotent):** regenerate source
   FROM the canonical binary — `python3 scripts/db/extract_to_source.py` dumps the
-  shipped `coach.db` back into `db/source/*.json` deterministically. Then
+  shipped `coach.db` back into `db/source/*.json`, rewriting only the files
+  whose rows differ, in each file's existing order and layout (1.16). Then
   `python3 scripts/db/build_db.py` and verify the rebuild equals the prior
   artifact (every table's row count + the full exercise-id set; expect 0/0
   divergence). Now source builds exactly what ships; the firehose is gone from

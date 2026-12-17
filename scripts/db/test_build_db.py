@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -158,19 +159,54 @@ class SlotFallbackTests(unittest.TestCase):
 
 class SourceExportTests(unittest.TestCase):
 
-    def export(self, root):
+    def export(self, root, db=None):
         source = root / "source"
         with mock.patch.multiple(extract_to_source, REPO_ROOT=root, SOURCE_DIR=source,
-                                 SCHEMA_FILE=source / "_schema.sql"), \
+                                 SCHEMA_FILE=source / "_schema.sql",
+                                 DB_PATH=db or extract_to_source.DB_PATH), \
                 contextlib.redirect_stdout(io.StringIO()):
             extract_to_source.extract()
         return source
+
+    def copy_of_source(self, root):
+        shutil.copytree(build_db.SOURCE_DIR, root / "source", ignore=shutil.ignore_patterns("media"))
+        return {p.name: p.read_bytes() for p in (root / "source").iterdir() if p.is_file()}
+
+    def changed(self, root, before):
+        return sorted(n for n, b in before.items() if (root / "source" / n).read_bytes() != b)
+
+    def test_export_of_the_shipped_db_changes_no_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            before = self.copy_of_source(root)
+            self.export(root)
+            self.assertEqual(self.changed(root, before), [])
+
+    def test_one_edited_row_changes_only_that_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            before = self.copy_of_source(root)
+            db = root / "coach.db"
+            shutil.copy(build_db.APP_DB, db)
+            conn = sqlite3.connect(db)
+            conn.execute("UPDATE slot_movements SET tier = 'main' "
+                         "WHERE exercise_id = 57 AND slot_kind = 'squat'")
+            conn.commit()
+            conn.close()
+            self.export(root, db)
+            self.assertEqual(self.changed(root, before), ["slot_movements.json"])
+            old = before["slot_movements.json"].decode().splitlines()
+            new = (root / "source" / "slot_movements.json").read_text().splitlines()
+            self.assertEqual(len(old), len(new))
+            diff = [(a, b) for a, b in zip(old, new) if a != b]
+            self.assertEqual(len(diff), 1)
+            self.assertEqual(diff[0][0].replace('"tier": "lead"', '"tier": "main"'), diff[0][1])
 
     def test_both_scripts_share_one_table_list(self):
         self.assertIs(extract_to_source.TABLES, build_db.TABLES)
         self.assertIs(extract_to_source.JSON_ARRAY_COLUMNS, build_db.JSON_ARRAY_COLUMNS)
 
-    def test_table_without_a_sort_key_stops_before_writing(self):
+    def test_table_missing_from_the_db_stops_before_writing(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(extract_to_source, "TABLES", build_db.TABLES + ["new_table"]):
             with self.assertRaisesRegex(SystemExit, "new_table"):

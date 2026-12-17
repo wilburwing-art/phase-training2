@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
-"""One-shot extractor: dump the current PhaseTraining/Resources/coach.db
-tables we keep into db/source/*.json files.
+"""Export PhaseTraining/Resources/coach.db into db/source/*.json.
 
-Run once to bootstrap the source-of-truth pipeline. After that the workflow
-is: edit JSON files → run build_db.py → commit JSON + regenerated coach.db.
+The normal workflow runs the other way: edit JSON, run build_db.py, commit the
+JSON and the regenerated coach.db. This script recovers an edit made to the
+binary alone (verify_coachdb_sync.sh points here), so its diff has to show
+that edit and nothing else.
 
-Tables that aren't in build_db.TABLES are *intentionally dropped*. The old
-server-product schema bundled chat threads, idempotency caches, user
-profile tables — none of those are referenced by the iOS app.
+A table's file is rewritten only when its rows differ from the file on disk.
+Rows keep the order the file already has, matched by the table's primary key;
+an unchanged row keeps its exact text and key order, and a new row goes at the
+end. The file's layout (indented, or one row per line like the slot files) is
+kept. With no file on disk the rows come out in the database's order, which is
+the order build_db.py inserted them.
+
+The schema is rewritten only when its statements differ, compared through
+SQLite, so the comment lines between statements in _schema.sql survive.
 
 JSON-array text columns (cues, season_emphasis, etc.) get deserialized into
 real lists for clean diffs.
-
-Records get sorted deterministically (by ID for record tables, by composite
-key for relation tables) so re-extracting the same DB always produces the
-same byte-identical JSON files.
 """
 
 import json
@@ -30,73 +33,88 @@ SOURCE_DIR = REPO_ROOT / "db" / "source"
 SCHEMA_FILE = SOURCE_DIR / "_schema.sql"
 DB_PATH = REPO_ROOT / "PhaseTraining" / "Resources" / "coach.db"
 
-# Sort key per table for deterministic output. For record tables: by id. For
-# relation tables: by composite key in the same order the schema declares it.
-# An empty list keeps the database's order: the slot files are grouped by kind
-# by hand. A table missing here stops the export before it writes a file.
-SORT_KEYS = {
-    "movement_patterns": ["id"],
-    "muscle_groups": ["id"],
-    "equipment": ["id"],
-    "common_injuries": ["id"],
-    "sport_categories": ["id"],
-    "sport_recovery_profiles": ["sport_id"],
-    "exercises": ["id"],
-    "exercise_aliases": ["id"],
-    "exercise_equipment": ["exercise_id", "equipment_id"],
-    "exercise_muscles": ["exercise_id", "muscle_group_id"],
-    "exercise_movement_patterns": ["exercise_id", "movement_pattern_id"],
-    "exercise_substitutions": ["exercise_id", "substitute_id", "context"],
-    "exercise_injury_relevance": ["exercise_id", "injury_id", "role"],
-    "exercise_sport_relevance": ["exercise_id", "sport_id", "support_role"],
-    "sport_movements": ["id"],
-    "slot_movements": [],
-    "slot_fallbacks": [],
-    "injury_sport_prevalence": ["injury_id", "sport_id"],
-    "routines": ["id"],
-    "routine_exercises": ["routine_id", "position", "id"],
-    "routine_sports": ["routine_id", "sport_id"],
-}
+
+def indented(rows):
+    return json.dumps(rows, indent=2, ensure_ascii=False) + "\n"
+
+
+def one_per_line(rows):
+    if not rows:
+        return "[]\n"
+    lines = ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows)
+    return "[\n" + lines + "\n]\n"
+
+
+LAYOUTS = [indented, one_per_line]
+
+
+def schema_statements(conn):
+    kept = set(TABLES)
+    return sorted((t, n, s) for t, n, tbl, s in conn.execute(
+        "SELECT type, name, tbl_name, sql FROM sqlite_master "
+        "WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'") if tbl in kept)
+
+
+def primary_key(conn, table):
+    cols = [(r[5], r[1]) for r in conn.execute(f"PRAGMA table_info({table})") if r[5]]
+    return [name for _, name in sorted(cols)]
+
+
+def merged(db_rows, disk_rows, key):
+    """db_rows in the order disk_rows already has, reusing each unchanged
+    disk row and the disk key order for a changed one."""
+    def k(row):
+        return tuple(row.get(c) for c in key)
+    by_key = {k(r): r for r in db_rows}
+    out = []
+    for old in disk_rows:
+        new = by_key.pop(k(old), None)
+        if new is None:
+            continue
+        if new == old:
+            out.append(old)
+        else:
+            order = [c for c in old if c in new] + [c for c in new if c not in old]
+            out.append({c: new[c] for c in order})
+    return out + list(by_key.values())
 
 
 def extract():
     if not DB_PATH.exists():
         sys.exit(f"missing bundled DB: {DB_PATH}")
-    unsorted = [t for t in TABLES if t not in SORT_KEYS]
-    if unsorted:
-        sys.exit(f"no SORT_KEYS entry for: {', '.join(unsorted)}")
-
-    SOURCE_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    present = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    missing = [t for t in TABLES if t not in present]
+    if missing:
+        sys.exit(f"tables not in {DB_PATH.name}: {', '.join(missing)}")
+    no_key = [t for t in TABLES if not primary_key(conn, t)]
+    if no_key:
+        sys.exit(f"no primary key to match rows by: {', '.join(no_key)}")
 
-    # 1. Save schema for build_db.py to consume
-    schema_rows = conn.execute(
-        """
-        SELECT type, name, tbl_name, sql FROM sqlite_master
-        WHERE sql IS NOT NULL
-          AND name NOT LIKE 'sqlite_%'
-        ORDER BY type DESC, name ASC
-        """
-    ).fetchall()
-    kept = set(TABLES)
-    schema_parts = []
-    for row in schema_rows:
-        if row["tbl_name"] in kept:
-            schema_parts.append(row["sql"] + ";")
-    SCHEMA_FILE.write_text("\n\n".join(schema_parts) + "\n")
-    print(f"  wrote schema {SCHEMA_FILE.relative_to(REPO_ROOT)}")
+    SOURCE_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 2. Dump each table's rows
-    for table in TABLES:
+    # 1. Schema, only when a statement differs from the file's.
+    wanted = schema_statements(conn)
+    on_disk = None
+    if SCHEMA_FILE.exists():
+        scratch = sqlite3.connect(":memory:")
         try:
-            cur = conn.execute(f"SELECT * FROM {table}")
-        except sqlite3.OperationalError as e:
-            print(f"  SKIP {table}: {e}")
-            continue
-        rows = [dict(row) for row in cur.fetchall()]
+            scratch.executescript(SCHEMA_FILE.read_text())
+            on_disk = schema_statements(scratch)
+        except sqlite3.Error:
+            pass
+        scratch.close()
+    if on_disk == wanted:
+        print(f"  same     schema {SCHEMA_FILE.relative_to(REPO_ROOT)}")
+    else:
+        SCHEMA_FILE.write_text("\n\n".join(s + ";" for _, _, s in sorted(
+            wanted, key=lambda r: (r[0] != "table", r[0], r[1]))) + "\n")
+        print(f"  wrote    schema {SCHEMA_FILE.relative_to(REPO_ROOT)}")
 
-        # Deserialize JSON-encoded text columns into native lists
+    # 2. Rows, one file per table, only when they differ.
+    for table in TABLES:
+        rows = [dict(row) for row in conn.execute(f"SELECT * FROM {table}")]
         for row in rows:
             for col in list(row.keys()):
                 if (table, col) in JSON_ARRAY_COLUMNS and row[col]:
@@ -105,18 +123,16 @@ def extract():
                     except (json.JSONDecodeError, TypeError):
                         pass  # leave as-is if not valid JSON
 
-        # Sort deterministically
-        keys = SORT_KEYS[table]
-        if keys:
-            rows.sort(
-                key=lambda r: tuple(
-                    (r[k] if r[k] is not None else "") for k in keys
-                )
-            )
-
         path = SOURCE_DIR / f"{table}.json"
-        path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
-        print(f"  extracted {table:<35} {len(rows):>5} rows")
+        text = path.read_text() if path.exists() else None
+        disk_rows = json.loads(text) if text else []
+        layout = next((f for f in LAYOUTS if text is not None and f(disk_rows) == text), indented)
+        rows = merged(rows, disk_rows, primary_key(conn, table))
+        if text is not None and rows == disk_rows and layout(rows) == text:
+            print(f"  same     {table:<35} {len(rows):>5} rows")
+            continue
+        path.write_text(layout(rows))
+        print(f"  wrote    {table:<35} {len(rows):>5} rows")
 
     conn.close()
 
