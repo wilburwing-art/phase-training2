@@ -2634,6 +2634,127 @@
         }
       ],
       "def": "CREATE TABLE sport_movements (\n  id                INTEGER PRIMARY KEY,\n  slug              TEXT NOT NULL,\n  name              TEXT NOT NULL,\n  sport             TEXT NOT NULL,            -- sport_categories.slug (e.g. alpine-skiing)\n  exercise_id       INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,\n  demands           TEXT NOT NULL,            -- JSON array of Demand rawValues, primary first\n  allowed_phases    TEXT NOT NULL,            -- JSON array of SeasonPhase rawValues\n  allowed_variants  TEXT,                     -- JSON array of SportVariant rawValues; NULL = all\n  fatigue_cost      INTEGER NOT NULL DEFAULT 2 CHECK (fatigue_cost BETWEEN 1 AND 5),\n  min_experience    TEXT,                     -- novice|intermediate|advanced; NULL = no gate\n  injury_caution    TEXT,\n  -- Optional per-movement prescription (R3-9). The engine prescribes by DEMAND\n  -- (DemandScheme), which is right for a generic squat and wrong for a movement\n  -- that carries a cited protocol: the no-hang finger pull is a 3 s overcoming\n  -- isometric and was being served as 5x8s holds. When these are set the\n  -- scheme's sets/reps/rest yield to them; RPE and tempo still come from the scheme.\n  protocol_sets         INTEGER CHECK (protocol_sets BETWEEN 1 AND 10),\n  protocol_reps         TEXT,\n  protocol_rest_seconds INTEGER CHECK (protocol_rest_seconds BETWEEN 0 AND 600)\n)"
+    },
+    {
+      "name": "slot_movements",
+      "type": "table",
+      "columns": [
+        {
+          "name": "exercise_id",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "slug",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "slot_kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "tier",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "min_experience",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_slot_movements_kind",
+          "def": "CREATE INDEX idx_slot_movements_kind           ON slot_movements(slot_kind)",
+          "table": "slot_movements",
+          "columns": [
+            "slot_kind"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_slot_movements_1",
+          "def": "PRIMARY KEY (exercise_id, slot_kind)",
+          "table": "slot_movements",
+          "columns": [
+            "exercise_id",
+            "slot_kind"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "exercise_id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (exercise_id)",
+          "table": "slot_movements",
+          "columns": [
+            "exercise_id"
+          ]
+        },
+        {
+          "name": "slot_kind",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (slot_kind)",
+          "table": "slot_movements",
+          "columns": [
+            "slot_kind"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "slot_movements",
+          "referenced_table": "exercises",
+          "columns": [
+            "exercise_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_slot_movements_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (exercise_id, slot_kind)",
+          "table": "slot_movements",
+          "columns": [
+            "exercise_id",
+            "slot_kind"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (slot_kind IN ( 'squat','hinge','horizontal-push','incline-push','horizontal-pull', 'vertical-push','vertical-pull','single-leg','hamstring-isolation', 'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps', 'calf','core','carry'))",
+          "table": "slot_movements",
+          "columns": [
+            "slot_kind"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (tier IN ('lead','main','accessory'))",
+          "table": "slot_movements",
+          "columns": [
+            "tier"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (min_experience IN ('beginner','intermediate','advanced'))",
+          "table": "slot_movements",
+          "columns": [
+            "min_experience"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE slot_movements (\n  exercise_id       INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,\n  slug              TEXT NOT NULL,            -- exercises.slug, checked by build_db.py\n  slot_kind         TEXT NOT NULL CHECK (slot_kind IN (\n                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',\n                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',\n                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',\n                      'calf','core','carry')),\n  -- lead: barbell-class lift that can open a session and be progressed for a\n  -- block. main: compound that can carry the slot when no lead fits.\n  -- accessory: isolation, or a light or bodyweight variation.\n  tier              TEXT NOT NULL CHECK (tier IN ('lead','main','accessory')),\n  min_experience    TEXT NOT NULL CHECK (min_experience IN ('beginner','intermediate','advanced')),\n  PRIMARY KEY (exercise_id, slot_kind)\n)"
     }
   ],
   "relations": [
@@ -2929,6 +3050,19 @@
         "exercise_id"
       ],
       "cardinality": "zero_or_more",
+      "parent_table": "exercises",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "slot_movements",
+      "columns": [
+        "exercise_id"
+      ],
+      "cardinality": "zero_or_one",
       "parent_table": "exercises",
       "parent_columns": [
         "id"

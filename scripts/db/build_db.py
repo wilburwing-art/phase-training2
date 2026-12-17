@@ -49,6 +49,8 @@ TABLES = [
     "exercise_sport_relevance",
     # Season-aware generator (curated movement pool over the catalog)
     "sport_movements",
+    # Workout generator (vetted movements per session slot)
+    "slot_movements",
     # Cross-domain
     "injury_sport_prevalence",
     # Routines
@@ -170,6 +172,43 @@ def routine_position_gaps(source_dir=None):
             if sorted(ps) != list(range(1, len(ps) + 1))]
 
 
+# A generated session picks only from slot_movements, so a wrong id there puts
+# the wrong exercise in someone's workout. Foreign keys are off during the
+# build, and the slug makes a mistyped id show up here.
+SLOT_KINDS = ["squat", "hinge", "horizontal-push", "incline-push", "horizontal-pull",
+              "vertical-push", "vertical-pull", "single-leg", "hamstring-isolation",
+              "quad-isolation", "glute", "lateral-delt", "rear-delt", "biceps", "triceps",
+              "calf", "core", "carry"]
+
+
+def slot_movement_problems(source_dir=None):
+    source_dir = Path(source_dir or SOURCE_DIR)
+    exercises = {r["id"]: r for r in json.loads((source_dir / "exercises.json").read_text())}
+    rows = json.loads((source_dir / "slot_movements.json").read_text())
+    found, seen = [], set()
+    for row in rows:
+        label = f"{row['slug']} ({row['exercise_id']}) in {row['slot_kind']}"
+        key = (row["exercise_id"], row["slot_kind"])
+        if key in seen:
+            found.append(f"{label}: listed twice")
+        seen.add(key)
+        if row["slot_kind"] not in SLOT_KINDS:
+            found.append(f"{label}: unknown slot kind")
+        exercise = exercises.get(row["exercise_id"])
+        if exercise is None:
+            found.append(f"{label}: no such exercise")
+            continue
+        if exercise["slug"] != row["slug"]:
+            found.append(f"{label}: exercise {row['exercise_id']} is {exercise['slug']}")
+        if exercise["modality"] != "strength":
+            found.append(f"{label}: modality is {exercise['modality']}, slots take strength movements")
+        if exercise["difficulty"] == "elite":
+            found.append(f"{label}: elite movement")
+    filled = {r["slot_kind"] for r in rows}
+    found += [f"{kind}: no movements" for kind in SLOT_KINDS if kind not in filled]
+    return found
+
+
 def build(allow_renames=False):
     dashes = dashes_in_user_text()
     if dashes:
@@ -187,6 +226,10 @@ def build(allow_renames=False):
                  + "\n".join(f"  {d}" for d in gaps[:10])
                  + "\nA deleted exercise took its routine rows with it. Renumber the routine and"
                  + " check it still holds what its description names.")
+    slots = slot_movement_problems()
+    if slots:
+        sys.exit(f"Refusing to build: {len(slots)} problem(s) in slot_movements.json.\n"
+                 + "\n".join(f"  {d}" for d in slots[:10]))
     if not SCHEMA_FILE.exists():
         sys.exit(f"schema not found: {SCHEMA_FILE}\nRun extract_to_source.py first.")
 

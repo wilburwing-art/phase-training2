@@ -1,4 +1,4 @@
-"""Tests for build_db.py's rename guard. Run: python3 -m unittest scripts/db/test_build_db.py"""
+"""Tests for build_db.py's rename and slot movement guards. Run: python3 -m unittest scripts/db/test_build_db.py"""
 
 import json
 import sqlite3
@@ -47,6 +47,59 @@ class RenameGuardTests(unittest.TestCase):
     def test_no_shipped_db_means_nothing_to_guard(self):
         self.write_source([(1, "X")], [])
         self.assertEqual(build_db.renamed_without_alias(self.tmp / "absent.db", self.tmp), [])
+
+
+class SlotMovementTests(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.exercises = [{"id": i + 1, "slug": f"move-{k}", "modality": "strength", "difficulty": "beginner"}
+                          for i, k in enumerate(build_db.SLOT_KINDS)]
+        self.rows = [{"exercise_id": i + 1, "slug": f"move-{k}", "slot_kind": k,
+                      "tier": "main", "min_experience": "beginner"}
+                     for i, k in enumerate(build_db.SLOT_KINDS)]
+
+    def problems(self):
+        (self.tmp / "exercises.json").write_text(json.dumps(self.exercises))
+        (self.tmp / "slot_movements.json").write_text(json.dumps(self.rows))
+        return build_db.slot_movement_problems(self.tmp)
+
+    def test_valid_rows_pass(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_slug_of_another_exercise_is_reported(self):
+        self.rows[0]["exercise_id"] = 2
+        self.assertEqual(len(self.problems()), 1)
+        self.assertIn("exercise 2 is move-hinge", self.problems()[0])
+
+    def test_missing_exercise_and_repeat_are_reported(self):
+        self.rows.append(dict(self.rows[0]))
+        self.rows[1]["exercise_id"] = 999
+        found = "\n".join(self.problems())
+        self.assertIn("listed twice", found)
+        self.assertIn("no such exercise", found)
+
+    def test_drills_and_elite_movements_are_reported(self):
+        self.exercises[0]["modality"] = "sport_drill"
+        self.exercises[1]["difficulty"] = "elite"
+        found = "\n".join(self.problems())
+        self.assertIn("modality is sport_drill", found)
+        self.assertIn("elite movement", found)
+
+    def test_unknown_and_empty_kinds_are_reported(self):
+        self.rows[0]["slot_kind"] = "squats"
+        found = "\n".join(self.problems())
+        self.assertIn("unknown slot kind", found)
+        self.assertIn("squat: no movements", found)
+
+    def test_shipped_source_is_clean_and_in_the_database(self):
+        self.assertEqual(build_db.slot_movement_problems(), [])
+        rows = json.loads((build_db.SOURCE_DIR / "slot_movements.json").read_text())
+        conn = sqlite3.connect(build_db.APP_DB)
+        stored = conn.execute("SELECT exercise_id, slug, slot_kind, tier, min_experience FROM slot_movements").fetchall()
+        conn.close()
+        self.assertEqual(set(stored), {tuple(r[c] for c in ("exercise_id", "slug", "slot_kind", "tier", "min_experience"))
+                                       for r in rows})
 
 
 if __name__ == "__main__":

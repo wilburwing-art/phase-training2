@@ -341,3 +341,23 @@ CREATE TABLE sport_movements (
 CREATE INDEX idx_sport_movements_sport         ON sport_movements(sport);
 
 CREATE INDEX idx_sport_movements_exercise      ON sport_movements(exercise_id);
+
+-- Movements vetted for each slot of a generated session. Hand-curated: an
+-- exercise absent here is never picked for a slot, whatever its tags say.
+CREATE TABLE slot_movements (
+  exercise_id       INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+  slug              TEXT NOT NULL,            -- exercises.slug, checked by build_db.py
+  slot_kind         TEXT NOT NULL CHECK (slot_kind IN (
+                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',
+                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',
+                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',
+                      'calf','core','carry')),
+  -- lead: barbell-class lift that can open a session and be progressed for a
+  -- block. main: compound that can carry the slot when no lead fits.
+  -- accessory: isolation, or a light or bodyweight variation.
+  tier              TEXT NOT NULL CHECK (tier IN ('lead','main','accessory')),
+  min_experience    TEXT NOT NULL CHECK (min_experience IN ('beginner','intermediate','advanced')),
+  PRIMARY KEY (exercise_id, slot_kind)
+);
+
+CREATE INDEX idx_slot_movements_kind           ON slot_movements(slot_kind);

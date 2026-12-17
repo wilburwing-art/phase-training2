@@ -27,6 +27,7 @@ Bundled read-only exercise catalog, built by scripts/db/build_db.py from db/sour
 | [sport_categories](sport_categories.md)                     | 15      |                                                                                                                                                      | table |
 | [sport_recovery_profiles](sport_recovery_profiles.md)       | 7       |                                                                                                                                                      | table |
 | [sport_movements](sport_movements.md)                       | 14      | Season-aware movement pool. `sport` is a sport_categories slug with no FK.                                                                           | table |
+| [slot_movements](slot_movements.md)                         | 5       |                                                                                                                                                      | table |
 
 ## Relations
 
@@ -56,6 +57,7 @@ erDiagram
 "sport_categories" }o--o| "sport_categories" : "FOREIGN KEY (parent_id) REFERENCES sport_categories (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE"
 "sport_recovery_profiles" |o--o| "sport_categories" : "FOREIGN KEY (sport_id) REFERENCES sport_categories (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "sport_movements" }o--|| "exercises" : "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+"slot_movements" |o--|| "exercises" : "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "sport_movements" }o--|| "sport_categories" : "text join on slug, no FK (sport_movements.sport)"
 
 "common_injuries" {
@@ -279,6 +281,13 @@ erDiagram
   INTEGER protocol_sets
   TEXT protocol_reps
   INTEGER protocol_rest_seconds
+}
+"slot_movements" {
+  INTEGER exercise_id PK
+  TEXT slug
+  TEXT slot_kind PK
+  TEXT tier
+  TEXT min_experience
 }
 ```
 

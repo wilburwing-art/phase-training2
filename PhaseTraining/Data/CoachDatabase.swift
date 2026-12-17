@@ -269,6 +269,7 @@ final class CoachDatabase {
     private var patternsCache: [Int: [String]] = [:]
     private var musclesCache: [Int: [(slug: String, role: String, label: String)]] = [:]
     private var sportMovementsCache: [String: [SportMovement]] = [:]
+    private var slotMovementsCache: [SlotMovement]?
     private var substitutesCache: [Int: [ExerciseSubstitute]] = [:]
     private var routineExercisesCache: [Int: [RoutineExercise]] = [:]
     private var exerciseCache: [Int: Exercise] = [:]
@@ -2025,6 +2026,41 @@ final class CoachDatabase {
                 protocolReps: text(stmt, 12),
                 protocolRestSeconds: intOrNil(stmt, 13),
                 catalogReps: text(stmt, 14)))
+        }
+        return out
+    }
+
+    /// Every movement vetted for a session slot, ordered by exercise id.
+    func slotMovements() -> [SlotMovement] { withLock {
+        if let hit = slotMovementsCache { return hit }
+        let out = readSlotMovements()
+        if !out.isEmpty { slotMovementsCache = out }
+        return out
+    } }
+
+    func slotMovements(_ kind: SlotKind) -> [SlotMovement] {
+        slotMovements().filter { $0.kind == kind }
+    }
+
+    private func readSlotMovements() -> [SlotMovement] {
+        guard let db else { return [] }
+        let sql = """
+        SELECT exercise_id, slug, slot_kind, tier, min_experience
+        FROM slot_movements
+        ORDER BY exercise_id, slot_kind
+        """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(stmt) }
+        var out: [SlotMovement] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let slug = text(stmt, 1),
+                  let kind = text(stmt, 2).flatMap(SlotKind.init(rawValue:)),
+                  let tier = text(stmt, 3).flatMap(SlotTier.init(rawValue:)),
+                  let experience = text(stmt, 4).flatMap(ExperienceLevel.init(rawValue:))
+            else { continue }
+            out.append(SlotMovement(exerciseId: Int(sqlite3_column_int64(stmt, 0)), slug: slug,
+                                    kind: kind, tier: tier, minExperience: experience))
         }
         return out
     }
