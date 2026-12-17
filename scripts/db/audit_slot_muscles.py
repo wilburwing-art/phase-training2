@@ -58,15 +58,22 @@ LOWER_BACK = {"erector-lumbar"}
 
 # kind: ([helpers: at least one tag from each set], other secondaries it may have).
 # The kind's own primaries are always allowed as secondaries.
+# Three muscles some rows of a kind carried and others did not are stabilizers
+# on every row of the kind (2026-12 1.17), the way pull-ups already tag grip:
+#   - grip on a hinge holds the bar and does not move it
+#   - calves on a single-leg lift finish the step and do not drive it
+#   - rear delts on a horizontal pull: as a secondary on all 22 rows they put the
+#     WeeklySetBandsTests size and strength weeks at 12.0 shoulder sets against a
+#     ceiling of 12, and the rear-delt slot already trains them directly
 KIND_HELPERS = {
     "squat": ([GLUTES], HAMSTRINGS | {"adductors"}),
-    "hinge": ([HAMSTRINGS, GLUTES, LOWER_BACK], BACK | GRIP | QUADS | {"adductors"}),
+    "hinge": ([HAMSTRINGS, GLUTES, LOWER_BACK], BACK | QUADS | {"adductors"}),
     "horizontal-push": ([FRONT_DELT, {"triceps"}], set()),
     "incline-push": ([FRONT_DELT, {"triceps"}], set()),
-    "horizontal-pull": ([BICEPS], {"delt-posterior"}),
+    "horizontal-pull": ([BICEPS], set()),
     "vertical-push": ([{"triceps"}], set()),
     "vertical-pull": ([BICEPS], set()),
-    "single-leg": ([QUADS, GLUTES, HAMSTRINGS], {"calves"}),
+    "single-leg": ([QUADS, GLUTES, HAMSTRINGS], set()),
     "hamstring-isolation": ([], GLUTES | LOWER_BACK),
     "quad-isolation": ([], set()),
     "glute": ([HAMSTRINGS], set()),
