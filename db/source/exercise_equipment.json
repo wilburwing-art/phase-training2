@@ -2856,11 +2856,6 @@
   },
   {
     "exercise_id": 1039,
-    "equipment_id": 2,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1039,
     "equipment_id": 21,
     "is_required": 1
   },
@@ -2922,11 +2917,6 @@
   {
     "exercise_id": 1047,
     "equipment_id": 24,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1048,
-    "equipment_id": 2,
     "is_required": 1
   },
   {

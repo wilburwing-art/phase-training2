@@ -24375,8 +24375,9 @@
     "name": "Kneeling Pulldown (Band)",
     "slug": "kneeling-pulldown-band",
     "description": "Kneeling band pulldown, vertical pull pattern from a band anchored overhead; portable lat work.",
-    "instructions": "Anchor a band overhead. Kneel, grip with both hands. Pull elbows down and back, return slowly.",
+    "instructions": "Anchor a band overhead, with a door anchor at the top of a closed door or over a bar. Kneel, grip with both hands. Pull elbows down and back, return slowly.",
     "cues": [
+      "anchor the band overhead: a door anchor at the top of a closed door, or a bar",
       "drive elbows down",
       "no shrug",
       "full lat stretch at top"
@@ -24423,7 +24424,7 @@
     "source_url": null,
     "source_type": null,
     "source_year": null,
-    "tags": "[\"back\", \"band medium\", \"kneeling\", \"pull up bar\", \"pulldown\"]",
+    "tags": "[\"back\", \"band medium\", \"kneeling\", \"pulldown\"]",
     "created_at": "2026-05-22 00:00:00",
     "updated_at": "2026-05-22 00:00:00"
   },
@@ -24888,8 +24889,9 @@
     "name": "Lat Pulldown - Underhand (Band)",
     "slug": "lat-pulldown-underhand-band",
     "description": "Band underhand pulldown, supinated grip biases lower lats and biceps; portable lat work.",
-    "instructions": "Anchor band overhead. Kneel, grip palms-up, pull to chest. Control the return.",
+    "instructions": "Anchor a band overhead, with a door anchor at the top of a closed door or over a bar. Kneel, grip palms-up, pull to chest. Control the return.",
     "cues": [
+      "anchor the band overhead: a door anchor at the top of a closed door, or a bar",
       "palms up",
       "elbows tucked",
       "to chest"
@@ -24936,7 +24938,7 @@
     "source_url": null,
     "source_type": null,
     "source_year": null,
-    "tags": "[\"back\", \"band heavy\", \"lat\", \"pull up bar\", \"pulldown\", \"underhand\"]",
+    "tags": "[\"back\", \"band heavy\", \"lat\", \"pulldown\", \"underhand\"]",
     "created_at": "2026-05-22 00:00:00",
     "updated_at": "2026-05-22 00:00:00"
   },
@@ -30071,10 +30073,13 @@
     "id": 1142,
     "name": "Band Tricep Pushdown",
     "slug": "band-tricep-pushdown",
-    "description": "Straight-bar Band triceps pushdown, high-volume triceps isolation; a staple finisher.",
-    "instructions": "Set Band to high. Grip a straight bar overhand. Press the bar down by extending elbows, control the return.",
+    "description": "Band triceps pushdown, high-volume triceps isolation; a staple finisher.",
+    "instructions": "Anchor a band overhead, with a door anchor at the top of a closed door or over a bar. Grip the band overhand with both hands. Press down by extending the elbows, control the return.",
     "cues": [
-      "['elbows pinned to sides', 'lockout fully', 'slow eccentric']"
+      "anchor the band overhead: a door anchor at the top of a closed door, or a bar",
+      "elbows pinned to sides",
+      "lockout fully",
+      "slow eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30083,7 +30088,7 @@
     "contraction_type": "concentric",
     "is_unilateral": 0,
     "is_compound": 0,
-    "environment": "gym",
+    "environment": "anywhere",
     "default_sets": 3,
     "default_reps": "10-15",
     "default_rest": "60s",
@@ -30118,7 +30123,7 @@
     "source_url": null,
     "source_type": "expert_consensus",
     "source_year": null,
-    "tags": "[\"arms\", \"cable machine\", \"pushdown\", \"triceps\"]",
+    "tags": "[\"arms\", \"band medium\", \"pushdown\", \"triceps\"]",
     "created_at": "2026-05-26 00:00:00",
     "updated_at": "2026-05-26 00:00:00"
   },

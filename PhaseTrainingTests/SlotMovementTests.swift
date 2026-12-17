@@ -90,6 +90,24 @@ final class SlotMovementTests: XCTestCase {
         XCTAssertEqual(offered([.barbell, .bench]), [1126, 1160])
     }
 
+    /// A door anchor counts as part of a band set, so a movement that pulls
+    /// down from overhead needs the band alone and says where to anchor it.
+    func test_bandsOnlyBeginner_getsEveryOverheadBandMovement() throws {
+        let ids: Set<Int> = [1039, 1048, 1142]
+        let required = db.requiredEquipmentSlugs(forExerciseIds: ids)
+        let allowed = Equipment.allowedCoachDbSlugs([.bands])
+        let offered = db.slotMovements().filter {
+            ids.contains($0.exerciseId) && $0.suits(.beginner)
+                && (required[$0.exerciseId] ?? []).isSubset(of: allowed)
+        }
+        XCTAssertEqual(Set(offered.map(\.exerciseId)), ids)
+        XCTAssertEqual(offered.filter { $0.kind == .verticalPull }.count, 2)
+        for id in ids {
+            let cues = try XCTUnwrap(db.exercise(id: id)).cues
+            XCTAssertTrue(cues.contains { $0.contains("door anchor") }, "exercise \(id) names no anchor: \(cues)")
+        }
+    }
+
     func test_retaggedMovementsAreOnTheList() {
         func ids(_ kind: SlotKind) -> Set<Int> { Set(db.slotMovements(kind).map(\.exerciseId)) }
         XCTAssertTrue(ids(.horizontalPull).contains(930))
