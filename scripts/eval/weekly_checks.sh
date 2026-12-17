@@ -44,7 +44,9 @@ dump() {  # $1 = name, $2 = sha
   git show "${HEAD_SHA}:PhaseTraining/Resources/coach.db" > "$wt/PhaseTraining/Resources/coach.db" || return 1
   # Only the grid source and the dump compile: faster, and an older commit's unrelated test files can hit
   # compiler crashes the newer toolchain no longer tolerates (SeasonInvariantTests on Xcode 27.2, 2026-12-08).
-  find "$wt/PhaseTrainingTests" -name '*.swift' ! -name GeneratorWeekInvariantTests.swift -delete
+  # MesocycleProgressionTests.swift defines ArcPosition.sweep(week:), which the grid source calls.
+  find "$wt/PhaseTrainingTests" -name '*.swift' ! -name GeneratorWeekInvariantTests.swift \
+    ! -name MesocycleProgressionTests.swift -delete
   cp "$REPO/scripts/eval/GridFingerprintTests.swift" "$wt/PhaseTrainingTests/"
   (cd "$wt" && xcodegen generate -q) || return 1
   (cd "$wt" && TEST_RUNNER_FP_OUT="$WORK/fp-$1.txt" xcodebuild test -project PhaseTraining.xcodeproj \
