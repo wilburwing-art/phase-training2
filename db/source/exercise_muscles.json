@@ -9003,5 +9003,40 @@
     "exercise_id": 1224,
     "muscle_group_id": 83,
     "role": "secondary"
+  },
+  {
+    "exercise_id": 1225,
+    "muscle_group_id": 18,
+    "role": "primary"
+  },
+  {
+    "exercise_id": 1225,
+    "muscle_group_id": 19,
+    "role": "primary"
+  },
+  {
+    "exercise_id": 1225,
+    "muscle_group_id": 29,
+    "role": "secondary"
+  },
+  {
+    "exercise_id": 1225,
+    "muscle_group_id": 30,
+    "role": "secondary"
+  },
+  {
+    "exercise_id": 1226,
+    "muscle_group_id": 50,
+    "role": "secondary"
+  },
+  {
+    "exercise_id": 1226,
+    "muscle_group_id": 51,
+    "role": "primary"
+  },
+  {
+    "exercise_id": 1226,
+    "muscle_group_id": 52,
+    "role": "primary"
   }
 ]

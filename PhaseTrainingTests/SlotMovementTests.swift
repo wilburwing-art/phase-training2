@@ -108,6 +108,28 @@ final class SlotMovementTests: XCTestCase {
         }
     }
 
+    /// The cable face pull and Pallof press each have a band row, so a
+    /// bands-only user gets both and a cables-only user keeps the cable rows.
+    func test_faceAndPallof_reachBandsOnlyAndCablesOnlyBeginners() throws {
+        let ids: Set<Int> = [24, 63, 1225, 1226]
+        let required = db.requiredEquipmentSlugs(forExerciseIds: ids)
+        func offered(_ owned: Set<Equipment>) -> Set<Int> {
+            let allowed = Equipment.allowedCoachDbSlugs(owned)
+            return Set(db.slotMovements().filter {
+                ids.contains($0.exerciseId) && $0.suits(.beginner)
+                    && (required[$0.exerciseId] ?? []).isSubset(of: allowed)
+            }.map(\.exerciseId))
+        }
+        XCTAssertEqual(offered([.bands]), [1225, 1226])
+        XCTAssertEqual(offered([.cableMachine]), [24, 63])
+        XCTAssertEqual(Set(db.slotMovements(.rearDelt).map(\.exerciseId)).intersection(ids), [24, 1225])
+        XCTAssertEqual(Set(db.slotMovements(.core).map(\.exerciseId)).intersection(ids), [63, 1226])
+        for id in [1225, 1226] {
+            let cues = try XCTUnwrap(db.exercise(id: id)).cues
+            XCTAssertTrue(cues.first?.contains("door anchor") == true, "exercise \(id) names no anchor first: \(cues)")
+        }
+    }
+
     func test_retaggedMovementsAreOnTheList() {
         func ids(_ kind: SlotKind) -> Set<Int> { Set(db.slotMovements(kind).map(\.exerciseId)) }
         XCTAssertTrue(ids(.horizontalPull).contains(930))
