@@ -53,6 +53,30 @@ class RenameGuardTests(unittest.TestCase):
         self.assertEqual(build_db.renamed_without_alias(self.tmp / "absent.db", self.tmp), [])
 
 
+class NestedCueTests(unittest.TestCase):
+
+    def write_source(self, *cues):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "exercises.json").write_text(json.dumps([{"id": 1, "name": "Row", "cues": list(cues)}]))
+        return tmp
+
+    def test_one_string_per_cue_passes(self):
+        self.assertEqual(build_db.nested_cues(self.write_source("chest up", "brace")), [])
+
+    def test_a_list_in_one_string_stops_the_build(self):
+        source = self.write_source("['chest up', 'brace']")
+        dest = source / "coach.db"
+        with mock.patch.object(build_db, "SOURCE_DIR", source), \
+             mock.patch.object(build_db, "DEST_DB", dest), \
+             mock.patch.object(build_db, "APP_DB", source / "app.db"):
+            with self.assertRaisesRegex(SystemExit, r"1 cue\(s\) hold a whole list.*\n  Row \(1\)"):
+                build_db.build()
+        self.assertFalse(dest.exists())
+
+    def test_shipped_source_is_clean(self):
+        self.assertEqual(build_db.nested_cues(), [])
+
+
 class SlotMovementTests(unittest.TestCase):
 
     def setUp(self):

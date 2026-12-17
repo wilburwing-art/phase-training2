@@ -136,6 +136,16 @@ def dashes_in_user_text():
     return found
 
 
+# The exercise sheet shows one bullet per cue. A list pasted in as one string
+# ("['chest up', 'brace']") shows as a single bullet with brackets and quotes.
+def nested_cues(source_dir=None):
+    source_dir = Path(source_dir or SOURCE_DIR)
+    return [f"{row['name']} ({row['id']}): {cue[:70]!r}"
+            for row in json.loads((source_dir / "exercises.json").read_text())
+            for cue in row.get("cues") or []
+            if cue.lstrip().startswith("[")]
+
+
 # A served session lists each movement once (FilterCompositionTests and
 # ThinSportWeekShapeTests fail on a repeat), so a routine that names one
 # exercise twice turns CI red the day the grid serves it. Recovery routines
@@ -236,6 +246,11 @@ def build(allow_renames=False):
         sys.exit(f"Refusing to build: {len(dashes)} em or en dash(es) in user-visible text.\n"
                  + "\n".join(f"  {d}" for d in dashes[:10])
                  + "\nUse a comma, colon, period or parentheses.")
+    nested = nested_cues()
+    if nested:
+        sys.exit(f"Refusing to build: {len(nested)} cue(s) hold a whole list in one string.\n"
+                 + "\n".join(f"  {d}" for d in nested[:10])
+                 + "\nStore each cue as its own string in exercises.json.")
     repeats = repeated_exercises_in_routines()
     if repeats:
         sys.exit(f"Refusing to build: {len(repeats)} repeated exercise(s) in a routine.\n"

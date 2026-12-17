@@ -96,6 +96,16 @@ final class CoachDatabaseTests: XCTestCase {
         XCTAssertTrue(all.allSatisfy { !$0.isEmpty })
     }
 
+    // Workout generator 1.15: the exercise sheet shows one bullet per cue.
+    func test_cues_neverHoldAWholeListInOneString() {
+        let exercises = CoachDatabase.shared.listExercises()
+        XCTAssertGreaterThan(exercises.count, 500)
+        let nested = exercises.filter { $0.cues.contains { $0.hasPrefix("[") } }
+        XCTAssertTrue(nested.isEmpty, "cues stored as one string: \(nested.map(\.name))")
+        XCTAssertEqual(exercises.first { $0.id == 1126 }?.cues,
+                       ["chest stays on the pad", "pull elbows back", "squeeze the mid back"])
+    }
+
     // Backlog 2026-11c 6.7
     func test_sportRecovery_and_prevalence_emptySlugSetReturnsEmpty() {
         XCTAssertTrue(CoachDatabase.shared.sportRecoveryProfiles(forSportSlugs: []).isEmpty)

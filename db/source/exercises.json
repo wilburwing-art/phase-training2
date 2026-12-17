@@ -28426,7 +28426,10 @@
     "description": "Flat Smith Machine bench press, primary horizontal-push strength lift.",
     "instructions": "Lie on a flat bench with eyes under the bar. Grip slightly wider than shoulder width. Unrack, brace, lower the bar to mid-chest with control, then press to lockout. Keep feet planted and shoulder blades retracted.",
     "cues": [
-      "['shoulder blades pinned', 'tuck elbows ~45°', 'drive bar in slight arc', 'feet planted']"
+      "shoulder blades pinned",
+      "tuck elbows ~45°",
+      "drive bar in slight arc",
+      "feet planted"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -28481,7 +28484,9 @@
     "description": "Machine chest press, fixed plane chest press; easy to push to failure safely.",
     "instructions": "Set the seat so handles align with mid-chest. Press handles forward to extension, lower under control.",
     "cues": [
-      "['handles at mid-chest', 'press through the palms', 'slow eccentric']"
+      "handles at mid-chest",
+      "press through the palms",
+      "slow eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -28536,7 +28541,9 @@
     "description": "Incline (30-45°) Smith Machine bench press, upper-chest and front-delt bias.",
     "instructions": "Set bench to 30-45°. Grip slightly wider than shoulders, unrack, lower to upper chest, press to lockout. Keep ribs over hips, do not flare the elbows.",
     "cues": [
-      "['bar lands on upper chest', 'elbows ~45°', 'no excessive arch']"
+      "bar lands on upper chest",
+      "elbows ~45°",
+      "no excessive arch"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -28591,7 +28598,9 @@
     "description": "Narrow-grip Dumbbell bench press, triceps and lockout bias for press strength carry-over.",
     "instructions": "Grip shoulder-width or slightly narrower. Tuck elbows close to the body, lower bar to lower chest, press to lockout. Avoid wrist-width grip, keep wrists stacked.",
     "cues": [
-      "['elbows tucked tight', 'grip about shoulder-width', 'drive triceps to lockout']"
+      "elbows tucked tight",
+      "grip about shoulder-width",
+      "drive triceps to lockout"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -28646,7 +28655,9 @@
     "description": "Narrow-grip Smith Machine bench press, triceps and lockout bias for press strength carry-over.",
     "instructions": "Grip shoulder-width or slightly narrower. Tuck elbows close to the body, lower bar to lower chest, press to lockout. Avoid wrist-width grip, keep wrists stacked.",
     "cues": [
-      "['elbows tucked tight', 'grip about shoulder-width', 'drive triceps to lockout']"
+      "elbows tucked tight",
+      "grip about shoulder-width",
+      "drive triceps to lockout"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -28701,7 +28712,9 @@
     "description": "Seated Smith Machine OHP, removes leg drive, isolating the shoulders; great strict pressing work.",
     "instructions": "Sit on an upright bench. Press bar from clavicle to lockout overhead. Lower under control.",
     "cues": [
-      "['braced against bench', 'no back arch', 'lock out elbows']"
+      "braced against bench",
+      "no back arch",
+      "lock out elbows"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -28756,7 +28769,9 @@
     "description": "Seated Cable OHP, removes leg drive, isolating the shoulders; great strict pressing work.",
     "instructions": "Sit on an upright bench. Press bar from clavicle to lockout overhead. Lower under control.",
     "cues": [
-      "['braced against bench', 'no back arch', 'lock out elbows']"
+      "braced against bench",
+      "no back arch",
+      "lock out elbows"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -28811,7 +28826,9 @@
     "description": "Rotational Kettlebell overhead press, sweeps through full shoulder ROM.",
     "instructions": "Sit holding Kettlebells in front of shoulders, palms facing you. Press up while rotating palms to face forward at lockout. Reverse on the descent.",
     "cues": [
-      "['smooth rotation', 'do not bang dumbbells', 'keep core braced']"
+      "smooth rotation",
+      "do not bang dumbbells",
+      "keep core braced"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -28866,7 +28883,9 @@
     "description": "Cable chest fly, supine pec isolation with arc-of-motion adduction; deep stretch + squeeze.",
     "instructions": "Lie on a flat bench, Cable above chest with slight elbow bend. Lower out wide in an arc until Cable are at chest level, return to top.",
     "cues": [
-      "['slight elbow bend stays fixed', 'wide arc', 'feel stretch, then squeeze']"
+      "slight elbow bend stays fixed",
+      "wide arc",
+      "feel stretch, then squeeze"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -28921,7 +28940,9 @@
     "description": "Incline Cablefly, emphasizes the upper pec fibers through arc-of-motion adduction.",
     "instructions": "Set bench to 30-45°. Hold Cable above chest with slight elbow bend. Lower out wide in an arc, return to top.",
     "cues": [
-      "['slight elbow bend stays fixed', 'stretch then squeeze', 'controlled arc']"
+      "slight elbow bend stays fixed",
+      "stretch then squeeze",
+      "controlled arc"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -28976,7 +28997,9 @@
     "description": "Underhand-grip Dumbbell row (Yates row), more biceps and lower-lat involvement than overhand row, less stress on shoulders.",
     "instructions": "Grip the bar shoulder-width, palms up. Hinge to ~45°, keep a flat back. Row to the lower abs, driving elbows back behind the torso.",
     "cues": [
-      "['palms up grip', 'elbows tucked, drive back', 'to lower abs']"
+      "palms up grip",
+      "elbows tucked, drive back",
+      "to lower abs"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -29031,7 +29054,9 @@
     "description": "Underhand-grip Smith Machine row (Yates row), more biceps and lower-lat involvement than overhand row, less stress on shoulders.",
     "instructions": "Grip the bar shoulder-width, palms up. Hinge to ~45°, keep a flat back. Row to the lower abs, driving elbows back behind the torso.",
     "cues": [
-      "['palms up grip', 'elbows tucked, drive back', 'to lower abs']"
+      "palms up grip",
+      "elbows tucked, drive back",
+      "to lower abs"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -29086,7 +29111,9 @@
     "description": "Seated wide-grip Machine row, wide grip + slight backward lean biases upper back and rear delts over lats.",
     "instructions": "Sit at a Machine row station with a wide bar attachment. Pull to the upper abs, elbows flared, squeeze upper back.",
     "cues": [
-      "['wide elbow flare', 'pull to upper abs', 'squeeze rear delts']"
+      "wide elbow flare",
+      "pull to upper abs",
+      "squeeze rear delts"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29141,7 +29168,9 @@
     "description": "Single-arm bent-over row, emphasizes mid-back unilaterally; useful for addressing left/right imbalances.",
     "instructions": "Hinge at the hips with a flat back, one hand braced on a bench. Hold the Kettlebell with a neutral grip. Row to the lower ribs, leading with the elbow. Pause briefly at the top.",
     "cues": [
-      "['elbow drives back', 'row to lower ribs', 'neutral spine']"
+      "elbow drives back",
+      "row to lower ribs",
+      "neutral spine"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -29193,10 +29222,12 @@
     "id": 1126,
     "name": "Barbell Chest-Supported Row",
     "slug": "barbell-chest-supported-row",
-    "description": "Plate-loaded or selectorized chest-supported row, fixed path, strict back work.",
-    "instructions": "Sit at the row machine with chest pad supporting torso. Pull handles to the ribs, squeeze, control the return.",
+    "description": "Barbell row lying face down on an incline bench, strict back work with no load on the lower back.",
+    "instructions": "Set a bench to 30-45° and lie face down with your chest on the pad, feet on the floor and the barbell below you. Grip the bar overhand, just outside shoulder width. Pull it toward the lower ribs, squeeze, then lower under control until the arms are straight.",
     "cues": [
-      "['chest stays on the pad', 'pull elbows back', 'squeeze the mid back']"
+      "chest stays on the pad",
+      "pull elbows back",
+      "squeeze the mid back"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29227,7 +29258,7 @@
     "contraindications": null,
     "pt_rehab_relevance": null,
     "common_compensations": null,
-    "regression": "Seated Barbell row.",
+    "regression": "Chest-supported dumbbell row.",
     "progression": "Heavier load.",
     "video_url": "https://www.youtube.com/watch?v=KXjNfZZ0SDY",
     "image_url": null,
@@ -29240,7 +29271,7 @@
     "source_url": null,
     "source_type": "expert_consensus",
     "source_year": null,
-    "tags": "[\"machine row\",\"chest supported\",\"back\"]",
+    "tags": "[\"barbell row\",\"chest supported\",\"back\"]",
     "created_at": "2026-05-26 00:00:00",
     "updated_at": "2026-05-26 00:00:00"
   },
@@ -29251,7 +29282,9 @@
     "description": "Iso-lateral (plate-loaded) row, chest-supported single-arm row; great for direct lat work with no spinal load.",
     "instructions": "Chest pressed into the pad. Row each handle to the rib cage, leading with the elbow. Squeeze at end-range.",
     "cues": [
-      "['lead with elbows', 'squeeze at end-range', 'no torso rotation']"
+      "lead with elbows",
+      "squeeze at end-range",
+      "no torso rotation"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29306,7 +29339,9 @@
     "description": "Cable lat pulldown, vertical pulling staple; scaled by stack weight.",
     "instructions": "Grip bar wider than shoulder-width. Pull bar to upper chest by driving elbows down and back. Control the return.",
     "cues": [
-      "['drive elbows down', 'chest up to bar', 'no lean back']"
+      "drive elbows down",
+      "chest up to bar",
+      "no lean back"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29361,7 +29396,9 @@
     "description": "Standing Cable shrug, upper-trap isolation.",
     "instructions": "Hold a Cable at thigh height (or rack pin). Shrug shoulders straight up toward ears, squeeze, lower under control.",
     "cues": [
-      "['pure vertical shrug', 'do not roll shoulders', 'squeeze hard at top']"
+      "pure vertical shrug",
+      "do not roll shoulders",
+      "squeeze hard at top"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29416,7 +29453,9 @@
     "description": "Standing Smith Machine shrug, upper-trap isolation.",
     "instructions": "Hold a Smith Machine at thigh height (or rack pin). Shrug shoulders straight up toward ears, squeeze, lower under control.",
     "cues": [
-      "['pure vertical shrug', 'do not roll shoulders', 'squeeze hard at top']"
+      "pure vertical shrug",
+      "do not roll shoulders",
+      "squeeze hard at top"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29471,7 +29510,9 @@
     "description": "Standing Trap Bar shrug, upper-trap isolation.",
     "instructions": "Hold a Trap Bar at thigh height (or rack pin). Shrug shoulders straight up toward ears, squeeze, lower under control.",
     "cues": [
-      "['pure vertical shrug', 'do not roll shoulders', 'squeeze hard at top']"
+      "pure vertical shrug",
+      "do not roll shoulders",
+      "squeeze hard at top"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29526,7 +29567,9 @@
     "description": "Standing Machine shrug, upper-trap isolation.",
     "instructions": "Hold a Machine at thigh height (or rack pin). Shrug shoulders straight up toward ears, squeeze, lower under control.",
     "cues": [
-      "['pure vertical shrug', 'do not roll shoulders', 'squeeze hard at top']"
+      "pure vertical shrug",
+      "do not roll shoulders",
+      "squeeze hard at top"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29581,7 +29624,9 @@
     "description": "Neutral-grip curl, brachialis and brachioradialis bias.",
     "instructions": "Hold Cables with palms facing each other. Curl without rotating the wrist. Lower with control.",
     "cues": [
-      "['neutral grip', 'squeeze at top', 'no torso swing']"
+      "neutral grip",
+      "squeeze at top",
+      "no torso swing"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29636,7 +29681,9 @@
     "description": "Biceps isolation with humerus fixed on preacher bench, removes body english and isolates the biceps stretch.",
     "instructions": "Sit at a preacher bench, arms draped over the pad, elbows pinned. Hold an EZ-bar or Cables with a supinated grip. Curl to full flexion, then lower slowly to near full extension.",
     "cues": [
-      "[\"full range, don't bounce out of the bottom\", 'elbows stay pinned', '3s eccentric']"
+      "full range, don't bounce out of the bottom",
+      "elbows stay pinned",
+      "3s eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29691,7 +29738,9 @@
     "description": "Biceps isolation with humerus fixed on preacher bench, removes body english and isolates the biceps stretch.",
     "instructions": "Sit at a preacher bench, arms draped over the pad, elbows pinned. Hold an EZ-bar or EZ-Bars with a supinated grip. Curl to full flexion, then lower slowly to near full extension.",
     "cues": [
-      "[\"full range, don't bounce out of the bottom\", 'elbows stay pinned', '3s eccentric']"
+      "full range, don't bounce out of the bottom",
+      "elbows stay pinned",
+      "3s eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29746,7 +29795,9 @@
     "description": "Biceps isolation with humerus fixed on preacher bench, removes body english and isolates the biceps stretch.",
     "instructions": "Sit at a preacher bench, arms draped over the pad, elbows pinned. Hold an EZ-bar or Machines with a supinated grip. Curl to full flexion, then lower slowly to near full extension.",
     "cues": [
-      "[\"full range, don't bounce out of the bottom\", 'elbows stay pinned', '3s eccentric']"
+      "full range, don't bounce out of the bottom",
+      "elbows stay pinned",
+      "3s eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29801,7 +29852,9 @@
     "description": "Curl on incline bench, bias toward long-head of biceps via shoulder extension.",
     "instructions": "Sit on incline bench (45-60°), Cables hanging at sides. Curl without lifting the elbows forward. Lower fully each rep.",
     "cues": [
-      "['full stretch at bottom', 'elbows do not drift', 'squeeze at top']"
+      "full stretch at bottom",
+      "elbows do not drift",
+      "squeeze at top"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -29856,7 +29909,9 @@
     "description": "Seated single-arm Cable curl with elbow braced on inner thigh, strict biceps isolation.",
     "instructions": "Sit on a bench, elbow braced on inner thigh, Cable hanging. Curl to shoulder, squeeze hard at the top, lower fully.",
     "cues": [
-      "['squeeze the peak', 'no shoulder swing', 'full extension at bottom']"
+      "squeeze the peak",
+      "no shoulder swing",
+      "full extension at bottom"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29911,7 +29966,9 @@
     "description": "Cable reverse curl, overhand grip biases brachioradialis and forearm extensors; underrated for grip strength.",
     "instructions": "Grip the bar shoulder-width with palms down. Curl up to shoulder level keeping elbows pinned. Pause, lower under control.",
     "cues": [
-      "['palms down throughout', 'no shrug or sway', 'controlled tempo']"
+      "palms down throughout",
+      "no shrug or sway",
+      "controlled tempo"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -29966,7 +30023,9 @@
     "description": "EZ-Bar reverse curl, overhand grip biases brachioradialis and forearm extensors; underrated for grip strength.",
     "instructions": "Grip the bar shoulder-width with palms down. Curl up to shoulder level keeping elbows pinned. Pause, lower under control.",
     "cues": [
-      "['palms down throughout', 'no shrug or sway', 'controlled tempo']"
+      "palms down throughout",
+      "no shrug or sway",
+      "controlled tempo"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30021,7 +30080,9 @@
     "description": "Seated Barbell wrist curl, forearm-flexor strengthening, palms-up.",
     "instructions": "Sit with forearm on thigh, palm up, Barbell in hand. Let the wrist drop, then curl the weight up by flexing the wrist. Lower under control.",
     "cues": [
-      "['full ROM', 'slow tempo', 'palms up']"
+      "full ROM",
+      "slow tempo",
+      "palms up"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30134,7 +30195,9 @@
     "description": "Long-head triceps work, supports lock-offs and pushing.",
     "instructions": "Stand or sit tall holding a single EZ-Bar overhead with both hands cupping the top end. Lower the EZ-Bar behind the head by bending only at the elbows (upper arms stay vertical). Extend back overhead.",
     "cues": [
-      "['elbows stay narrow', 'upper arms vertical', 'pause at stretch']"
+      "elbows stay narrow",
+      "upper arms vertical",
+      "pause at stretch"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30189,7 +30252,9 @@
     "description": "Long-head triceps work, supports lock-offs and pushing.",
     "instructions": "Stand or sit tall holding a single Barbell overhead with both hands cupping the top end. Lower the Barbell behind the head by bending only at the elbows (upper arms stay vertical). Extend back overhead.",
     "cues": [
-      "['elbows stay narrow', 'upper arms vertical', 'pause at stretch']"
+      "elbows stay narrow",
+      "upper arms vertical",
+      "pause at stretch"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30244,7 +30309,9 @@
     "description": "Lying EZ-Bar triceps extension (skullcrusher), heavy elbow extension work; long-head emphasis.",
     "instructions": "Lie on a bench, hold the bar at arm's length over the chest. Bend elbows to lower the bar toward forehead, extend to lockout.",
     "cues": [
-      "['elbows track over shoulders', 'lower toward forehead', 'lock out triceps']"
+      "elbows track over shoulders",
+      "lower toward forehead",
+      "lock out triceps"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -30299,7 +30366,9 @@
     "description": "Lying Cable triceps extension (skullcrusher), heavy elbow extension work; long-head emphasis.",
     "instructions": "Lie on a bench, hold the bar at arm's length over the chest. Bend elbows to lower the bar toward forehead, extend to lockout.",
     "cues": [
-      "['elbows track over shoulders', 'lower toward forehead', 'lock out triceps']"
+      "elbows track over shoulders",
+      "lower toward forehead",
+      "lock out triceps"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -30354,7 +30423,9 @@
     "description": "Bent-over single-arm Cable kickback, strict triceps isolation.",
     "instructions": "Hinge over with one hand on a bench. Pin upper arm parallel to torso. Extend the elbow until arm is straight, squeeze, return with control.",
     "cues": [
-      "['pin the upper arm', 'squeeze at extension', 'do not swing']"
+      "pin the upper arm",
+      "squeeze at extension",
+      "do not swing"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30409,7 +30480,9 @@
     "description": "Side-raise for the lateral deltoid, the signature shoulder isolation lift in bodybuilding.",
     "instructions": "Stand with Machines at sides, slight forward tilt. Raise the arms out to the sides to shoulder height, leading with the elbows. Pause, lower slowly. Stop before the top-out if the traps take over.",
     "cues": [
-      "['lead with the elbow', \"ride the lateral delts, don't swing\", '3s eccentric']"
+      "lead with the elbow",
+      "ride the lateral delts, don't swing",
+      "3s eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30464,7 +30537,9 @@
     "description": "Cable front raise, anterior-delt isolation.",
     "instructions": "Stand with Cables in front of thighs. Raise one or both Cables to shoulder height with straight arms, lower under control.",
     "cues": [
-      "['raise to shoulder height', 'no torso swing', 'slow eccentric']"
+      "raise to shoulder height",
+      "no torso swing",
+      "slow eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30519,7 +30594,9 @@
     "description": "Barbell front raise, anterior-delt isolation.",
     "instructions": "Stand with Barbells in front of thighs. Raise one or both Barbells to shoulder height with straight arms, lower under control.",
     "cues": [
-      "['raise to shoulder height', 'no torso swing', 'slow eccentric']"
+      "raise to shoulder height",
+      "no torso swing",
+      "slow eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30574,7 +30651,9 @@
     "description": "Plate front raise, anterior-delt isolation.",
     "instructions": "Stand with Plates in front of thighs. Raise one or both Plates to shoulder height with straight arms, lower under control.",
     "cues": [
-      "['raise to shoulder height', 'no torso swing', 'slow eccentric']"
+      "raise to shoulder height",
+      "no torso swing",
+      "slow eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30629,7 +30708,9 @@
     "description": "Dumbbell upright row, traps and lateral-delt work; shoulder-position aware.",
     "instructions": "Stand with Dumbbell at hip-width grip. Pull the bar up the body to mid-chest, elbows leading high. Lower with control. Stop short of shoulder pain.",
     "cues": [
-      "['elbows lead', 'stop if shoulder pinches', 'narrow but not too narrow']"
+      "elbows lead",
+      "stop if shoulder pinches",
+      "narrow but not too narrow"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -30684,7 +30765,9 @@
     "description": "Cable upright row, traps and lateral-delt work; shoulder-position aware.",
     "instructions": "Stand with Cable at hip-width grip. Pull the bar up the body to mid-chest, elbows leading high. Lower with control. Stop short of shoulder pain.",
     "cues": [
-      "['elbows lead', 'stop if shoulder pinches', 'narrow but not too narrow']"
+      "elbows lead",
+      "stop if shoulder pinches",
+      "narrow but not too narrow"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -30739,7 +30822,9 @@
     "description": "Smith Machine upright row, traps and lateral-delt work; shoulder-position aware.",
     "instructions": "Stand with Smith Machine at hip-width grip. Pull the bar up the body to mid-chest, elbows leading high. Lower with control. Stop short of shoulder pain.",
     "cues": [
-      "['elbows lead', 'stop if shoulder pinches', 'narrow but not too narrow']"
+      "elbows lead",
+      "stop if shoulder pinches",
+      "narrow but not too narrow"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -30794,7 +30879,9 @@
     "description": "EZ-Bar upright row, traps and lateral-delt work; shoulder-position aware.",
     "instructions": "Stand with EZ-Bar at hip-width grip. Pull the bar up the body to mid-chest, elbows leading high. Lower with control. Stop short of shoulder pain.",
     "cues": [
-      "['elbows lead', 'stop if shoulder pinches', 'narrow but not too narrow']"
+      "elbows lead",
+      "stop if shoulder pinches",
+      "narrow but not too narrow"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -30849,7 +30936,9 @@
     "description": "Smith Machine back squat, the foundational compound leg lift. Bar on traps, full-depth squat.",
     "instructions": "Unrack the bar onto the upper traps or rear delts. Step back, set stance. Squat to at-or-below parallel, drive through the floor to stand.",
     "cues": [
-      "['chest up, brace hard', 'knees track toes', 'drive floor away']"
+      "chest up, brace hard",
+      "knees track toes",
+      "drive floor away"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -30904,7 +30993,9 @@
     "description": "Sled-style hack squat, supported squat pattern with heavy quad emphasis.",
     "instructions": "Position shoulders under pads, feet shoulder-width on platform. Descend until thighs are parallel, drive up through full foot to lockout.",
     "cues": [
-      "['heels down', 'knees track over toes', 'control descent']"
+      "heels down",
+      "knees track over toes",
+      "control descent"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -30959,7 +31050,9 @@
     "description": "Upright-torso Smith Machine squat with front-rack load, quad-dominant strength that preserves a tall posture valuable for athletes.",
     "instructions": "Set the bar in a front rack (elbows high). Step back from the rack. Descend to at least parallel with knees tracking over toes. Stand tall. Reset.",
     "cues": [
-      "['elbows up', 'knees out', 'chest tall all the way down']"
+      "elbows up",
+      "knees out",
+      "chest tall all the way down"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31014,7 +31107,9 @@
     "description": "Upright-torso Dumbbell squat with front-rack load, quad-dominant strength that preserves a tall posture valuable for athletes.",
     "instructions": "Set the bar in a front rack (elbows high). Step back from the rack. Descend to at least parallel with knees tracking over toes. Stand tall. Reset.",
     "cues": [
-      "['elbows up', 'knees out', 'chest tall all the way down']"
+      "elbows up",
+      "knees out",
+      "chest tall all the way down"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31069,7 +31164,10 @@
     "description": "Front-loaded squat with a Barbell or kettlebell, the best squat regression.",
     "instructions": "Hold a Barbell or kettlebell at chest height with both hands cupping the top. Feet shoulder-width. Descend by breaking at hips and knees to at least parallel. Keep chest up and elbows down. Drive back up.",
     "cues": [
-      "['elbows down inside knees', 'chest proud', 'full depth', 'knees out']"
+      "elbows down inside knees",
+      "chest proud",
+      "full depth",
+      "knees out"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -31124,7 +31222,10 @@
     "description": "Front-loaded squat with a Smith Machine or kettlebell, the best squat regression.",
     "instructions": "Hold a Smith Machine or kettlebell at chest height with both hands cupping the top. Feet shoulder-width. Descend by breaking at hips and knees to at least parallel. Keep chest up and elbows down. Drive back up.",
     "cues": [
-      "['elbows down inside knees', 'chest proud', 'full depth', 'knees out']"
+      "elbows down inside knees",
+      "chest proud",
+      "full depth",
+      "knees out"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -31179,7 +31280,10 @@
     "description": "Front-loaded squat with a Kettlebell or kettlebell, the best squat regression.",
     "instructions": "Hold a Kettlebell or kettlebell at chest height with both hands cupping the top. Feet shoulder-width. Descend by breaking at hips and knees to at least parallel. Keep chest up and elbows down. Drive back up.",
     "cues": [
-      "['elbows down inside knees', 'chest proud', 'full depth', 'knees out']"
+      "elbows down inside knees",
+      "chest proud",
+      "full depth",
+      "knees out"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -31234,7 +31338,9 @@
     "description": "Barbell forward lunge, loaded lunge with goblet or hands-at-side carry.",
     "instructions": "Hold Barbell at sides. Step forward, lower under control until back knee approaches floor. Drive through front heel to stand.",
     "cues": [
-      "['DBs at sides', 'front knee tracks toes', 'smooth stand-up']"
+      "DBs at sides",
+      "front knee tracks toes",
+      "smooth stand-up"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -31289,7 +31395,9 @@
     "description": "Kettlebell forward lunge, loaded lunge with goblet or hands-at-side carry.",
     "instructions": "Hold Kettlebell at sides. Step forward, lower under control until back knee approaches floor. Drive through front heel to stand.",
     "cues": [
-      "['DBs at sides', 'front knee tracks toes', 'smooth stand-up']"
+      "DBs at sides",
+      "front knee tracks toes",
+      "smooth stand-up"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -31344,7 +31452,9 @@
     "description": "Dumbbell reverse lunge, knee-friendly unilateral squat pattern.",
     "instructions": "Bar on back. Step one foot back into a lunge, dropping the back knee toward the floor. Drive through the front foot to return.",
     "cues": [
-      "['torso upright', 'step back not down', 'drive through front heel']"
+      "torso upright",
+      "step back not down",
+      "drive through front heel"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31399,7 +31509,9 @@
     "description": "Smith Machine reverse lunge, knee-friendly unilateral squat pattern.",
     "instructions": "Bar on back. Step one foot back into a lunge, dropping the back knee toward the floor. Drive through the front foot to return.",
     "cues": [
-      "['torso upright', 'step back not down', 'drive through front heel']"
+      "torso upright",
+      "step back not down",
+      "drive through front heel"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31454,7 +31566,9 @@
     "description": "Kettlebell reverse lunge, knee-friendly unilateral squat pattern.",
     "instructions": "Bar on back. Step one foot back into a lunge, dropping the back knee toward the floor. Drive through the front foot to return.",
     "cues": [
-      "['torso upright', 'step back not down', 'drive through front heel']"
+      "torso upright",
+      "step back not down",
+      "drive through front heel"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31509,7 +31623,9 @@
     "description": "Weighted step-up, hiking/mountaineering's signature prep exercise.",
     "instructions": "Hold Barbells at sides or a barbell on the back. Step up onto a 12-18\" box with one foot. Stand tall on top. Lower with control. Complete all reps on one leg before switching.",
     "cues": [
-      "['drive through the heel', 'full tall lockout', 'controlled descent']"
+      "drive through the heel",
+      "full tall lockout",
+      "controlled descent"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31564,7 +31680,9 @@
     "description": "Weighted step-up, hiking/mountaineering's signature prep exercise.",
     "instructions": "Hold dumbbells at sides or a Kettlebell on the back. Step up onto a 12-18\" box with one foot. Stand tall on top. Lower with control. Complete all reps on one leg before switching.",
     "cues": [
-      "['drive through the heel', 'full tall lockout', 'controlled descent']"
+      "drive through the heel",
+      "full tall lockout",
+      "controlled descent"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31619,7 +31737,10 @@
     "description": "Hip-hinge pull from the floor, ultimate full-body strength lift.",
     "instructions": "Stand with feet hip-width, mid-foot under the bar. Hinge down and grip the bar just outside the shins. Flatten the back, brace hard, pull the slack out of the bar. Drive through the feet and stand up with the bar close to the body. Reverse by hinging at the hips first.",
     "cues": [
-      "['neutral spine, big brace', 'pull slack first', 'push floor away', 'bar close to body']"
+      "neutral spine, big brace",
+      "pull slack first",
+      "push floor away",
+      "bar close to body"
     ],
     "difficulty": "advanced",
     "modality": "strength",
@@ -31674,7 +31795,10 @@
     "description": "Hip-hinge with minimal knee bend, hamstring and posterior chain foundation.",
     "instructions": "Hold a Dumbbell at the hips, feet hip-width. Soften knees slightly (10-15° bend). Hinge at the hips by pushing the hips back, keeping the bar close to the legs and the spine neutral. Lower until you feel a hamstring stretch (usually mid-shin). Drive hips forward to stand.",
     "cues": [
-      "['push hips back, not down', 'bar stays close', 'knees stay soft', 'feel the hamstrings']"
+      "push hips back, not down",
+      "bar stays close",
+      "knees stay soft",
+      "feel the hamstrings"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31729,7 +31853,10 @@
     "description": "Hip-hinge with minimal knee bend, hamstring and posterior chain foundation.",
     "instructions": "Hold a Cable at the hips, feet hip-width. Soften knees slightly (10-15° bend). Hinge at the hips by pushing the hips back, keeping the bar close to the legs and the spine neutral. Lower until you feel a hamstring stretch (usually mid-shin). Drive hips forward to stand.",
     "cues": [
-      "['push hips back, not down', 'bar stays close', 'knees stay soft', 'feel the hamstrings']"
+      "push hips back, not down",
+      "bar stays close",
+      "knees stay soft",
+      "feel the hamstrings"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31784,7 +31911,10 @@
     "description": "Hip-hinge with minimal knee bend, hamstring and posterior chain foundation.",
     "instructions": "Hold a Smith Machine at the hips, feet hip-width. Soften knees slightly (10-15° bend). Hinge at the hips by pushing the hips back, keeping the bar close to the legs and the spine neutral. Lower until you feel a hamstring stretch (usually mid-shin). Drive hips forward to stand.",
     "cues": [
-      "['push hips back, not down', 'bar stays close', 'knees stay soft', 'feel the hamstrings']"
+      "push hips back, not down",
+      "bar stays close",
+      "knees stay soft",
+      "feel the hamstrings"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31839,7 +31969,10 @@
     "description": "Glute-max dominant posterior chain lift, cornerstone for cyclists, runners, and change-of-direction athletes.",
     "instructions": "Sit with upper back against a bench, feet flat, Dumbbell over hips. Drive hips up until shoulders, hips, and knees are in a straight line. Squeeze glutes hard at the top. Lower under control.",
     "cues": [
-      "['squeeze glutes at top', 'ribs tucked', 'chin neutral', 'feet flat']"
+      "squeeze glutes at top",
+      "ribs tucked",
+      "chin neutral",
+      "feet flat"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31894,7 +32027,10 @@
     "description": "Glute-max dominant posterior chain lift, cornerstone for cyclists, runners, and change-of-direction athletes.",
     "instructions": "Sit with upper back against a bench, feet flat, Machine over hips. Drive hips up until shoulders, hips, and knees are in a straight line. Squeeze glutes hard at the top. Lower under control.",
     "cues": [
-      "['squeeze glutes at top', 'ribs tucked', 'chin neutral', 'feet flat']"
+      "squeeze glutes at top",
+      "ribs tucked",
+      "chin neutral",
+      "feet flat"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -31949,7 +32085,10 @@
     "description": "Glute-max dominant posterior chain lift, cornerstone for cyclists, runners, and change-of-direction athletes.",
     "instructions": "Sit with upper back against a bench, feet flat, Smith Machine over hips. Drive hips up until shoulders, hips, and knees are in a straight line. Squeeze glutes hard at the top. Lower under control.",
     "cues": [
-      "['squeeze glutes at top', 'ribs tucked', 'chin neutral', 'feet flat']"
+      "squeeze glutes at top",
+      "ribs tucked",
+      "chin neutral",
+      "feet flat"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -32004,7 +32143,9 @@
     "description": "Glute bridge, supine hip extension; foundational glute activation pattern.",
     "instructions": "Lie supine, knees bent, feet flat. Drive heels into the floor to lift hips up. Squeeze glutes at the top, lower under control.",
     "cues": [
-      "['squeeze glutes at top', 'drive through heels', 'ribs down']"
+      "squeeze glutes at top",
+      "drive through heels",
+      "ribs down"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -32059,7 +32200,9 @@
     "description": "Glute bridge, supine hip extension; foundational glute activation pattern.",
     "instructions": "Lie supine, knees bent, feet flat. Drive heels into the floor to lift hips up. Squeeze glutes at the top, lower under control.",
     "cues": [
-      "['squeeze glutes at top', 'drive through heels', 'ribs down']"
+      "squeeze glutes at top",
+      "drive through heels",
+      "ribs down"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -32114,7 +32257,9 @@
     "description": "Hip hinge with bar on the back, heavy hamstring and erector emphasis.",
     "instructions": "Bar on upper back as in a high-bar squat. Slight knee bend. Hinge at hips, lowering torso until parallel or until hamstrings limit. Stand by driving hips forward.",
     "cues": [
-      "['hinge at hips', 'neutral spine', 'slight knee bend']"
+      "hinge at hips",
+      "neutral spine",
+      "slight knee bend"
     ],
     "difficulty": "intermediate",
     "modality": "strength",
@@ -32169,7 +32314,9 @@
     "description": "Bilateral gastroc strength.",
     "instructions": "Stand on a step or flat floor. Rise onto the balls of the feet as high as possible. Pause. Lower slowly to full range.",
     "cues": [
-      "['full height', 'pause at top', 'slow lower']"
+      "full height",
+      "pause at top",
+      "slow lower"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -32224,7 +32371,9 @@
     "description": "Bilateral gastroc strength.",
     "instructions": "Stand on a step or flat floor. Rise onto the balls of the feet as high as possible. Pause. Lower slowly to full range.",
     "cues": [
-      "['full height', 'pause at top', 'slow lower']"
+      "full height",
+      "pause at top",
+      "slow lower"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -32279,7 +32428,9 @@
     "description": "Bilateral gastroc strength.",
     "instructions": "Stand on a step or flat floor. Rise onto the balls of the feet as high as possible. Pause. Lower slowly to full range.",
     "cues": [
-      "['full height', 'pause at top', 'slow lower']"
+      "full height",
+      "pause at top",
+      "slow lower"
     ],
     "difficulty": "beginner",
     "modality": "strength",
@@ -32331,10 +32482,12 @@
     "id": 1183,
     "name": "Dumbbell Seated Calf Raise",
     "slug": "dumbbell-seated-calf-raise",
-    "description": "Seated machine calf raise, soleus-biased isolation.",
-    "instructions": "Sit in the machine, knees under pads, balls of feet on the platform. Press up onto the toes, squeeze, lower under stretch.",
+    "description": "Seated calf raise with dumbbells on the thighs, soleus-biased isolation.",
+    "instructions": "Sit with knees bent to 90°, balls of the feet on the floor or a low step, and a dumbbell resting on each thigh just above the knee. Press up onto the toes, squeeze, then lower the heels slowly. A step gives a deeper stretch.",
     "cues": [
-      "['full ROM', 'squeeze at top', 'slow eccentric']"
+      "full ROM",
+      "squeeze at top",
+      "slow eccentric"
     ],
     "difficulty": "beginner",
     "modality": "strength",
