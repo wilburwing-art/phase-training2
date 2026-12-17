@@ -50,14 +50,25 @@ final class StoreResetTests: XCTestCase {
     func test_wipeAllUserData_alsoClearsTheUnprefixedKeys() {
         let d = fresh()
         d.set(false, forKey: AuthoredRoutineSelector.enabledKey)
-        d.set("35", forKey: "plateCalculator.barText")
+        d.set("35", forKey: PlateBar.legacyKey)
         d.set(1, forKey: "pt_anything")
         d.set("keep", forKey: "com.apple.not-ours")
         MemoryStore.wipeAllUserData(defaults: d, userDB: UserDatabase(path: ":memory:"))
         XCTAssertNil(d.object(forKey: AuthoredRoutineSelector.enabledKey))
-        XCTAssertNil(d.object(forKey: "plateCalculator.barText"))
+        XCTAssertNil(d.object(forKey: PlateBar.legacyKey))
         XCTAssertNil(d.object(forKey: "pt_anything"))
         XCTAssertEqual(d.string(forKey: "com.apple.not-ours"), "keep", "keys the app does not own stay")
+    }
+
+    func test_wipeAllUserData_clearsBothPlateCalculatorBars() {
+        let d = fresh()
+        PlateBar.save("35", imperial: true, defaults: d)
+        PlateBar.save("15", imperial: false, defaults: d)
+        MemoryStore.wipeAllUserData(defaults: d, userDB: UserDatabase(path: ":memory:"))
+        XCTAssertNil(d.object(forKey: PlateBar.lbKey))
+        XCTAssertNil(d.object(forKey: PlateBar.kgKey))
+        XCTAssertEqual(PlateBar.text(imperial: true, defaults: d), "45")
+        XCTAssertEqual(PlateBar.text(imperial: false, defaults: d), "20")
     }
 
     /// Voice 2.1: the three voice keys ride the `pt_` sweep.

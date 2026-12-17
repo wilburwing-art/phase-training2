@@ -3,7 +3,8 @@
 Sourcery (templates/UserDefaultsSchema.stencil) lists every `static let *Key`
 String constant in PhaseTraining/. This script adds two coverage columns:
 
-  Wiped      MemoryStore.wipeAllUserData deletes keys by the `pt_` prefix.
+  Wiped      MemoryStore.wipeAllUserData deletes keys by the `pt_` prefix,
+             plus the constants named in MemoryStore.unprefixedKeys.
   In backup  the key's literal appears in BackupManager.swift, which is how
              BackupManager.snapshot reads UserDefaults.
 
@@ -13,34 +14,52 @@ The optional second argument writes somewhere other than docs/schema/userdefault
 (gen_docs.sh --check diffs a temp copy against the committed file).
 """
 
+import re
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 BACKUP = REPO / "PhaseTraining" / "Data" / "BackupManager.swift"
+MEMORY_STORE = REPO / "PhaseTraining" / "Data" / "MemoryStore.swift"
 OUT = REPO / "docs" / "schema" / "userdefaults-keys.md"
 
 # Keys whose data moved into user.db; the backup covers them through the DB.
 MIGRATED_TO_USER_DB = {"pt_sessions": "sessions", "pt_custom_routines": "user_routines"}
 
 
+def unprefixed_wiped() -> set[tuple[str, str]]:
+    """(owner, constant) for each `Owner.constant` in MemoryStore.unprefixedKeys."""
+    match = re.search(r"static let unprefixedKeys = \[(.*?)\]", MEMORY_STORE.read_text(), re.S)
+    if not match:
+        sys.exit(f"{MEMORY_STORE}: no `static let unprefixedKeys = [...]` found")
+    entries = [e.strip() for e in match.group(1).split(",") if e.strip()]
+    bad = [e for e in entries if not re.fullmatch(r"\w+\.\w+", e)]
+    if bad:
+        sys.exit(f"{MEMORY_STORE}: unprefixedKeys entries must be `Owner.constant`: {', '.join(bad)}")
+    return {tuple(e.split(".")) for e in entries}
+
+
 def main() -> None:
     tsv = Path(sys.argv[1])
     out = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else OUT
     backup_src = BACKUP.read_text()
+    unprefixed = unprefixed_wiped()
     rows = []
     for line in tsv.read_text().splitlines():
         if not line.strip():
             continue
         owner, const, literal = line.split("\t")
         key = literal.strip().strip('"')
-        wiped = key.startswith("pt_")
+        wiped = key.startswith("pt_") or (owner, const) in unprefixed
         if key in MIGRATED_TO_USER_DB:
             backup = f"via user.db `{MIGRATED_TO_USER_DB[key]}`"
         else:
             backup = "yes" if f'"{key}"' in backup_src else "no"
         rows.append((key, owner, const, wiped, backup))
     rows.sort()
+    unknown = unprefixed - {(owner, const) for _, owner, const, _, _ in rows}
+    if unknown:
+        sys.exit(f"unprefixedKeys names constants Sourcery did not list: {sorted(unknown)}")
 
     not_wiped = [r[0] for r in rows if not r[3]]
     not_backed = [r[0] for r in rows if r[4] == "no"]
@@ -51,7 +70,7 @@ def main() -> None:
         "Do not edit by hand.",
         "",
         f"{len(rows)} keys. {len(not_wiped)} {'survives' if len(not_wiped) == 1 else 'survive'} Erase All Data "
-        f"(no `pt_` prefix). {len(not_backed)} are not in the backup envelope.",
+        f"(no `pt_` prefix and not in `MemoryStore.unprefixedKeys`). {len(not_backed)} are not in the backup envelope.",
         "",
         "| Key | Owner | Constant | Wiped | In backup |",
         "|---|---|---|---|---|",

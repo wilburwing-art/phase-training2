@@ -202,9 +202,13 @@ final class MemoryStore: ObservableObject {
     /// Keys the app writes WITHOUT the `pt_` prefix, which the sweep above
     /// would miss. Name any new unprefixed key here, or better, prefix it.
     /// `authored_routines_enabled` is a developer kill-switch; the plate
-    /// calculator's bar weight is an @AppStorage preference; the two pre-prompt
-    /// answers must clear so a fresh start offers reminders and recovery again.
-    static let unprefixedKeys = [AuthoredRoutineSelector.enabledKey, "plateCalculator.barText",
+    /// calculator's bar weights are preferences, one per unit plus the older
+    /// unitless key; the two pre-prompt answers must clear so a fresh start
+    /// offers reminders and recovery again.
+    /// `scripts/schema/userdefaults_registry.py` parses this list, so write
+    /// every entry as `Owner.constant`.
+    static let unprefixedKeys = [AuthoredRoutineSelector.enabledKey,
+                                 PlateBar.lbKey, PlateBar.kgKey, PlateBar.legacyKey,
                                  NotificationPrePrompt.answeredKey, RecoveryCapturePrePrompt.answeredKey]
 
     static func wipeAllUserData(defaults: UserDefaults = .standard,
