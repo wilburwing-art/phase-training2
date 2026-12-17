@@ -23,10 +23,28 @@
 # and only genuine data drift survives. This is the actual source↔artifact
 # invariant we care about.
 #
+# The rebuild writes over the app's copy, so the script saves that file first.
+# It goes back when the content matches, or whenever it held uncommitted
+# changes. A clean file that turns out stale stays rebuilt, ready to commit.
+#
 # Fix when it fails:  python3 scripts/db/build_db.py  (then commit the result)
 # Reconcile a binary-only edit: python3 scripts/db/extract_to_source.py first.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+
+app_db=PhaseTraining/Resources/coach.db
+tmp_committed=$(mktemp)
+tmp_before=$(mktemp)
+cp "$app_db" "$tmp_before"
+was_clean=1
+git diff --quiet HEAD -- "$app_db" || was_clean=0
+restore=$((1 - was_clean))
+
+cleanup() {
+    if [ "$restore" -eq 1 ]; then cp "$tmp_before" "$app_db"; fi
+    rm -f "$tmp_committed" "$tmp_before"
+}
+trap cleanup EXIT
 
 python3 scripts/db/build_db.py >/dev/null
 
@@ -52,16 +70,20 @@ print(h.hexdigest())
 PY
 }
 
-tmp_committed=$(mktemp)
-trap 'rm -f "$tmp_committed"' EXIT
-git show HEAD:PhaseTraining/Resources/coach.db > "$tmp_committed"
+git show HEAD:"$app_db" > "$tmp_committed"
 committed_digest=$(logical_digest "$tmp_committed")
-rebuilt_digest=$(logical_digest PhaseTraining/Resources/coach.db)
+rebuilt_digest=$(logical_digest "$app_db")
 
 if [ "$committed_digest" != "$rebuilt_digest" ]; then
     echo "::error::coach.db content out of sync with db/source — rebuild from source and commit." >&2
     exit 1
 fi
+
+if [ "$was_clean" -eq 0 ] && [ "$(logical_digest "$tmp_before")" != "$rebuilt_digest" ]; then
+    echo "::error::the uncommitted coach.db does not match db/source. It was left as it was." >&2
+    exit 1
+fi
+restore=1
 
 # The image folder ships whole (a folder reference in Project.yml), so a file
 # for an exercise that has left the catalogue rides along in every build
