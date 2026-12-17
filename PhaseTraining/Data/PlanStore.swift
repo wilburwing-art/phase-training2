@@ -947,6 +947,7 @@ final class PlanStore: ObservableObject {
             let moved = TestWeek.apply(
                 to: plan, overrides: overrides,
                 sessions: sessionStore?.savedSessions ?? [],
+                trapBarServable: TestWeek.canServeTrapBar(memory: memory, profile: profile),
                 alreadyTested: stillTested, from: todayStart
             ) { routineId, day in
                 guard !droppedTestDates.contains(day.date) else { return nil }

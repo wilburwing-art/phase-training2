@@ -1954,6 +1954,13 @@
   },
   {
     "exercise_id": 451,
+    "substitute_id": 59,
+    "context": "equipment_swap",
+    "similarity_score": 0.9,
+    "notes": "Same heavy pull from the floor with the bar in front of you, so expect to use a little less weight."
+  },
+  {
+    "exercise_id": 451,
     "substitute_id": 61,
     "context": "home_friendly",
     "similarity_score": 0.7,

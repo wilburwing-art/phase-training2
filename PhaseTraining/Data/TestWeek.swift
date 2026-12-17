@@ -71,8 +71,12 @@ enum TestWeek {
             .first { ex in
                 StrengthRateFit.mainLift(named: ex.name) == .deadlift && ex.sets.contains(where: \.done)
             }
-        let name = (logged?.name ?? dayExerciseName).lowercased()
-        return name.contains("trap") || name.contains("hex") ? trapBarDeadliftSlug : deadliftSlug
+        return isTrapBar(logged?.name ?? dayExerciseName) ? trapBarDeadliftSlug : deadliftSlug
+    }
+
+    private static func isTrapBar(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return lower.contains("trap") || lower.contains("hex")
     }
 
     /// The test routine's slug for `lift` on a day whose exercise is `exerciseName`.
@@ -80,6 +84,17 @@ enum TestWeek {
         lift == .deadlift
             ? deadliftSlug(dayExerciseName: exerciseName, sessions: sessions)
             : routineSlugs[lift]
+    }
+
+    /// Whether the trap bar test still holds a trap or hex bar deadlift after
+    /// this user's injury, equipment and preference filters. Muscle recovery
+    /// plays no part: a sore day is for the build to refuse.
+    static func canServeTrapBar(memory: TrainingMemory, profile: DemographicProfile) -> Bool {
+        guard let routineId = routineIdBySlug[trapBarDeadliftSlug] else { return false }
+        return AuthoredRoutine.resolvedRows(forRoutineId: routineId, profile: profile,
+                                            preferences: RoutinePreferences.from(memory),
+                                            experience: memory.experience)
+            .contains { isTrapBar($0.name) }
     }
 
     /// Serve the test routines on the week's main-lift days. A day is eligible
@@ -95,9 +110,13 @@ enum TestWeek {
     /// `alreadyTested` seeds the tested set, so a re-run after a check-in does
     /// not test a lift the week already serves. `from` skips days that start
     /// before its start of day. A day already serving a test routine keeps it.
+    ///
+    /// `trapBarServable` is `canServeTrapBar` for this user. When false, the
+    /// barbell deadlift test stands in for the trap bar one.
     static func apply(to plan: WeekPlan,
                       overrides: WeekOverrides,
                       sessions: [SavedSession],
+                      trapBarServable: Bool,
                       alreadyTested: Set<Lift> = [],
                       from: Date? = nil,
                       build: (_ routineId: Int, _ day: DayPlan) -> GeneratedWorkout?) -> WeekPlan {
@@ -119,7 +138,8 @@ enum TestWeek {
                       overrides.customRoutineId(for: day.date) == nil,
                       let found = find(workout, tested),
                       let slug = slug(for: found.lift, exerciseName: found.exerciseName, sessions: sessions),
-                      let routineId = routineIdBySlug[slug],
+                      let routineId = routineIdBySlug[
+                          slug == trapBarDeadliftSlug && !trapBarServable ? deadliftSlug : slug],
                       let test = build(routineId, day),
                       test.exercises.contains(where: { StrengthRateFit.mainLift(named: $0.name) == found.lift })
                 else { continue }

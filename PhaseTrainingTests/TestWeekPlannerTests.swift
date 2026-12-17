@@ -130,7 +130,7 @@ final class TestWeekPlannerTests: XCTestCase {
             liftDay(5, "Hinge", ["Romanian Deadlift", "Hip Thrust"]),
         ])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: [], build: fakeBuild)
+                                 sessions: [], trapBarServable: true, build: fakeBuild)
 
         XCTAssertEqual(testedLift(out.days[0]), .squat)
         XCTAssertEqual(testedLift(out.days[1]), .deadlift)
@@ -159,7 +159,7 @@ final class TestWeekPlannerTests: XCTestCase {
             liftDay(2, "B", ["Barbell Back Squat", "Barbell Bench Press"]),
         ])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: [], build: fakeBuild)
+                                 sessions: [], trapBarServable: true, build: fakeBuild)
         XCTAssertEqual(testedLift(out.days[0]), .squat)
         XCTAssertEqual(testedLift(out.days[1]), .bench)
     }
@@ -171,7 +171,7 @@ final class TestWeekPlannerTests: XCTestCase {
             liftDay(0, "Early", ["Barbell Back Squat"]),
         ])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: [], build: fakeBuild)
+                                 sessions: [], trapBarServable: true, build: fakeBuild)
         XCTAssertNil(testedLift(out.days[0]))
         XCTAssertEqual(testedLift(out.days[1]), .squat)
     }
@@ -187,7 +187,7 @@ final class TestWeekPlannerTests: XCTestCase {
         overrides.customRoutineByDate[day(1)] = "custom-1"
         // A lift override with no routine is no pin.
         overrides.dayOverrides[day(2)] = .lift(routineId: nil, focus: .lower)
-        let out = TestWeek.apply(to: week, overrides: overrides, sessions: [], build: fakeBuild)
+        let out = TestWeek.apply(to: week, overrides: overrides, sessions: [], trapBarServable: true, build: fakeBuild)
 
         XCTAssertEqual(out.days[0].generatedWorkout, week.days[0].generatedWorkout)
         XCTAssertNil(testedLift(out.days[0]))
@@ -203,7 +203,7 @@ final class TestWeekPlannerTests: XCTestCase {
         ])
         var calls = 0
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: []) { id, d in
+                                 sessions: [], trapBarServable: true) { id, d in
             calls += 1
             return calls == 1 ? nil : self.fakeBuild(id, d)
         }
@@ -218,7 +218,7 @@ final class TestWeekPlannerTests: XCTestCase {
         // The equipment filter swapped the test row for another movement.
         let week = plan([liftDay(0, "A", ["Barbell Back Squat"])])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: []) { _, _ in self.workout("Swapped", ["Goblet Squat"]) }
+                                 sessions: [], trapBarServable: true) { _, _ in self.workout("Swapped", ["Goblet Squat"]) }
         XCTAssertEqual(out.days[0].generatedWorkout, week.days[0].generatedWorkout)
         XCTAssertNil(out.days[0].routineId)
     }
@@ -228,7 +228,7 @@ final class TestWeekPlannerTests: XCTestCase {
         sport.kind = .sport
         let week = plan([sport])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: [], build: fakeBuild)
+                                 sessions: [], trapBarServable: true, build: fakeBuild)
         XCTAssertEqual(out.days[0].generatedWorkout, week.days[0].generatedWorkout)
         XCTAssertNil(out.days[0].routineId)
     }
@@ -239,7 +239,7 @@ final class TestWeekPlannerTests: XCTestCase {
             liftDay(2, "B", ["Barbell Back Squat"]),
         ])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: [], alreadyTested: [.squat], build: fakeBuild)
+                                 sessions: [], trapBarServable: true, alreadyTested: [.squat], build: fakeBuild)
         XCTAssertEqual(testedLift(out.days[0]), .bench)
         XCTAssertNil(testedLift(out.days[1]))
         XCTAssertEqual(out.days[1].generatedWorkout, week.days[1].generatedWorkout)
@@ -251,7 +251,7 @@ final class TestWeekPlannerTests: XCTestCase {
             liftDay(2, "B", ["Barbell Back Squat"]),
         ])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: [], from: day(1).addingTimeInterval(3_600), build: fakeBuild)
+                                 sessions: [], trapBarServable: true, from: day(1).addingTimeInterval(3_600), build: fakeBuild)
         XCTAssertEqual(out.days[0].generatedWorkout, week.days[0].generatedWorkout)
         XCTAssertNil(out.days[0].routineId)
         XCTAssertEqual(testedLift(out.days[1]), .squat)
@@ -263,12 +263,12 @@ final class TestWeekPlannerTests: XCTestCase {
             liftDay(2, "B", ["Barbell Back Squat", "Barbell Bench Press"]),
         ])
         let first = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                   sessions: [], build: fakeBuild)
+                                   sessions: [], trapBarServable: true, build: fakeBuild)
         XCTAssertEqual(testedLift(first.days[0]), .squat)
         // A second pass with nothing seeded must not retest or replace it.
         var calls = 0
         let again = TestWeek.apply(to: first, overrides: WeekOverrides(weekStart: monday(0)),
-                                   sessions: []) { id, d in calls += 1; return self.fakeBuild(id, d) }
+                                   sessions: [], trapBarServable: true) { id, d in calls += 1; return self.fakeBuild(id, d) }
         XCTAssertEqual(again.days[0], first.days[0])
         XCTAssertEqual(testedLift(again.days[0]), .squat)
         XCTAssertEqual(testedLift(again.days[1]), .bench)
@@ -345,6 +345,70 @@ final class TestWeekPlannerTests: XCTestCase {
             XCTAssertEqual(test.authoredRoutineId, id, slug)
             XCTAssertTrue(test.exercises.contains { StrengthRateFit.mainLift(named: $0.name) != nil }, slug)
         }
+    }
+
+    // MARK: - Trap bar test without a trap bar (workout generator 1.14)
+
+    /// One lift day through `apply` with the real coach.db build, for a
+    /// lifter whose newest logged deadlift is a trap bar one.
+    private func applyAfterTrapBarLog(equipment: [Equipment], experience: ExperienceLevel = .intermediate)
+        -> (before: DayPlan, after: DayPlan) {
+        var m = fullGymMemory()
+        m.experience = experience
+        m.equipment = equipment
+        let profile = DemographicProfile.from(m)
+        let week = plan([liftDay(0, "A", ["Conventional Deadlift"])])
+        let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
+                                 sessions: [session(day(-7), ["Trap Bar Deadlift"])],
+                                 trapBarServable: TestWeek.canServeTrapBar(memory: m, profile: profile)) { id, _ in
+            TestWeek.workout(routineId: id, memory: m, context: .empty, focus: .fullBodyA, profile: profile)
+        }
+        return (week.days[0], out.days[0])
+    }
+
+    func test_apply_barbellOwnerWithATrapBarLogGetsTheBarbellTest() throws {
+        for experience in [ExperienceLevel.beginner, .intermediate] {
+            let label = experience.rawValue
+            let served = applyAfterTrapBarLog(equipment: [.barbell], experience: experience).after
+            XCTAssertEqual(served.routineId, TestWeek.routineIdBySlug[TestWeek.deadliftSlug], label)
+            let workout = try XCTUnwrap(served.generatedWorkout, label)
+            XCTAssertEqual(workout.exercises.first?.name, "Conventional Deadlift", label)
+            XCTAssertEqual(workout.authoredRoutineId, served.routineId, label)
+            XCTAssertEqual(served.title, workout.title, label)
+            XCTAssertFalse(served.title.lowercased().contains("trap"), "\(label): \(served.title)")
+        }
+    }
+
+    func test_apply_fullGymWithATrapBarLogKeepsTheTrapBarTest() throws {
+        let served = applyAfterTrapBarLog(equipment: [.fullGym]).after
+        XCTAssertEqual(served.routineId, TestWeek.routineIdBySlug[TestWeek.trapBarDeadliftSlug])
+        XCTAssertEqual(served.generatedWorkout?.exercises.first?.name, "Trap Bar Deadlift")
+    }
+
+    func test_apply_neitherDeadliftTestHoldsADeadliftKeepsTheDeload() {
+        let (before, after) = applyAfterTrapBarLog(equipment: [.kettlebell])
+        XCTAssertEqual(after, before)
+    }
+
+    /// Quads are a primary of the trap bar deadlift and not of the conventional
+    /// one. Sore quads on a deadlift day must not serve a trap bar owner the
+    /// barbell test: the lift stays open and a later deadlift day tests it.
+    func test_apply_blockedQuadsKeepTheTrapBarTestForALaterDay() {
+        let m = fullGymMemory()
+        let profile = DemographicProfile.from(m)
+        let week = plan([
+            liftDay(0, "Sore", ["Conventional Deadlift"]),
+            liftDay(3, "Fresh", ["Conventional Deadlift"]),
+        ])
+        let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
+                                 sessions: [session(day(-7), ["Trap Bar Deadlift"])],
+                                 trapBarServable: TestWeek.canServeTrapBar(memory: m, profile: profile)) { id, d in
+            TestWeek.workout(routineId: id, memory: m, context: .empty, focus: .fullBodyA, profile: profile,
+                             blockedBuckets: d.date == self.day(0) ? ["quads"] : [])
+        }
+        XCTAssertEqual(out.days[0], week.days[0], "sore day served \(out.days[0].title)")
+        XCTAssertEqual(out.days[1].routineId, TestWeek.routineIdBySlug[TestWeek.trapBarDeadliftSlug])
+        XCTAssertEqual(out.days[1].generatedWorkout?.exercises.first?.name, "Trap Bar Deadlift")
     }
 
     // MARK: - Store path
@@ -436,6 +500,47 @@ final class TestWeekPlannerTests: XCTestCase {
         }
         XCTAssertTrue(plainHasMainLift, "fixture's deload lift days carry no main lift")
         XCTAssertFalse(testDays.isEmpty)
+    }
+
+    /// Workout generator 1.14: the store passes the lifter's own trap bar
+    /// answer. The fixture week carries no deadlift for a barbell owner, so
+    /// these two cases use a hand-built plan.
+    private func barbellOwnerStore(tag: String = #function) -> (store: PlanStore, memory: TrainingMemory) {
+        let store = makeStore(tag: tag)
+        store.sessionStore?.savedSessions.append(
+            session(day(-4).addingTimeInterval(18 * 3_600), ["Trap Bar Deadlift"]))
+        var m = storeMemory(optIn: true)
+        m.equipment = [.barbell]
+        return (store, m)
+    }
+
+    func test_applyTestWeek_barbellOwnerWithATrapBarLogGetsTheBarbellTest() {
+        let (store, m) = barbellOwnerStore()
+        let out = store.applyTestWeek(to: plan([liftDay(0, "A", ["Conventional Deadlift"])]),
+                                      overrides: WeekOverrides(weekStart: monday(0)),
+                                      memory: m, context: .empty, today: monday(0))
+        XCTAssertEqual(out.days[0].routineId, TestWeek.routineIdBySlug[TestWeek.deadliftSlug])
+        XCTAssertEqual(out.days[0].generatedWorkout?.exercises.first?.name, "Conventional Deadlift")
+    }
+
+    /// The same answer on the check-in path, where a sore day's deadlift test
+    /// moves to a later deadlift day.
+    func test_applyRecovery_movedDeadliftTestStaysTheBarbellOne() throws {
+        var (store, m) = barbellOwnerStore()
+        _ = store.generate(from: m, today: monday(0))
+        store.plan = store.applyTestWeek(
+            to: plan([liftDay(0, "Sore", ["Conventional Deadlift"]), liftDay(4, "Fresh", ["Conventional Deadlift"])]),
+            overrides: WeekOverrides(weekStart: monday(0)), memory: m, context: .empty, today: monday(0))
+        XCTAssertEqual(store.plan?.days.map(testedLift), [.deadlift, nil])
+
+        m.soreness = [SorenessEntry(date: monday(0).addingTimeInterval(7 * 3_600),
+                                    soreness: "high", areas: ["glutes", "hamstrings"])]
+        store.applyRecovery(memory: m, today: monday(0))
+
+        let after = try XCTUnwrap(store.plan)
+        XCTAssertNil(testedLift(after.days[0]), "sore day still serves a test")
+        XCTAssertEqual(after.days[1].routineId, TestWeek.routineIdBySlug[TestWeek.deadliftSlug])
+        XCTAssertEqual(after.days[1].generatedWorkout?.exercises.first?.name, "Conventional Deadlift")
     }
 
     /// User model 3.6: the test build honors blocked muscles, so the squat
@@ -579,7 +684,7 @@ final class TestWeekPlannerTests: XCTestCase {
             liftDay(3, "Back", ["Barbell Back Squat"]),
         ])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: [], build: fakeBuild)
+                                 sessions: [], trapBarServable: true, build: fakeBuild)
         XCTAssertEqual(testedLift(out.days[0]), .bench)
         XCTAssertEqual(testedLift(out.days[1]), .squat)
     }
@@ -593,7 +698,7 @@ final class TestWeekPlannerTests: XCTestCase {
             liftDay(3, "Front", ["Front Squat (Barbell)", "Walking Lunge"]),
         ])
         let out = TestWeek.apply(to: week, overrides: WeekOverrides(weekStart: monday(0)),
-                                 sessions: [], build: fakeBuild)
+                                 sessions: [], trapBarServable: true, build: fakeBuild)
         XCTAssertNil(testedLift(out.days[0]))
         XCTAssertNil(testedLift(out.days[1]))
         XCTAssertEqual(testedLift(out.days[2]), .squat)

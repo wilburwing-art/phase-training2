@@ -219,7 +219,9 @@ extension PlanStore {
                        context: GeneratorContext, today: Date) -> WeekPlan {
         let profile = DemographicProfile.from(memory)
         return TestWeek.apply(to: plan, overrides: overrides,
-                              sessions: sessionStore?.savedSessions ?? []) { routineId, day in
+                              sessions: sessionStore?.savedSessions ?? [],
+                              trapBarServable: TestWeek.canServeTrapBar(memory: memory, profile: profile)
+        ) { routineId, day in
             // User model 3.6: the day's recovery, as the deload build saw it.
             // A blocked prime mover drops the lift row, so `apply` keeps the
             // deload workout and the lift stays open for a later day.

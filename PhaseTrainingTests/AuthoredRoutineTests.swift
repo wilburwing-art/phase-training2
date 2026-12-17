@@ -1104,6 +1104,61 @@ final class AuthoredRoutineTests: XCTestCase {
         XCTAssertGreaterThan(swaps, 0, "fixture is inert: no substitution fired under the ceiling")
     }
 
+    // MARK: - Trap bar rows for a barbell owner (workout generator 1.14)
+
+    private static let trapBarDeadliftId = 451
+    private static let conventionalDeadliftId = 59
+
+    /// Every routine naming the trap bar deadlift but not the conventional one.
+    private func trapBarRoutineIds() -> [Int] {
+        let db = CoachDatabase.shared
+        return db.listRoutines().map(\.id).filter { id in
+            let ids = db.exercises(forRoutineId: id).map(\.exerciseId)
+            return ids.contains(Self.trapBarDeadliftId) && !ids.contains(Self.conventionalDeadliftId)
+        }
+    }
+
+    /// The rows served in place of the trap bar deadlift, per routine.
+    private func trapBarSwaps(equipment: [Equipment], experience: ExperienceLevel)
+        -> [(routineId: Int, rows: [AuthoredRoutine.ResolvedRow])] {
+        var memory = TrainingMemory()
+        memory.experience = experience
+        memory.equipment = equipment
+        let profile = DemographicProfile.from(memory)
+        return trapBarRoutineIds().map { id in
+            (id, AuthoredRoutine.resolvedRows(forRoutineId: id, profile: profile, experience: experience)
+                .filter { $0.row.exerciseId == Self.trapBarDeadliftId })
+        }
+    }
+
+    func testBarbellOwnerGetsConventionalDeadliftForATrapBarRow() {
+        for equipment in [[Equipment.barbell], [.barbell, .kettlebell]] {
+            for experience in [ExperienceLevel.intermediate, .advanced] {
+                let swaps = trapBarSwaps(equipment: equipment, experience: experience)
+                XCTAssertFalse(swaps.isEmpty, "no routine names the trap bar deadlift")
+                for (id, rows) in swaps {
+                    XCTAssertEqual(rows.map(\.exerciseId), [Self.conventionalDeadliftId],
+                                   "routine \(id) \(equipment.map(\.rawValue)) \(experience.rawValue): "
+                                   + "served \(rows.map(\.name))")
+                }
+            }
+        }
+    }
+
+    func testBeginnerTrapBarSwapIsBeginnerRatedOrDropped() {
+        for equipment in [[Equipment.barbell], [.barbell, .kettlebell]] {
+            let swaps = trapBarSwaps(equipment: equipment, experience: .beginner)
+            XCTAssertFalse(swaps.isEmpty, "no routine names the trap bar deadlift")
+            for (id, rows) in swaps {
+                let difficulty = CoachDatabase.shared.exerciseDifficulty(forIds: Set(rows.map(\.exerciseId)))
+                for row in rows {
+                    XCTAssertEqual(difficulty[row.exerciseId], "beginner",
+                                   "routine \(id) \(equipment.map(\.rawValue)): served \(row.name)")
+                }
+            }
+        }
+    }
+
     // MARK: - Rank by duration (11c 3.5)
 
     func testFittingKeepsRoutinesWithinToleranceOfTheClosest() {

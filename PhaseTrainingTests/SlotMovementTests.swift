@@ -136,7 +136,13 @@ final class SlotMovementTests: XCTestCase {
         let deadlift = try XCTUnwrap(db.slotMovements(.hinge).first { $0.slug == "conventional-deadlift" })
         XCTAssertEqual(deadlift.tier, .lead)
         XCTAssertFalse(deadlift.suits(.beginner))
-        XCTAssertFalse(deadlift.suits(.intermediate))
+        XCTAssertTrue(deadlift.suits(.intermediate))
         XCTAssertTrue(deadlift.suits(.advanced))
+
+        let deficit = try XCTUnwrap(db.slotMovements(.hinge).first { $0.slug == "deficit-deadlift" })
+        XCTAssertEqual(deficit.tier, .main)
+        XCTAssertFalse(deficit.suits(.beginner))
+        XCTAssertFalse(deficit.suits(.intermediate))
+        XCTAssertTrue(deficit.suits(.advanced))
     }
 }
