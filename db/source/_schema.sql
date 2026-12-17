@@ -360,4 +360,22 @@ CREATE TABLE slot_movements (
   PRIMARY KEY (exercise_id, slot_kind)
 );
 
+-- Where a slot goes when the user's equipment and experience leave it short:
+-- try position 1, then 2. Written only for kinds the catalog cannot fill for
+-- bodyweight, dumbbells plus bench, bands or a full gym.
+CREATE TABLE slot_fallbacks (
+  slot_kind         TEXT NOT NULL CHECK (slot_kind IN (
+                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',
+                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',
+                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',
+                      'calf','core','carry')),
+  position          INTEGER NOT NULL CHECK (position >= 1),
+  fallback_kind     TEXT NOT NULL CHECK (fallback_kind IN (
+                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',
+                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',
+                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',
+                      'calf','core','carry')),
+  PRIMARY KEY (slot_kind, position)
+);
+
 CREATE INDEX idx_slot_movements_kind           ON slot_movements(slot_kind);

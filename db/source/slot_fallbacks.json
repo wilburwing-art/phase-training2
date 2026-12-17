@@ -1,0 +1,18 @@
+[
+  {"slot_kind": "squat", "position": 1, "fallback_kind": "single-leg"},
+  {"slot_kind": "hinge", "position": 1, "fallback_kind": "glute"},
+  {"slot_kind": "incline-push", "position": 1, "fallback_kind": "horizontal-push"},
+  {"slot_kind": "vertical-push", "position": 1, "fallback_kind": "horizontal-push"},
+  {"slot_kind": "vertical-pull", "position": 1, "fallback_kind": "horizontal-pull"},
+  {"slot_kind": "hamstring-isolation", "position": 1, "fallback_kind": "hinge"},
+  {"slot_kind": "hamstring-isolation", "position": 2, "fallback_kind": "glute"},
+  {"slot_kind": "quad-isolation", "position": 1, "fallback_kind": "squat"},
+  {"slot_kind": "quad-isolation", "position": 2, "fallback_kind": "single-leg"},
+  {"slot_kind": "lateral-delt", "position": 1, "fallback_kind": "vertical-push"},
+  {"slot_kind": "lateral-delt", "position": 2, "fallback_kind": "horizontal-push"},
+  {"slot_kind": "rear-delt", "position": 1, "fallback_kind": "horizontal-pull"},
+  {"slot_kind": "biceps", "position": 1, "fallback_kind": "vertical-pull"},
+  {"slot_kind": "biceps", "position": 2, "fallback_kind": "horizontal-pull"},
+  {"slot_kind": "triceps", "position": 1, "fallback_kind": "horizontal-push"},
+  {"slot_kind": "carry", "position": 1, "fallback_kind": "core"}
+]

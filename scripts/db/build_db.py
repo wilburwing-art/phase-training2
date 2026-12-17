@@ -51,6 +51,7 @@ TABLES = [
     "sport_movements",
     # Workout generator (vetted movements per session slot)
     "slot_movements",
+    "slot_fallbacks",
     # Cross-domain
     "injury_sport_prevalence",
     # Routines
@@ -209,6 +210,26 @@ def slot_movement_problems(source_dir=None):
     return found
 
 
+def slot_fallback_problems(source_dir=None):
+    source_dir = Path(source_dir or SOURCE_DIR)
+    rows = json.loads((source_dir / "slot_fallbacks.json").read_text())
+    found, by_kind = [], {}
+    for row in rows:
+        for kind in (row["slot_kind"], row["fallback_kind"]):
+            if kind not in SLOT_KINDS:
+                found.append(f"{kind}: unknown slot kind in a fallback")
+        by_kind.setdefault(row["slot_kind"], []).append(row)
+    for kind, group in by_kind.items():
+        fallbacks = [r["fallback_kind"] for r in group]
+        if kind in fallbacks:
+            found.append(f"{kind}: falls back to itself")
+        if len(set(fallbacks)) != len(fallbacks):
+            found.append(f"{kind}: fallback listed twice")
+        if sorted(r["position"] for r in group) != list(range(1, len(group) + 1)):
+            found.append(f"{kind}: fallback positions are not 1..n")
+    return found
+
+
 def build(allow_renames=False):
     dashes = dashes_in_user_text()
     if dashes:
@@ -230,6 +251,10 @@ def build(allow_renames=False):
     if slots:
         sys.exit(f"Refusing to build: {len(slots)} problem(s) in slot_movements.json.\n"
                  + "\n".join(f"  {d}" for d in slots[:10]))
+    fallbacks = slot_fallback_problems()
+    if fallbacks:
+        sys.exit(f"Refusing to build: {len(fallbacks)} problem(s) in slot_fallbacks.json.\n"
+                 + "\n".join(f"  {d}" for d in fallbacks[:10]))
     if not SCHEMA_FILE.exists():
         sys.exit(f"schema not found: {SCHEMA_FILE}\nRun extract_to_source.py first.")
 

@@ -2755,6 +2755,96 @@
         }
       ],
       "def": "CREATE TABLE slot_movements (\n  exercise_id       INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,\n  slug              TEXT NOT NULL,            -- exercises.slug, checked by build_db.py\n  slot_kind         TEXT NOT NULL CHECK (slot_kind IN (\n                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',\n                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',\n                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',\n                      'calf','core','carry')),\n  -- lead: barbell-class lift that can open a session and be progressed for a\n  -- block. main: compound that can carry the slot when no lead fits.\n  -- accessory: isolation, or a light or bodyweight variation.\n  tier              TEXT NOT NULL CHECK (tier IN ('lead','main','accessory')),\n  min_experience    TEXT NOT NULL CHECK (min_experience IN ('beginner','intermediate','advanced')),\n  PRIMARY KEY (exercise_id, slot_kind)\n)"
+    },
+    {
+      "name": "slot_fallbacks",
+      "type": "table",
+      "columns": [
+        {
+          "name": "slot_kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "fallback_kind",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_slot_fallbacks_1",
+          "def": "PRIMARY KEY (slot_kind, position)",
+          "table": "slot_fallbacks",
+          "columns": [
+            "slot_kind",
+            "position"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "slot_kind",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (slot_kind)",
+          "table": "slot_fallbacks",
+          "columns": [
+            "slot_kind"
+          ]
+        },
+        {
+          "name": "position",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (position)",
+          "table": "slot_fallbacks",
+          "columns": [
+            "position"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_slot_fallbacks_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (slot_kind, position)",
+          "table": "slot_fallbacks",
+          "columns": [
+            "slot_kind",
+            "position"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (slot_kind IN ( 'squat','hinge','horizontal-push','incline-push','horizontal-pull', 'vertical-push','vertical-pull','single-leg','hamstring-isolation', 'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps', 'calf','core','carry'))",
+          "table": "slot_fallbacks",
+          "columns": [
+            "slot_kind"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (position \u003e= 1)",
+          "table": "slot_fallbacks",
+          "columns": [
+            "position"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (fallback_kind IN ( 'squat','hinge','horizontal-push','incline-push','horizontal-pull', 'vertical-push','vertical-pull','single-leg','hamstring-isolation', 'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps', 'calf','core','carry'))",
+          "table": "slot_fallbacks",
+          "columns": [
+            "fallback_kind"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE slot_fallbacks (\n  slot_kind         TEXT NOT NULL CHECK (slot_kind IN (\n                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',\n                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',\n                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',\n                      'calf','core','carry')),\n  position          INTEGER NOT NULL CHECK (position \u003e= 1),\n  fallback_kind     TEXT NOT NULL CHECK (fallback_kind IN (\n                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',\n                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',\n                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',\n                      'calf','core','carry')),\n  PRIMARY KEY (slot_kind, position)\n)"
     }
   ],
   "relations": [

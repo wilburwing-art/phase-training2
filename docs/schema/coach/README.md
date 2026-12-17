@@ -28,6 +28,7 @@ Bundled read-only exercise catalog, built by scripts/db/build_db.py from db/sour
 | [sport_recovery_profiles](sport_recovery_profiles.md)       | 7       |                                                                                                                                                      | table |
 | [sport_movements](sport_movements.md)                       | 14      | Season-aware movement pool. `sport` is a sport_categories slug with no FK.                                                                           | table |
 | [slot_movements](slot_movements.md)                         | 5       |                                                                                                                                                      | table |
+| [slot_fallbacks](slot_fallbacks.md)                         | 3       |                                                                                                                                                      | table |
 
 ## Relations
 
@@ -288,6 +289,11 @@ erDiagram
   TEXT slot_kind PK
   TEXT tier
   TEXT min_experience
+}
+"slot_fallbacks" {
+  TEXT slot_kind PK
+  INTEGER position PK
+  TEXT fallback_kind
 }
 ```
 

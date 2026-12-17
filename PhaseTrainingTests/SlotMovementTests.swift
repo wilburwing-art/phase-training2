@@ -43,6 +43,39 @@ final class SlotMovementTests: XCTestCase {
         }
     }
 
+    /// Every kind offers two movements, or names a fallback kind that does, on
+    /// the same equipment at the same experience.
+    func test_everyEquipmentCell_hasTwoOptionsOrAFallbackThatDoes() {
+        let gear: [(name: String, owned: Set<Equipment>)] = [
+            ("bodyweight", [.bodyweight]),
+            ("dumbbells and bench", [.dumbbells, .bench]),
+            ("bands", [.bands]),
+            ("full gym", [.fullGym]),
+        ]
+        let required = db.requiredEquipmentSlugs(forExerciseIds: Set(db.slotMovements().map(\.exerciseId)))
+        XCTAssertFalse(required.isEmpty)
+        for (name, owned) in gear {
+            let allowed = Equipment.allowedCoachDbSlugs(owned)
+            for experience in ExperienceLevel.allCases {
+                func options(_ kind: SlotKind) -> Int {
+                    db.slotMovements(kind).filter {
+                        $0.suits(experience)
+                            && (allowed.isEmpty || (required[$0.exerciseId] ?? []).isSubset(of: allowed))
+                    }.count
+                }
+                for kind in SlotKind.allCases where options(kind) < 2 {
+                    XCTAssertTrue(db.slotFallbacks(kind).contains { options($0) >= 2 },
+                                  "\(kind.rawValue) has \(options(kind)) for \(experience.rawValue) with \(name) and no fallback that fills it")
+                }
+            }
+        }
+    }
+
+    func test_fallbacksKeepTheirOrder() {
+        XCTAssertEqual(db.slotFallbacks(.biceps), [.verticalPull, .horizontalPull])
+        XCTAssertEqual(db.slotFallbacks(.horizontalPush), [])
+    }
+
     func test_noEliteMovementAndNoDrill() {
         let ids = Set(db.slotMovements().map(\.exerciseId))
         let difficulty = db.exerciseDifficulty(forIds: ids)

@@ -102,5 +102,31 @@ class SlotMovementTests(unittest.TestCase):
                                        for r in rows})
 
 
+class SlotFallbackTests(unittest.TestCase):
+
+    def problems(self, *rows):
+        tmp = Path(tempfile.mkdtemp())
+        keys = ("slot_kind", "position", "fallback_kind")
+        (tmp / "slot_fallbacks.json").write_text(json.dumps([dict(zip(keys, r)) for r in rows]))
+        return "\n".join(build_db.slot_fallback_problems(tmp))
+
+    def test_valid_rows_pass(self):
+        self.assertEqual(self.problems(("biceps", 1, "vertical-pull"), ("biceps", 2, "horizontal-pull")), "")
+
+    def test_bad_rows_are_reported(self):
+        self.assertIn("arms: unknown slot kind", self.problems(("biceps", 1, "arms")))
+        self.assertIn("falls back to itself", self.problems(("biceps", 1, "biceps")))
+        self.assertIn("listed twice", self.problems(("biceps", 1, "hinge"), ("biceps", 2, "hinge")))
+        self.assertIn("not 1..n", self.problems(("biceps", 2, "hinge")))
+
+    def test_shipped_source_is_clean_and_in_the_database(self):
+        self.assertEqual(build_db.slot_fallback_problems(), [])
+        rows = json.loads((build_db.SOURCE_DIR / "slot_fallbacks.json").read_text())
+        conn = sqlite3.connect(build_db.APP_DB)
+        stored = conn.execute("SELECT slot_kind, position, fallback_kind FROM slot_fallbacks").fetchall()
+        conn.close()
+        self.assertEqual(sorted(stored), sorted((r["slot_kind"], r["position"], r["fallback_kind"]) for r in rows))
+
+
 if __name__ == "__main__":
     unittest.main()

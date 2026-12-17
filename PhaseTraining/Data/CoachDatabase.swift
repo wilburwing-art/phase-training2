@@ -270,6 +270,7 @@ final class CoachDatabase {
     private var musclesCache: [Int: [(slug: String, role: String, label: String)]] = [:]
     private var sportMovementsCache: [String: [SportMovement]] = [:]
     private var slotMovementsCache: [SlotMovement]?
+    private var slotFallbacksCache: [SlotKind: [SlotKind]]?
     private var substitutesCache: [Int: [ExerciseSubstitute]] = [:]
     private var routineExercisesCache: [Int: [RoutineExercise]] = [:]
     private var exerciseCache: [Int: Exercise] = [:]
@@ -2040,6 +2041,30 @@ final class CoachDatabase {
 
     func slotMovements(_ kind: SlotKind) -> [SlotMovement] {
         slotMovements().filter { $0.kind == kind }
+    }
+
+    /// Kinds to try, in order, when a slot's own list is short for this user.
+    /// Empty for a kind the catalog fills on any common equipment.
+    func slotFallbacks(_ kind: SlotKind) -> [SlotKind] { withLock {
+        if let hit = slotFallbacksCache { return hit[kind] ?? [] }
+        let out = readSlotFallbacks()
+        if !out.isEmpty { slotFallbacksCache = out }
+        return out[kind] ?? []
+    } }
+
+    private func readSlotFallbacks() -> [SlotKind: [SlotKind]] {
+        guard let db else { return [:] }
+        let sql = "SELECT slot_kind, fallback_kind FROM slot_fallbacks ORDER BY slot_kind, position"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
+        defer { sqlite3_finalize(stmt) }
+        var out: [SlotKind: [SlotKind]] = [:]
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let kind = text(stmt, 0).flatMap(SlotKind.init(rawValue:)),
+                  let fallback = text(stmt, 1).flatMap(SlotKind.init(rawValue:)) else { continue }
+            out[kind, default: []].append(fallback)
+        }
+        return out
     }
 
     private func readSlotMovements() -> [SlotMovement] {
