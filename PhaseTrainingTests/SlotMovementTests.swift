@@ -71,6 +71,33 @@ final class SlotMovementTests: XCTestCase {
         }
     }
 
+    /// Each of these once reached someone without the machine, bar or bench
+    /// it needs, or was withheld from someone who had everything it needs.
+    func test_equipmentTags_matchWhatTheLiftNeeds() {
+        let ids: Set<Int> = [451, 543, 544, 930, 942, 947, 1126, 1160, 1161, 1162, 1165, 1167]
+        let required = db.requiredEquipmentSlugs(forExerciseIds: ids)
+        func offered(_ owned: Set<Equipment>) -> Set<Int> {
+            let allowed = Equipment.allowedCoachDbSlugs(owned)
+            return ids.filter { (required[$0] ?? []).isSubset(of: allowed) }
+        }
+        XCTAssertEqual(offered([.bodyweight]), [])
+        XCTAssertEqual(offered([.bench]), [])
+        XCTAssertEqual(offered([.dumbbells]), [1165])
+        XCTAssertEqual(offered([.dumbbells, .bench]), [543, 544, 1165])
+        XCTAssertEqual(offered([.kettlebell]), [1167])
+        XCTAssertEqual(offered([.kettlebell, .bench]), [1162, 1167])
+        XCTAssertEqual(offered([.barbell]), [1160])
+        XCTAssertEqual(offered([.barbell, .bench]), [1126, 1160])
+    }
+
+    func test_retaggedMovementsAreOnTheList() {
+        func ids(_ kind: SlotKind) -> Set<Int> { Set(db.slotMovements(kind).map(\.exerciseId)) }
+        XCTAssertTrue(ids(.horizontalPull).contains(930))
+        XCTAssertTrue(ids(.calf).contains(942))
+        XCTAssertTrue(ids(.biceps).contains(947))
+        XCTAssertTrue(ids(.singleLeg).isSuperset(of: [1160, 1162]))
+    }
+
     func test_fallbacksKeepTheirOrder() {
         XCTAssertEqual(db.slotFallbacks(.biceps), [.verticalPull, .horizontalPull])
         XCTAssertEqual(db.slotFallbacks(.horizontalPush), [])
