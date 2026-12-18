@@ -148,6 +148,9 @@ CAMERA_BY_SLUG = {
     "russian-twist": _TOP_DOWN,
     "cable-twist": _FRONT_CHEST,
     "dynamic-lock-off": _FRONT_CHEST,
+    # run 12 (2026-12-18): the side camera of jumping-landing drew both frames
+    # of the lateral bound as the same pose; the sideways travel reads from the front
+    "skater-jump": _FRONT_CHEST,
     "external-rotation": _FRONT_CHEST,
     "kitesurf-edge-drop": _FRONT_CHEST,
     "barbell-glute-bridge": _SIDE_FLOOR,

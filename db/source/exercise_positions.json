@@ -2926,8 +2926,8 @@
   },
   "skater-jump": {
     "status": "authored",
-    "start_position": "Standing on the right leg in a quarter squat, right knee bent over the foot, torso leaned slightly forward, left foot lifted and tucked behind the right ankle, left arm swung across the body, right arm back. Weight loaded on the right leg ready to push off sideways.",
-    "end_position": "Landed several feet to the left on the left leg in a quarter squat, left knee bent over the foot, torso leaned slightly forward, right leg swung behind and across the left ankle, toes off the floor, right arm swung across the body. Balanced on one leg."
+    "start_position": "Figure seen from the front, standing on the RIGHT side of the frame. Balanced on the right foot only in a quarter squat, right knee bent over the right foot, hips pushed back, torso leaned slightly forward. Left foot off the floor, tucked behind the right ankle. Left arm swung across in front of the hips toward the right, right arm swung out to the right. The whole body is loaded to push off toward the left side of the frame.",
+    "end_position": "Figure seen from the front, now on the LEFT side of the frame, a full body width left of where it started. Landed on the left foot only in a quarter squat, left knee bent over the left foot, hips pushed back, torso leaned slightly forward. Right foot off the floor, tucked behind the left ankle. Right arm swung across in front of the hips toward the left, left arm swung out to the left. A mirror image of the start pose: the standing leg has changed from right to left."
   },
   "lateral-step-up": {
     "status": "authored",
@@ -2972,7 +2972,7 @@
   "bulgarian-split-squat-jump": {
     "status": "authored",
     "start_position": "Bottom of a Bulgarian split squat: left foot laces-down on a knee-high bench behind, right foot flat on the floor about a stride in front, right knee bent to 90 degrees over the foot, left knee dropped toward the floor, torso upright, arms bent at the sides.",
-    "end_position": "Same left foot laces-down on the bench behind. Right leg driven straight so the right foot leaves the floor a few inches, right knee straight and toes pointed down, torso upright, arms driven up. Body in the air on the front leg, rear foot still on the bench."
+    "end_position": "Same left foot laces-down on the bench behind. The figure is airborne at the top of the jump: the right foot hangs in the air with the sole of the shoe clearly HIGHER than the bottom of the bench legs, about a hand's height above floor level, with empty space under the whole shoe. Right knee and hip fully straight, right ankle extended with the toes pointed down. Torso upright, both arms driven up overhead. The rear foot on the bench is the only contact; the front foot touches nothing."
   },
   "banded-terminal-knee-extension": {
     "status": "authored",
