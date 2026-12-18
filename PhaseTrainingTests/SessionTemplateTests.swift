@@ -200,6 +200,63 @@ final class SessionTemplateTests: XCTestCase {
         }
     }
 
+    // MARK: - Complement templates (item 2.3)
+
+    /// The complement demand each slot kind trains, for checking a template
+    /// against `ComplementFocus.demandWeights`.
+    private static let complementDemand: [SlotKind: Demand] = [
+        .horizontalPush: .upperPush, .inclinePush: .upperPush, .verticalPush: .upperPush, .lateralDelt: .upperPush,
+        .horizontalPull: .upperPull, .verticalPull: .upperPull, .rearDelt: .upperPull,
+        .biceps: .arms, .triceps: .arms,
+        .core: .core, .carry: .core,
+        .squat: .legStrength, .hinge: .legStrength, .singleLeg: .legStrength, .hamstringIsolation: .legStrength,
+        .quadIsolation: .legStrength, .glute: .legStrength, .calf: .legStrength,
+    ]
+
+    func test_everyComplementFocus_hasATemplateUnderItsTitle() throws {
+        for focus in ComplementFocus.allCases {
+            let t = try XCTUnwrap(db.sessionTemplate(id: focus.templateId), focus.rawValue)
+            XCTAssertEqual(t.name, focus.title, t.id)
+            XCTAssertEqual(t.objective, .general, t.id)
+            XCTAssertLessThanOrEqual(t.estimatedMinutes(t.requiredSlots), 30, "\(t.id) required slots")
+            XCTAssertLessThanOrEqual(t.estimatedMinutes(), 75, t.id)
+        }
+        XCTAssertEqual(ComplementFocus.upperBody.templateId, "complement-upper-body-general")
+        XCTAssertEqual(db.sessionTemplates().filter { $0.id.hasPrefix("complement-") }.count,
+                       ComplementFocus.allCases.count)
+    }
+
+    /// Leg slots only where the focus trains legs today (a `legStrength`
+    /// weight): a skier's complement day never turns into leg work.
+    func test_legSlots_onlyInFocusesThatTrainLegs() throws {
+        for focus in ComplementFocus.allCases {
+            let t = try XCTUnwrap(db.sessionTemplate(id: focus.templateId))
+            let hasLegs = t.slots.contains { Self.complementDemand[$0.kind] == .legStrength }
+            XCTAssertEqual(hasLegs, (focus.demandWeights[.legStrength] ?? 0) > 0, t.id)
+        }
+    }
+
+    /// Sets per demand follow the focus's weights: every weighted demand has a
+    /// slot, no other demand does, and a heavier weight gets more sets.
+    func test_complementSets_followTheFocusWeights() throws {
+        for focus in ComplementFocus.allCases {
+            let t = try XCTUnwrap(db.sessionTemplate(id: focus.templateId))
+            var sets: [Demand: Int] = [:]
+            for slot in t.slots {
+                let demand = try XCTUnwrap(Self.complementDemand[slot.kind], "\(t.id) \(slot.kind.rawValue)")
+                sets[demand, default: 0] += slot.sets
+            }
+            let weights = focus.demandWeights.filter { $0.value > 0 }
+            XCTAssertEqual(Set(sets.keys), Set(weights.keys), t.id)
+            for (a, wa) in weights {
+                for (b, wb) in weights where wa > wb {
+                    XCTAssertGreaterThan(sets[a] ?? 0, sets[b] ?? 0,
+                                         "\(t.id): \(a.rawValue) weighs more than \(b.rawValue) but has no more sets")
+                }
+            }
+        }
+    }
+
     func test_unknownId_isNil() {
         XCTAssertNil(db.sessionTemplate(id: "no-such-template"))
     }

@@ -56,3 +56,14 @@ extension SlotTier {
         }
     }
 }
+
+extension ComplementFocus {
+    /// The template a generated complement day is built from: one per focus,
+    /// general objective, named for the focus (`title`).
+    var templateId: String {
+        let kebab = rawValue.reduce(into: "") { out, ch in
+            out += ch.isUppercase ? "-\(ch.lowercased())" : String(ch)
+        }
+        return "complement-\(kebab)-general"
+    }
+}
