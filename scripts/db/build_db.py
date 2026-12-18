@@ -52,6 +52,8 @@ TABLES = [
     # Workout generator (vetted movements per session slot)
     "slot_movements",
     "slot_fallbacks",
+    "session_templates",
+    "session_template_slots",
     # Cross-domain
     "injury_sport_prevalence",
     # Routines
@@ -74,6 +76,7 @@ JSON_ARRAY_COLUMNS = {
     ("sport_movements", "allowed_variants"),
     ("routine_exercises", "reps_by_week"),
     ("routine_exercises", "sets_by_week"),
+    ("session_template_slots", "fallback_kinds"),
 }
 
 
@@ -240,6 +243,92 @@ def slot_fallback_problems(source_dir=None):
     return found
 
 
+TEMPLATE_OBJECTIVES = ["strength", "size", "general"]
+
+# Movement tiers each template slot tier may be filled from. Keep in step with
+# SlotTier.acceptedMovementTiers in PhaseTraining/Data/SessionTemplate.swift.
+# A lead slot takes a main movement too: no kind has a beginner lead for every
+# slot (vertical pull has none, single-leg and the isolation kinds no lead at all).
+ACCEPTED_MOVEMENT_TIERS = {
+    "lead": ["lead", "main"],
+    "main": ["lead", "main"],
+    "accessory": ["main", "accessory"],
+}
+
+# Order within a session: lead, then main, then accessory, with core and carry
+# last whatever their tier.
+TIER_RANK = {"lead": 0, "main": 1, "accessory": 2}
+LAST_KINDS = {"core", "carry"}
+
+
+def session_template_problems(source_dir=None):
+    source_dir = Path(source_dir or SOURCE_DIR)
+    templates = json.loads((source_dir / "session_templates.json").read_text())
+    slots = json.loads((source_dir / "session_template_slots.json").read_text())
+    movements = json.loads((source_dir / "slot_movements.json").read_text())
+    beginner_tiers = {}
+    for m in movements:
+        if m["min_experience"] == "beginner":
+            beginner_tiers.setdefault(m["slot_kind"], set()).add(m["tier"])
+
+    found, ids = [], set()
+    for t in templates:
+        if t["id"] in ids:
+            found.append(f"template {t['id']}: duplicate id")
+        ids.add(t["id"])
+        if t["objective"] not in TEMPLATE_OBJECTIVES:
+            found.append(f"template {t['id']}: unknown objective {t['objective']}")
+
+    by_template = {}
+    for s in slots:
+        label = f"template {s['template_id']} slot {s['position']}"
+        if s["template_id"] not in ids:
+            found.append(f"{label}: unknown template id")
+        by_template.setdefault(s["template_id"], []).append(s)
+        kind, tier, fallbacks = s["slot_kind"], s["tier"], s["fallback_kinds"]
+        if kind not in SLOT_KINDS:
+            found.append(f"{label}: unknown slot kind {kind}")
+        if tier not in TIER_RANK:
+            found.append(f"{label}: unknown tier {tier}")
+        for f in fallbacks:
+            if f not in SLOT_KINDS:
+                found.append(f"{label}: unknown fallback kind {f}")
+        if kind in fallbacks:
+            found.append(f"{label}: {kind} falls back to itself")
+        if len(set(fallbacks)) != len(fallbacks):
+            found.append(f"{label}: fallback listed twice")
+        if s["sets"] < 1:
+            found.append(f"{label}: sets {s['sets']} out of range")
+        if s["reps_min"] < 1 or s["reps_max"] < s["reps_min"]:
+            found.append(f"{label}: reps {s['reps_min']}-{s['reps_max']} out of range")
+        if s["rest_seconds"] < 0:
+            found.append(f"{label}: rest {s['rest_seconds']} out of range")
+        if not 5 <= s["rpe"] <= 10:
+            found.append(f"{label}: rpe {s['rpe']} out of range (5 to 10)")
+        if s["required"] not in (0, 1):
+            found.append(f"{label}: required is {s['required']}, not 0 or 1")
+        if kind in SLOT_KINDS and tier in ACCEPTED_MOVEMENT_TIERS \
+                and not beginner_tiers.get(kind, set()) & set(ACCEPTED_MOVEMENT_TIERS[tier]):
+            found.append(f"{label}: unfillable, no beginner {kind} movement at "
+                         f"{' or '.join(ACCEPTED_MOVEMENT_TIERS[tier])}")
+
+    for t in templates:
+        group = sorted(by_template.get(t["id"], []), key=lambda s: s["position"])
+        if not group:
+            found.append(f"template {t['id']}: no slots")
+            continue
+        if not any(s["required"] == 1 for s in group):
+            found.append(f"template {t['id']}: no required slot")
+        if [s["position"] for s in group] != list(range(1, len(group) + 1)):
+            found.append(f"template {t['id']}: positions {[s['position'] for s in group]} are not 1..n")
+        ranked = [(3 if s["slot_kind"] in LAST_KINDS else TIER_RANK.get(s["tier"], 0), s["position"])
+                  for s in group]
+        for (rank_a, pos_a), (rank_b, pos_b) in zip(ranked, ranked[1:]):
+            if rank_b < rank_a:
+                found.append(f"template {t['id']}: out of order, slot {pos_b} ranks before slot {pos_a}")
+    return found
+
+
 def build(allow_renames=False):
     dashes = dashes_in_user_text()
     if dashes:
@@ -270,6 +359,10 @@ def build(allow_renames=False):
     if fallbacks:
         sys.exit(f"Refusing to build: {len(fallbacks)} problem(s) in slot_fallbacks.json.\n"
                  + "\n".join(f"  {d}" for d in fallbacks[:10]))
+    templates = session_template_problems()
+    if templates:
+        sys.exit(f"Refusing to build: {len(templates)} problem(s) in the session templates.\n"
+                 + "\n".join(f"  {d}" for d in templates[:10]))
     if not SCHEMA_FILE.exists():
         sys.exit(f"schema not found: {SCHEMA_FILE}\nRun extract_to_source.py first.")
 

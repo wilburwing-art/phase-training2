@@ -2845,6 +2845,265 @@
         }
       ],
       "def": "CREATE TABLE slot_fallbacks (\n  slot_kind         TEXT NOT NULL CHECK (slot_kind IN (\n                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',\n                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',\n                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',\n                      'calf','core','carry')),\n  position          INTEGER NOT NULL CHECK (position \u003e= 1),\n  fallback_kind     TEXT NOT NULL CHECK (fallback_kind IN (\n                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',\n                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',\n                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',\n                      'calf','core','carry')),\n  PRIMARY KEY (slot_kind, position)\n)"
+    },
+    {
+      "name": "session_templates",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "objective",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_session_templates_1",
+          "def": "PRIMARY KEY (id)",
+          "table": "session_templates",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "session_templates",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_session_templates_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "session_templates",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (objective IN ('strength','size','general'))",
+          "table": "session_templates",
+          "columns": [
+            "objective"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE session_templates (\n  id                TEXT PRIMARY KEY,\n  name              TEXT NOT NULL,\n  objective         TEXT NOT NULL CHECK (objective IN ('strength','size','general'))\n)"
+    },
+    {
+      "name": "session_template_slots",
+      "type": "table",
+      "columns": [
+        {
+          "name": "template_id",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "slot_kind",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "tier",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "sets",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "reps_min",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "reps_max",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "rest_seconds",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "rpe",
+          "type": "REAL",
+          "nullable": false
+        },
+        {
+          "name": "required",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "fallback_kinds",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "'[]'"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_session_template_slots_template",
+          "def": "CREATE INDEX idx_session_template_slots_template ON session_template_slots(template_id)",
+          "table": "session_template_slots",
+          "columns": [
+            "template_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_session_template_slots_1",
+          "def": "PRIMARY KEY (template_id, position)",
+          "table": "session_template_slots",
+          "columns": [
+            "template_id",
+            "position"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "template_id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (template_id)",
+          "table": "session_template_slots",
+          "columns": [
+            "template_id"
+          ]
+        },
+        {
+          "name": "position",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (position)",
+          "table": "session_template_slots",
+          "columns": [
+            "position"
+          ]
+        },
+        {
+          "name": "- (Foreign key ID: 0)",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (template_id) REFERENCES session_templates (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE",
+          "table": "session_template_slots",
+          "referenced_table": "session_templates",
+          "columns": [
+            "template_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_session_template_slots_1",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (template_id, position)",
+          "table": "session_template_slots",
+          "columns": [
+            "template_id",
+            "position"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (position \u003e= 1)",
+          "table": "session_template_slots",
+          "columns": [
+            "position"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (slot_kind IN ( 'squat','hinge','horizontal-push','incline-push','horizontal-pull', 'vertical-push','vertical-pull','single-leg','hamstring-isolation', 'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps', 'calf','core','carry'))",
+          "table": "session_template_slots",
+          "columns": [
+            "slot_kind"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (tier IN ('lead','main','accessory'))",
+          "table": "session_template_slots",
+          "columns": [
+            "tier"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (sets \u003e= 1)",
+          "table": "session_template_slots",
+          "columns": [
+            "sets"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (reps_min \u003e= 1)",
+          "table": "session_template_slots",
+          "columns": [
+            "reps_min"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (reps_max \u003e= reps_min)",
+          "table": "session_template_slots",
+          "columns": [
+            "reps_min",
+            "reps_max"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (rest_seconds \u003e= 0)",
+          "table": "session_template_slots",
+          "columns": [
+            "rest_seconds"
+          ]
+        },
+        {
+          "name": "-",
+          "type": "CHECK",
+          "def": "CHECK (required IN (0,1))",
+          "table": "session_template_slots",
+          "columns": [
+            "required"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE session_template_slots (\n  template_id       TEXT NOT NULL REFERENCES session_templates(id) ON DELETE CASCADE,\n  position          INTEGER NOT NULL CHECK (position \u003e= 1),\n  slot_kind         TEXT NOT NULL CHECK (slot_kind IN (\n                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',\n                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',\n                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',\n                      'calf','core','carry')),\n  tier              TEXT NOT NULL CHECK (tier IN ('lead','main','accessory')),\n  sets              INTEGER NOT NULL CHECK (sets \u003e= 1),\n  reps_min          INTEGER NOT NULL CHECK (reps_min \u003e= 1),\n  reps_max          INTEGER NOT NULL CHECK (reps_max \u003e= reps_min),\n  rest_seconds      INTEGER NOT NULL CHECK (rest_seconds \u003e= 0),\n  rpe               REAL NOT NULL,\n  required          INTEGER NOT NULL CHECK (required IN (0,1)),\n  fallback_kinds    TEXT NOT NULL DEFAULT '[]',\n  PRIMARY KEY (template_id, position)\n)"
     }
   ],
   "relations": [
@@ -3159,6 +3418,19 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+    },
+    {
+      "table": "session_template_slots",
+      "columns": [
+        "template_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "session_templates",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (template_id) REFERENCES session_templates (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
     },
     {
       "table": "sport_movements",

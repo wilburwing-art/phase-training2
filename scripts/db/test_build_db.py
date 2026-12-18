@@ -158,6 +158,126 @@ class SlotFallbackTests(unittest.TestCase):
         self.assertEqual(sorted(stored), sorted((r["slot_kind"], r["position"], r["fallback_kind"]) for r in rows))
 
 
+class SessionTemplateTests(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.templates = [{"id": "t", "name": "T", "objective": "general"}]
+        self.slots = [
+            self.slot(1, "squat", "lead", required=1, fallbacks=["single-leg"]),
+            self.slot(2, "horizontal-push", "main"),
+            self.slot(3, "biceps", "accessory"),
+            self.slot(4, "core", "main"),
+        ]
+        self.movements = [
+            {"exercise_id": 1, "slug": "a", "slot_kind": "squat", "tier": "lead", "min_experience": "beginner"},
+            {"exercise_id": 2, "slug": "b", "slot_kind": "horizontal-push", "tier": "main", "min_experience": "beginner"},
+            {"exercise_id": 3, "slug": "c", "slot_kind": "biceps", "tier": "accessory", "min_experience": "beginner"},
+            {"exercise_id": 4, "slug": "d", "slot_kind": "core", "tier": "main", "min_experience": "beginner"},
+        ]
+
+    @staticmethod
+    def slot(position, kind, tier, required=0, fallbacks=None):
+        return {"template_id": "t", "position": position, "slot_kind": kind, "tier": tier,
+                "sets": 3, "reps_min": 8, "reps_max": 10, "rest_seconds": 90, "rpe": 7.5,
+                "required": required, "fallback_kinds": fallbacks or []}
+
+    def problems(self):
+        (self.tmp / "session_templates.json").write_text(json.dumps(self.templates))
+        (self.tmp / "session_template_slots.json").write_text(json.dumps(self.slots))
+        (self.tmp / "slot_movements.json").write_text(json.dumps(self.movements))
+        return "\n".join(build_db.session_template_problems(self.tmp))
+
+    def test_valid_fixture_passes(self):
+        self.assertEqual(self.problems(), "")
+
+    def test_template_problems_are_reported(self):
+        self.templates.append({"id": "t", "name": "Again", "objective": "power"})
+        self.templates.append({"id": "empty", "name": "E", "objective": "size"})
+        found = self.problems()
+        self.assertIn("template t: duplicate id", found)
+        self.assertIn("unknown objective power", found)
+        self.assertIn("template empty: no slots", found)
+
+    def test_unknown_kind_tier_and_template_are_reported(self):
+        self.slots[1]["slot_kind"] = "push"
+        self.slots[2]["tier"] = "finisher"
+        self.slots.append(dict(self.slot(1, "squat", "lead"), template_id="ghost"))
+        found = self.problems()
+        self.assertIn("slot 2: unknown slot kind push", found)
+        self.assertIn("slot 3: unknown tier finisher", found)
+        self.assertIn("template ghost slot 1: unknown template id", found)
+
+    def test_no_required_slot_is_reported(self):
+        self.slots[0]["required"] = 0
+        self.assertIn("template t: no required slot", self.problems())
+
+    def test_position_gap_is_reported(self):
+        self.slots[3]["position"] = 5
+        self.assertIn("positions [1, 2, 3, 5] are not 1..n", self.problems())
+
+    def test_out_of_order_names_template_and_both_positions(self):
+        self.slots[1]["tier"] = "accessory"
+        self.slots[2]["tier"] = "main"
+        self.movements[2]["tier"] = "main"
+        found = self.problems()
+        self.assertIn("template t: out of order, slot 3 ranks before slot 2", found)
+        self.assertEqual(found.count("out of order"), 1)
+
+    def test_core_and_carry_rank_last_whatever_their_tier(self):
+        self.slots[2], self.slots[3] = dict(self.slots[3], position=3), dict(self.slots[2], position=4)
+        self.assertIn("out of order, slot 4 ranks before slot 3", self.problems())
+
+    def test_lead_slot_with_only_accessory_movements_is_unfillable(self):
+        self.movements[0]["tier"] = "accessory"
+        self.assertIn("slot 1: unfillable, no beginner squat movement at lead or main", self.problems())
+
+    def test_lead_slot_passes_with_only_a_main_movement(self):
+        self.movements[0]["tier"] = "main"
+        self.assertEqual(self.problems(), "")
+
+    def test_movement_above_beginner_does_not_fill(self):
+        self.movements[1]["min_experience"] = "intermediate"
+        self.assertIn("slot 2: unfillable", self.problems())
+
+    def test_accessory_slot_does_not_take_a_lead(self):
+        self.movements[2]["tier"] = "lead"
+        self.assertIn("slot 3: unfillable", self.problems())
+
+    def test_fallback_problems_are_reported(self):
+        self.slots[0]["fallback_kinds"] = ["squat", "hinge", "hinge", "legs"]
+        found = self.problems()
+        self.assertIn("squat falls back to itself", found)
+        self.assertIn("fallback listed twice", found)
+        self.assertIn("unknown fallback kind legs", found)
+
+    def test_prescription_out_of_range_is_reported(self):
+        self.slots[0].update(sets=0, rest_seconds=-1, rpe=10.5)
+        self.slots[1].update(reps_min=10, reps_max=8)
+        self.slots[2].update(rpe=4.5)
+        found = self.problems()
+        for text in ("sets 0", "rest -1", "rpe 10.5", "reps 10-8", "rpe 4.5"):
+            self.assertIn(text, found)
+
+    def test_shipped_source_is_clean_and_in_the_database(self):
+        self.assertEqual(build_db.session_template_problems(), [])
+        source = build_db.SOURCE_DIR
+        templates = json.loads((source / "session_templates.json").read_text())
+        slots = json.loads((source / "session_template_slots.json").read_text())
+        self.assertGreater(len(templates), 0)
+        conn = sqlite3.connect(build_db.APP_DB)
+        stored_templates = conn.execute("SELECT id, name, objective FROM session_templates").fetchall()
+        stored_slots = conn.execute(
+            "SELECT template_id, position, slot_kind, tier, sets, reps_min, reps_max, rest_seconds,"
+            " rpe, required, fallback_kinds FROM session_template_slots").fetchall()
+        conn.close()
+        self.assertEqual(sorted(stored_templates), sorted((t["id"], t["name"], t["objective"]) for t in templates))
+        cols = ("template_id", "position", "slot_kind", "tier", "sets", "reps_min", "reps_max",
+                "rest_seconds", "rpe", "required")
+        self.assertEqual(sorted(r[:10] + (json.loads(r[10]),) for r in stored_slots),
+                         sorted(tuple(s[c] for c in cols) + (s["fallback_kinds"],) for s in slots))
+
+
 class SourceExportTests(unittest.TestCase):
 
     def export(self, root, db=None):

@@ -271,6 +271,7 @@ final class CoachDatabase {
     private var sportMovementsCache: [String: [SportMovement]] = [:]
     private var slotMovementsCache: [SlotMovement]?
     private var slotFallbacksCache: [SlotKind: [SlotKind]]?
+    private var sessionTemplatesCache: [SessionTemplate]?
     private var substitutesCache: [Int: [ExerciseSubstitute]] = [:]
     private var routineExercisesCache: [Int: [RoutineExercise]] = [:]
     private var exerciseCache: [Int: Exercise] = [:]
@@ -2063,6 +2064,62 @@ final class CoachDatabase {
             guard let kind = text(stmt, 0).flatMap(SlotKind.init(rawValue:)),
                   let fallback = text(stmt, 1).flatMap(SlotKind.init(rawValue:)) else { continue }
             out[kind, default: []].append(fallback)
+        }
+        return out
+    }
+
+    /// Every session template, ordered by id, slots by position. A template
+    /// or slot row with a token the app does not know is left out.
+    func sessionTemplates() -> [SessionTemplate] { withLock {
+        if let hit = sessionTemplatesCache { return hit }
+        let out = readSessionTemplates()
+        if !out.isEmpty { sessionTemplatesCache = out }
+        return out
+    } }
+
+    func sessionTemplate(id: String) -> SessionTemplate? {
+        sessionTemplates().first { $0.id == id }
+    }
+
+    private func readSessionTemplates() -> [SessionTemplate] {
+        guard let db else { return [] }
+        let slotSQL = """
+        SELECT template_id, position, slot_kind, tier, sets, reps_min, reps_max,
+               rest_seconds, rpe, required, fallback_kinds
+        FROM session_template_slots
+        ORDER BY template_id, position
+        """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, slotSQL, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        var slots: [String: [SessionTemplate.Slot]] = [:]
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let repsMin = Int(sqlite3_column_int64(stmt, 5))
+            let repsMax = Int(sqlite3_column_int64(stmt, 6))
+            guard let templateId = text(stmt, 0),
+                  let kind = text(stmt, 2).flatMap(SlotKind.init(rawValue:)),
+                  let tier = text(stmt, 3).flatMap(SlotTier.init(rawValue:)),
+                  repsMin <= repsMax,
+                  let tokens = text(stmt, 10).flatMap({ try? JSONDecoder().decode([String].self, from: Data($0.utf8)) })
+            else { continue }
+            let fallbacks = tokens.compactMap(SlotKind.init(rawValue:))
+            guard fallbacks.count == tokens.count else { continue }
+            slots[templateId, default: []].append(SessionTemplate.Slot(
+                position: Int(sqlite3_column_int64(stmt, 1)), kind: kind, tier: tier,
+                sets: Int(sqlite3_column_int64(stmt, 4)), reps: repsMin...repsMax,
+                restSeconds: Int(sqlite3_column_int64(stmt, 7)), rpe: sqlite3_column_double(stmt, 8),
+                isRequired: sqlite3_column_int64(stmt, 9) == 1, fallbackKinds: fallbacks))
+        }
+        sqlite3_finalize(stmt)
+
+        let templateSQL = "SELECT id, name, objective FROM session_templates ORDER BY id"
+        guard sqlite3_prepare_v2(db, templateSQL, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(stmt) }
+        var out: [SessionTemplate] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let id = text(stmt, 0), let name = text(stmt, 1),
+                  let objective = text(stmt, 2).flatMap(TemplateObjective.init(rawValue:))
+            else { continue }
+            out.append(SessionTemplate(id: id, name: name, objective: objective, slots: slots[id] ?? []))
         }
         return out
     }

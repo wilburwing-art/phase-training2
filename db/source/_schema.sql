@@ -379,3 +379,35 @@ CREATE TABLE slot_fallbacks (
 );
 
 CREATE INDEX idx_slot_movements_kind           ON slot_movements(slot_kind);
+
+-- A generated session's shape: an ordered list of slots, each with its role
+-- and prescription. build_db.py checks order and that each slot can be filled.
+CREATE TABLE session_templates (
+  id                TEXT PRIMARY KEY,
+  name              TEXT NOT NULL,
+  objective         TEXT NOT NULL CHECK (objective IN ('strength','size','general'))
+);
+
+-- tier is the slot's role. lead accepts lead and main movements, main accepts
+-- lead and main, accessory accepts main and accessory (build_db.py and
+-- SlotTier.acceptedMovementTiers). fallback_kinds is a JSON array of kinds.
+CREATE TABLE session_template_slots (
+  template_id       TEXT NOT NULL REFERENCES session_templates(id) ON DELETE CASCADE,
+  position          INTEGER NOT NULL CHECK (position >= 1),
+  slot_kind         TEXT NOT NULL CHECK (slot_kind IN (
+                      'squat','hinge','horizontal-push','incline-push','horizontal-pull',
+                      'vertical-push','vertical-pull','single-leg','hamstring-isolation',
+                      'quad-isolation','glute','lateral-delt','rear-delt','biceps','triceps',
+                      'calf','core','carry')),
+  tier              TEXT NOT NULL CHECK (tier IN ('lead','main','accessory')),
+  sets              INTEGER NOT NULL CHECK (sets >= 1),
+  reps_min          INTEGER NOT NULL CHECK (reps_min >= 1),
+  reps_max          INTEGER NOT NULL CHECK (reps_max >= reps_min),
+  rest_seconds      INTEGER NOT NULL CHECK (rest_seconds >= 0),
+  rpe               REAL NOT NULL,
+  required          INTEGER NOT NULL CHECK (required IN (0,1)),
+  fallback_kinds    TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY (template_id, position)
+);
+
+CREATE INDEX idx_session_template_slots_template ON session_template_slots(template_id);

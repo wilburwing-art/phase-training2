@@ -29,6 +29,8 @@ Bundled read-only exercise catalog, built by scripts/db/build_db.py from db/sour
 | [sport_movements](sport_movements.md)                       | 14      | Season-aware movement pool. `sport` is a sport_categories slug with no FK.                                                                           | table |
 | [slot_movements](slot_movements.md)                         | 5       |                                                                                                                                                      | table |
 | [slot_fallbacks](slot_fallbacks.md)                         | 3       |                                                                                                                                                      | table |
+| [session_templates](session_templates.md)                   | 3       |                                                                                                                                                      | table |
+| [session_template_slots](session_template_slots.md)         | 11      |                                                                                                                                                      | table |
 
 ## Relations
 
@@ -59,6 +61,7 @@ erDiagram
 "sport_recovery_profiles" |o--o| "sport_categories" : "FOREIGN KEY (sport_id) REFERENCES sport_categories (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "sport_movements" }o--|| "exercises" : "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "slot_movements" |o--|| "exercises" : "FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
+"session_template_slots" |o--|| "session_templates" : "FOREIGN KEY (template_id) REFERENCES session_templates (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE"
 "sport_movements" }o--|| "sport_categories" : "text join on slug, no FK (sport_movements.sport)"
 
 "common_injuries" {
@@ -294,6 +297,24 @@ erDiagram
   TEXT slot_kind PK
   INTEGER position PK
   TEXT fallback_kind
+}
+"session_templates" {
+  TEXT id PK
+  TEXT name
+  TEXT objective
+}
+"session_template_slots" {
+  TEXT template_id PK
+  INTEGER position PK
+  TEXT slot_kind
+  TEXT tier
+  INTEGER sets
+  INTEGER reps_min
+  INTEGER reps_max
+  INTEGER rest_seconds
+  REAL rpe
+  INTEGER required
+  TEXT fallback_kinds
 }
 ```
 
