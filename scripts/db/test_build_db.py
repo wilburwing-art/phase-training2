@@ -287,5 +287,31 @@ class BarTextTests(unittest.TestCase):
         self.assertEqual(problems, [])
 
 
+class StepTextTests(unittest.TestCase):
+    """Workout generator 1.24: a regression or progression names a different
+    movement, and the glute bridge's text stays in the bridge family."""
+
+    @staticmethod
+    def fold(text):
+        return re.sub(r"[\s\-]+", " ", (text or "").lower()).strip(" .")
+
+    def exercises(self):
+        rows = json.loads((build_db.SOURCE_DIR / "exercises.json").read_text())
+        self.assertGreater(len(rows), 600)
+        return rows
+
+    def test_no_step_names_its_own_exercise(self):
+        problems = [f"{row['name']} ({row['id']}) {field}: {row[field]}"
+                    for row in self.exercises()
+                    for field in ("regression", "progression")
+                    if self.fold(row.get(field)) == self.fold(row["name"])]
+        self.assertEqual(problems, [])
+
+    def test_glute_bridge_names_no_rdl(self):
+        bridge = next(row for row in self.exercises() if row["id"] == 1020)
+        for field in ("progression", "home_variation"):
+            self.assertNotRegex(bridge[field] or "", r"\bRDL\b|deadlift", field)
+
+
 if __name__ == "__main__":
     unittest.main()
