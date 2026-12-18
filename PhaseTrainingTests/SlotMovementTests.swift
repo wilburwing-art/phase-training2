@@ -130,6 +130,24 @@ final class SlotMovementTests: XCTestCase {
         }
     }
 
+    /// The cable wood chop has a band row on the core slot, so a bands-only
+    /// beginner is offered a chop and a cables-only beginner keeps 115.
+    func test_woodChop_reachesBandsOnlyAndCablesOnlyBeginners() throws {
+        let ids: Set<Int> = [115, 1227]
+        let required = db.requiredEquipmentSlugs(forExerciseIds: ids)
+        func offered(_ owned: Set<Equipment>) -> Set<Int> {
+            let allowed = Equipment.allowedCoachDbSlugs(owned)
+            return Set(db.slotMovements(.core).filter {
+                ids.contains($0.exerciseId) && $0.suits(.beginner)
+                    && (required[$0.exerciseId] ?? []).isSubset(of: allowed)
+            }.map(\.exerciseId))
+        }
+        XCTAssertEqual(offered([.bands]), [1227])
+        XCTAssertEqual(offered([.cableMachine]), [115])
+        let band = try XCTUnwrap(db.exercise(id: 1227))
+        XCTAssertTrue(band.cues.first?.contains("door anchor") == true, "1227 names no anchor first: \(band.cues)")
+    }
+
     func test_retaggedMovementsAreOnTheList() {
         func ids(_ kind: SlotKind) -> Set<Int> { Set(db.slotMovements(kind).map(\.exerciseId)) }
         XCTAssertTrue(ids(.horizontalPull).contains(930))

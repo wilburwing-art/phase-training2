@@ -189,6 +189,7 @@
   {"exercise_id": 63, "slug": "pallof-press", "slot_kind": "core", "tier": "accessory", "min_experience": "beginner"},
   {"exercise_id": 1226, "slug": "band-pallof-press", "slot_kind": "core", "tier": "accessory", "min_experience": "beginner"},
   {"exercise_id": 115, "slug": "cable-wood-chop", "slot_kind": "core", "tier": "accessory", "min_experience": "beginner"},
+  {"exercise_id": 1227, "slug": "band-wood-chop", "slot_kind": "core", "tier": "accessory", "min_experience": "beginner"},
   {"exercise_id": 975, "slug": "reverse-crunch", "slot_kind": "core", "tier": "accessory", "min_experience": "beginner"},
   {"exercise_id": 973, "slug": "cable-crunch", "slot_kind": "core", "tier": "accessory", "min_experience": "beginner"},
   {"exercise_id": 970, "slug": "russian-twist", "slot_kind": "core", "tier": "accessory", "min_experience": "beginner"},

@@ -9038,5 +9038,15 @@
     "exercise_id": 1226,
     "muscle_group_id": 52,
     "role": "primary"
+  },
+  {
+    "exercise_id": 1227,
+    "muscle_group_id": 51,
+    "role": "primary"
+  },
+  {
+    "exercise_id": 1227,
+    "muscle_group_id": 52,
+    "role": "primary"
   }
 ]

@@ -4013,5 +4013,10 @@
     "exercise_id": 1226,
     "equipment_id": 20,
     "is_required": 1
+  },
+  {
+    "exercise_id": 1227,
+    "equipment_id": 21,
+    "is_required": 1
   }
 ]
