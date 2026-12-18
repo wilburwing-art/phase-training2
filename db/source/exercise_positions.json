@@ -2878,5 +2878,15 @@
     "status": "authored",
     "start_position": "Lying supine. Both arms reaching straight up vertically toward the ceiling. Both hips and knees bent to 90 degrees, shins horizontal, knees stacked over hips. Lower back flat against the floor.",
     "end_position": "Right arm lowered overhead to just above the floor and left leg extended straight out to just above the floor. Left arm still vertical, right knee still stacked at 90 degrees. Lower back still flat on the floor with no arch, ribcage down."
+  },
+  "band-face-pull": {
+    "status": "authored",
+    "start_position": "Standing tall facing a door, feet hip width, a light resistance band anchored in the door at face height. Both arms extended straight forward at face height holding one band end in each hand, palms facing each other, thumbs pointing back toward the face. Band taut, shoulders relaxed forward, spine neutral.",
+    "end_position": "Band pulled toward the face until the hands are beside the ears, elbows high and wide at shoulder height, forearms angled up and back, the two band ends split apart around the head. Shoulder blades squeezed together, chest open. Torso upright and unmoved, feet unmoved."
+  },
+  "band-pallof-press": {
+    "status": "authored",
+    "start_position": "Standing facing forward with a resistance band anchored in a door at chest height directly to one side, feet shoulder width, knees softly bent. Both arms pressed straight out in front of the chest to full extension, elbows straight, hands clasped together around the band handle at sternum height on the body's midline. Band stretched taut sideways from the anchor to the hands. Hips and shoulders square to the front with no rotation toward the anchor, torso upright.",
+    "end_position": "Standing facing forward with a resistance band anchored in a door at chest height directly to one side, feet shoulder width, knees softly bent. Both arms pressed straight out in front of the chest to full extension, elbows straight, hands clasped together around the band handle at sternum height on the body's midline. Band stretched taut sideways from the anchor to the hands. Hips and shoulders square to the front with no rotation toward the anchor, torso upright."
   }
 }
