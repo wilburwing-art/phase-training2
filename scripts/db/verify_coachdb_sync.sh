@@ -27,13 +27,19 @@
 # It goes back when the content matches, or whenever it held uncommitted
 # changes. A clean file that turns out stale stays rebuilt, ready to commit.
 #
+# The rebuild is compared with the STAGED coach.db (the index), so a session
+# can run this guard before its commit: a source edit with its rebuilt database
+# staged passes, a source edit staged without the rebuild fails. In CI the index
+# equals HEAD, so the check there is unchanged. The rebuild reads db/source from
+# the working tree, so stage the source edits with the database.
+#
 # Fix when it fails:  python3 scripts/db/build_db.py  (then commit the result)
 # Reconcile a binary-only edit: python3 scripts/db/extract_to_source.py first.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 app_db=PhaseTraining/Resources/coach.db
-tmp_committed=$(mktemp)
+tmp_staged=$(mktemp)
 tmp_before=$(mktemp)
 cp "$app_db" "$tmp_before"
 was_clean=1
@@ -42,7 +48,7 @@ restore=$((1 - was_clean))
 
 cleanup() {
     if [ "$restore" -eq 1 ]; then cp "$tmp_before" "$app_db"; fi
-    rm -f "$tmp_committed" "$tmp_before"
+    rm -f "$tmp_staged" "$tmp_before"
 }
 trap cleanup EXIT
 
@@ -70,12 +76,12 @@ print(h.hexdigest())
 PY
 }
 
-git show HEAD:"$app_db" > "$tmp_committed"
-committed_digest=$(logical_digest "$tmp_committed")
+git show :"$app_db" > "$tmp_staged"
+staged_digest=$(logical_digest "$tmp_staged")
 rebuilt_digest=$(logical_digest "$app_db")
 
-if [ "$committed_digest" != "$rebuilt_digest" ]; then
-    echo "::error::coach.db content out of sync with db/source — rebuild from source and commit." >&2
+if [ "$staged_digest" != "$rebuilt_digest" ]; then
+    echo "::error::the staged coach.db is out of sync with db/source. Rebuild from source, then stage and commit both." >&2
     exit 1
 fi
 
