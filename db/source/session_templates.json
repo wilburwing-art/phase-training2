@@ -1,3 +1,23 @@
 [
-  {"id": "full-body-a-general", "name": "Full body A", "objective": "general"}
+  {"id": "full-body-a-general", "name": "Full body A", "objective": "general"},
+  {"id": "full-body-a-size", "name": "Full body A", "objective": "size"},
+  {"id": "full-body-a-strength", "name": "Full body A", "objective": "strength"},
+  {"id": "full-body-b-general", "name": "Full body B", "objective": "general"},
+  {"id": "full-body-b-size", "name": "Full body B", "objective": "size"},
+  {"id": "full-body-b-strength", "name": "Full body B", "objective": "strength"},
+  {"id": "full-body-c-general", "name": "Full body C", "objective": "general"},
+  {"id": "full-body-c-size", "name": "Full body C", "objective": "size"},
+  {"id": "full-body-c-strength", "name": "Full body C", "objective": "strength"},
+  {"id": "lower-a-general", "name": "Lower A", "objective": "general"},
+  {"id": "lower-a-size", "name": "Lower A", "objective": "size"},
+  {"id": "lower-a-strength", "name": "Lower A", "objective": "strength"},
+  {"id": "lower-b-general", "name": "Lower B", "objective": "general"},
+  {"id": "lower-b-size", "name": "Lower B", "objective": "size"},
+  {"id": "lower-b-strength", "name": "Lower B", "objective": "strength"},
+  {"id": "upper-a-general", "name": "Upper A", "objective": "general"},
+  {"id": "upper-a-size", "name": "Upper A", "objective": "size"},
+  {"id": "upper-a-strength", "name": "Upper A", "objective": "strength"},
+  {"id": "upper-b-general", "name": "Upper B", "objective": "general"},
+  {"id": "upper-b-size", "name": "Upper B", "objective": "size"},
+  {"id": "upper-b-strength", "name": "Upper B", "objective": "strength"}
 ]

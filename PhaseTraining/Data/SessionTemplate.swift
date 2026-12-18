@@ -27,7 +27,21 @@ struct SessionTemplate: Equatable {
         let rpe: Double
         let isRequired: Bool
         let fallbackKinds: [SlotKind]
+
+        /// Working time plus rest: 3 s a rep at the top of the range and 15 s
+        /// to set up, then the rest after each set, the last one included as
+        /// the change to the next slot. Warm-up sets are not counted.
+        var estimatedSeconds: Int {
+            sets * (3 * reps.upperBound + 15 + restSeconds)
+        }
     }
+
+    /// Minutes for `slots` (all of them by default), by `Slot.estimatedSeconds`.
+    func estimatedMinutes(_ slots: [Slot]? = nil) -> Double {
+        Double((slots ?? self.slots).reduce(0) { $0 + $1.estimatedSeconds }) / 60
+    }
+
+    var requiredSlots: [Slot] { slots.filter(\.isRequired) }
 }
 
 extension SlotTier {

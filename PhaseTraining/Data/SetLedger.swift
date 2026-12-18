@@ -92,21 +92,28 @@ struct SetLedger: Equatable {
     private mutating func add(_ count: Int, of movement: Movement?) {
         guard count > 0, let movement,
               movement.modality.map(Self.countedModalities.contains) ?? true else { return }
+        for (bucket, value) in Self.credit(of: movement) { muscleSets[bucket, default: 0] += value * Double(count) }
+        for group in PatternGroup.allCases where !group.patterns.isDisjoint(with: movement.patterns) {
+            patternSets[group, default: 0] += count
+        }
+    }
+
+    /// What one hard set of `movement` adds per bucket: 1 for a primary muscle,
+    /// `secondaryCredit` for a secondary one, the larger when a bucket holds
+    /// both. Modality is checked by the caller.
+    static func credit(of movement: Movement) -> [MuscleBucket: Double] {
         var credit: [MuscleBucket: Double] = [:]
         for muscle in movement.muscles {
             guard let bucket = MuscleBucket.bucket(forSlug: muscle.slug) else { continue }
             let value: Double
             switch muscle.role {
             case "primary":   value = 1
-            case "secondary": value = Self.secondaryCredit
+            case "secondary": value = secondaryCredit
             default:          continue
             }
             credit[bucket] = max(credit[bucket] ?? 0, value)
         }
-        for (bucket, value) in credit { muscleSets[bucket, default: 0] += value * Double(count) }
-        for group in PatternGroup.allCases where !group.patterns.isDisjoint(with: movement.patterns) {
-            patternSets[group, default: 0] += count
-        }
+        return credit
     }
 
     // MARK: - Hard set rules
