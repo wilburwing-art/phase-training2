@@ -312,6 +312,28 @@ class StepTextTests(unittest.TestCase):
         for field in ("progression", "home_variation"):
             self.assertNotRegex(bridge[field] or "", r"\bRDL\b|deadlift", field)
 
+    def test_bridge_and_kickback_rows_name_no_rdl(self):
+        """Workout generator 1.27: 1080 and 1021 kept the hinge template."""
+        problems = [f"{row['name']} ({row['id']}) {field}: {row[field]}"
+                    for row in self.exercises()
+                    if re.search(r"Bridge|Kickback", row["name"])
+                    for field in ("progression", "home_variation")
+                    if re.search(r"\bRDL\b|deadlift", row.get(field) or "", re.I)]
+        self.assertEqual(problems, [])
+
+    def test_flat_rows_name_no_pull_up_bar(self):
+        """Workout generator 1.27: 1018 and 1019 are done lying on the floor
+        and kept the hanging rows' text."""
+        text_fields = ("regression", "progression", "home_variation",
+                       "common_compensations", "time_efficient_variation")
+        problems = [f"{row['name']} ({row['id']}) {field}: {row[field]}"
+                    for row in self.exercises()
+                    if row["name"].startswith("Flat")
+                    for field in text_fields
+                    if re.search(r"pull[\s\-]?up bar|swinging|kipping|grip",
+                                 str(row.get(field) or ""), re.I)]
+        self.assertEqual(problems, [])
+
 
 if __name__ == "__main__":
     unittest.main()
