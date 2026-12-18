@@ -483,6 +483,13 @@
     "notes": "Light kettlebell swing is the only pre-event-safe hinge option."
   },
   {
+    "exercise_id": 59,
+    "substitute_id": 1170,
+    "context": "equipment_swap",
+    "similarity_score": 0.85,
+    "notes": "Same pull from the floor with a dumbbell at each side, so expect to use less weight."
+  },
+  {
     "exercise_id": 60,
     "substitute_id": 62,
     "context": "home_friendly",
@@ -1972,6 +1979,13 @@
     "context": "low_energy",
     "similarity_score": 0.6,
     "notes": "Kettlebell swing substitutes."
+  },
+  {
+    "exercise_id": 451,
+    "substitute_id": 1170,
+    "context": "equipment_swap",
+    "similarity_score": 0.88,
+    "notes": "Dumbbells at your sides keep the trap bar's neutral grip and centered load, so expect to use less weight."
   },
   {
     "exercise_id": 452,

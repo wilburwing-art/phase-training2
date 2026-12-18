@@ -20,6 +20,7 @@
   {"exercise_id": 59, "slug": "conventional-deadlift", "slot_kind": "hinge", "tier": "lead", "min_experience": "intermediate"},
   {"exercise_id": 917, "slug": "stiff-leg-deadlift", "slot_kind": "hinge", "tier": "main", "min_experience": "intermediate"},
   {"exercise_id": 1171, "slug": "dumbbell-romanian-deadlift", "slot_kind": "hinge", "tier": "main", "min_experience": "beginner"},
+  {"exercise_id": 1170, "slug": "dumbbell-deadlift", "slot_kind": "hinge", "tier": "main", "min_experience": "intermediate"},
   {"exercise_id": 108, "slug": "single-leg-rdl", "slot_kind": "hinge", "tier": "main", "min_experience": "beginner"},
   {"exercise_id": 1173, "slug": "smith-machine-romanian-deadlift", "slot_kind": "hinge", "tier": "main", "min_experience": "intermediate"},
   {"exercise_id": 1172, "slug": "cable-romanian-deadlift", "slot_kind": "hinge", "tier": "main", "min_experience": "intermediate"},

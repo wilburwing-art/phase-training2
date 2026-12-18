@@ -136,6 +136,7 @@ final class SlotMovementTests: XCTestCase {
         XCTAssertTrue(ids(.calf).contains(942))
         XCTAssertTrue(ids(.biceps).contains(947))
         XCTAssertTrue(ids(.singleLeg).isSuperset(of: [1160, 1162]))
+        XCTAssertTrue(ids(.hinge).contains(1170))
     }
 
     func test_fallbacksKeepTheirOrder() {

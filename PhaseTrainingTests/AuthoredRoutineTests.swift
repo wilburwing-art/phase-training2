@@ -1159,6 +1159,37 @@ final class AuthoredRoutineTests: XCTestCase {
         }
     }
 
+    /// A dumbbells-only intermediate gets the dumbbell deadlift for every
+    /// conventional and trap bar deadlift row (workout generator 1.20). Before
+    /// 1.20, 1170 was rated advanced and no row offered it, so these rows
+    /// dropped or fell to a kettlebell swing the user could not equip.
+    func testDumbbellOwnerGetsDumbbellDeadliftForBarbellAndTrapBarRows() {
+        let dumbbellDeadliftId = 1170
+        let db = CoachDatabase.shared
+        var memory = TrainingMemory()
+        memory.experience = .intermediate
+        memory.equipment = [.dumbbells]
+        let profile = DemographicProfile.from(memory)
+        var checked: [Int: Int] = [:]
+        for id in db.listRoutines().map(\.id) {
+            let rows = AuthoredRoutine.resolvedRows(forRoutineId: id, profile: profile,
+                                                    experience: .intermediate)
+            for lift in [Self.conventionalDeadliftId, Self.trapBarDeadliftId] {
+                guard let row = rows.first(where: { $0.row.exerciseId == lift }) else { continue }
+                checked[lift, default: 0] += 1
+                XCTAssertEqual(row.exerciseId, dumbbellDeadliftId,
+                               "routine \(id): \(lift) row served \(row.name)")
+            }
+            let named = Set(db.exercises(forRoutineId: id).map(\.exerciseId))
+            for lift in [Self.conventionalDeadliftId, Self.trapBarDeadliftId] where named.contains(lift) {
+                XCTAssertTrue(rows.contains { $0.row.exerciseId == lift },
+                              "routine \(id): \(lift) row was dropped")
+            }
+        }
+        XCTAssertGreaterThan(checked[Self.conventionalDeadliftId] ?? 0, 0, "no routine names 59")
+        XCTAssertGreaterThan(checked[Self.trapBarDeadliftId] ?? 0, 0, "no routine names 451")
+    }
+
     // MARK: - Rank by duration (11c 3.5)
 
     func testFittingKeepsRoutinesWithinToleranceOfTheClosest() {
