@@ -106,6 +106,18 @@ final class CoachDatabaseTests: XCTestCase {
                        ["chest stays on the pad", "pull elbows back", "squeeze the mid back"])
     }
 
+    // Workout generator 1.21: the Bulgarian split squat variants carried
+    // goblet squat text. Each one puts the rear foot on the bench.
+    func test_bulgarianSplitSquatVariants_mentionTheRearFoot() throws {
+        for id in [1160, 1161, 1162] {
+            let exercise = try XCTUnwrap(CoachDatabase.shared.exercise(id: id), "missing \(id)")
+            XCTAssertTrue(exercise.name.localizedCaseInsensitiveContains("Bulgarian Split Squat"), exercise.name)
+            let instructions = try XCTUnwrap(exercise.instructions, exercise.name)
+            XCTAssertTrue(instructions.localizedCaseInsensitiveContains("rear foot"),
+                          "\(exercise.name): \(instructions)")
+        }
+    }
+
     // Backlog 2026-11c 6.7
     func test_sportRecovery_and_prevalence_emptySlugSetReturnsEmpty() {
         XCTAssertTrue(CoachDatabase.shared.sportRecoveryProfiles(forSportSlugs: []).isEmpty)

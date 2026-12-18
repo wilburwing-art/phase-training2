@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import shutil
 import sqlite3
 import sys
@@ -228,6 +229,62 @@ class SourceExportTests(unittest.TestCase):
                               for r in json.loads((folder / f"{table}.json").read_text()))
             for table in build_db.TABLES:
                 self.assertEqual(rows(source, table), rows(build_db.SOURCE_DIR, table), table)
+
+
+class BarTextTests(unittest.TestCase):
+    """Workout generator 1.21: an exercise with no bar in its equipment never
+    tells the user to grip or hold the bar. Cable and pulldown attachments are
+    bars too, so those rows are exempt."""
+
+    HELD = [
+        re.compile(r"\b(grip|grips|gripping|hold|holds|holding)\s+the\s+bar\b", re.I),
+        re.compile(r"\bbar on (the )?back\b", re.I),
+        re.compile(r"\bbar (stays )?close\b", re.I),
+    ]
+    THE_BAR = re.compile(r"(\w+)?\s*\bthe bar\b", re.I)
+    PLACE_WORDS = {"over", "from", "under", "toward", "towards", "to", "above", "below", "past", "clears"}
+    EXEMPT = {"cable-machine", "cable-crossover", "lat-pulldown"}
+
+    def held_bar_phrases(self, text):
+        found = [m.group(0) for p in self.HELD for m in p.finditer(text)]
+        found += [m.group(0).strip() for m in self.THE_BAR.finditer(text)
+                  if (m.group(1) or "").lower() not in self.PLACE_WORDS]
+        return found
+
+    def bar_equipment(self, equipment):
+        return {e["id"] for e in equipment
+                if "bar" in e["name"].lower() or e["slug"] in {"smith-machine", "landmine"}}
+
+    def test_phrases_the_check_catches(self):
+        self.assertTrue(self.held_bar_phrases("Grip the bar shoulder-width."))
+        self.assertTrue(self.held_bar_phrases("Bar on back. Step back."))
+        self.assertTrue(self.held_bar_phrases("keeping the bar close to the legs"))
+        self.assertTrue(self.held_bar_phrases("Set the bar in a front rack."))
+        self.assertFalse(self.held_bar_phrases("Loop a band over the bar for assist."))
+        self.assertFalse(self.held_bar_phrases("Hold dumbbells at the sides."))
+
+    def test_no_bar_text_without_a_bar(self):
+        source = build_db.SOURCE_DIR
+        exercises = json.loads((source / "exercises.json").read_text())
+        equipment = json.loads((source / "equipment.json").read_text())
+        links = json.loads((source / "exercise_equipment.json").read_text())
+        slug = {e["id"]: e["slug"] for e in equipment}
+        bars = self.bar_equipment(equipment)
+        held = {}
+        for link in links:
+            held.setdefault(link["exercise_id"], set()).add(link["equipment_id"])
+        self.assertGreater(len(exercises), 600)
+        problems = []
+        for row in exercises:
+            ids = held.get(row["id"], set())
+            if ids & bars or {slug[i] for i in ids} & self.EXEMPT:
+                continue
+            text = " | ".join([row.get("description") or "", row.get("instructions") or "",
+                               *(row.get("cues") or [])])
+            phrases = self.held_bar_phrases(text)
+            if phrases:
+                problems.append(f"{row['name']} ({row['id']}): {phrases}")
+        self.assertEqual(problems, [])
 
 
 if __name__ == "__main__":
