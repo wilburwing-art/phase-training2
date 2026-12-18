@@ -191,6 +191,20 @@ final class CoachDatabaseTests: XCTestCase {
         XCTAssertGreaterThan(u.added[.dumbbells] ?? 0, u.added[.weightVest] ?? 0)
     }
 
+    /// Close-Grip Dumbbell Bench Press (1115) and Dumbbell Front Squat (1159)
+    /// required a squat rack, so a dumbbells-only user never got them
+    /// (workout generator 1.25).
+    func test_dumbbellLifts_fitDumbbellsAndAFlatBenchWithoutARack() throws {
+        let allowed = Equipment.bodyweightAlwaysAvailable.union(["dumbbells", "flat-bench"])
+        let required = CoachDatabase.shared.requiredEquipmentSlugs(forExerciseIds: [1115, 1159])
+        for id in [1115, 1159] {
+            let slugs = try XCTUnwrap(required[id], "exercise \(id) lost its equipment rows")
+            XCTAssertTrue(slugs.contains("dumbbells"), "exercise \(id) no longer needs dumbbells")
+            XCTAssertTrue(slugs.isSubset(of: allowed),
+                          "exercise \(id) needs \(slugs) beyond dumbbells and a flat bench")
+        }
+    }
+
     // MARK: - Dropped tables (6.9)
 
     func test_bundledCatalog_holdsNoExercisePhasesTable() throws {

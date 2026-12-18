@@ -3291,11 +3291,6 @@
   },
   {
     "exercise_id": 1112,
-    "equipment_id": 97,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1112,
     "equipment_id": 101,
     "is_required": 1
   },
@@ -3307,11 +3302,6 @@
   {
     "exercise_id": 1114,
     "equipment_id": 96,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1114,
-    "equipment_id": 97,
     "is_required": 1
   },
   {
@@ -3330,18 +3320,8 @@
     "is_required": 1
   },
   {
-    "exercise_id": 1115,
-    "equipment_id": 97,
-    "is_required": 1
-  },
-  {
     "exercise_id": 1116,
     "equipment_id": 95,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1116,
-    "equipment_id": 97,
     "is_required": 1
   },
   {
@@ -3616,11 +3596,6 @@
   },
   {
     "exercise_id": 1156,
-    "equipment_id": 97,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1156,
     "equipment_id": 101,
     "is_required": 1
   },
@@ -3631,22 +3606,12 @@
   },
   {
     "exercise_id": 1158,
-    "equipment_id": 97,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1158,
     "equipment_id": 101,
     "is_required": 1
   },
   {
     "exercise_id": 1159,
     "equipment_id": 11,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1159,
-    "equipment_id": 97,
     "is_required": 1
   },
   {
@@ -3692,11 +3657,6 @@
   {
     "exercise_id": 1165,
     "equipment_id": 11,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1166,
-    "equipment_id": 97,
     "is_required": 1
   },
   {
@@ -3787,11 +3747,6 @@
   {
     "exercise_id": 1178,
     "equipment_id": 11,
-    "is_required": 1
-  },
-  {
-    "exercise_id": 1179,
-    "equipment_id": 97,
     "is_required": 1
   },
   {
