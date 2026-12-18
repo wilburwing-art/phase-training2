@@ -33,7 +33,8 @@ import sys
 import traceback
 from pathlib import Path
 
-from prompts import BAKEOFF_EXERCISES, build_end_prompt, build_hold_prompt, build_start_prompt
+from prompts import (BAKEOFF_EXERCISES, build_end_prompt, build_hold_prompt, build_start_prompt,
+                     ground_line_for)
 from providers import PROVIDERS
 
 STYLES = ["line_art", "mannequin"]
@@ -316,7 +317,8 @@ def main():
         print(f"{n} pairs, {n_images} images total")
         for ex in exercises:
             kind = "hold " if ex.get("isometric") else "pair "
-            print(f"  {kind}{ex['id']:40s} {ex.get('movement_pattern') or '-':24s} {ex['equipment']}")
+            floor = "floor " if ground_line_for(ex) else "      "
+            print(f"  {kind}{floor}{ex['id']:40s} {ex.get('movement_pattern') or '-':24s} {ex['equipment']}")
         print("\n--- first start prompt (white background variant) ---")
         print(build_start_prompt(exercises[0], styles[0]))
         return

@@ -14,7 +14,7 @@ Hard constraints, apply to every image:
 - Androgynous adult build, neutral proportions, approximately 7.5 head heights tall.
 - Simple facial features only. No hair styling detail. Plain athletic
   shorts, no logos.
-- {background} No room, no gym, no floor, no cast shadow.
+- {background} {floor}
 - Equipment drawn accurately and in contact with the body where it should be.
   Nothing floating.
 - No text, no numbers, no arrows, no watermarks, no logos, no labels.
@@ -40,10 +40,28 @@ FRAMING_FOREARM = ("One forearm and hand only in frame, from the elbow to the fi
                    "nothing else of the body is drawn, even margin on all four sides.")
 
 
-def shared_constraints(transparent, framing=FRAMING_FULL):
+FLOOR_NONE = "No room, no gym, no floor, no cast shadow."
+# An airborne frame needs ground to clear. Without one, run 12 (2026-12-18)
+# drew the Bulgarian Split Squat Jump shoe below the bench base twice, so the
+# jump read as a foot resting on an invisible floor. Opt-in per slug.
+FLOOR_LINE = ("No room, no gym, no cast shadow. Draw one thin straight horizontal "
+              "ground line under the figure in the same black outline stroke, a "
+              "little wider than the figure and any equipment. Every foot or "
+              "equipment leg that touches the ground rests exactly on this line; "
+              "anything airborne has clear white space between it and the line. "
+              "Nothing else is drawn on or below the line.")
+GROUND_LINE_SLUGS = {"bulgarian-split-squat-jump"}
+
+
+def ground_line_for(exercise):
+    return exercise.get("id") in GROUND_LINE_SLUGS
+
+
+def shared_constraints(transparent, framing=FRAMING_FULL, ground_line=False):
     return SHARED_CONSTRAINTS.format(
         framing=framing,
-        background=BACKGROUND_TRANSPARENT if transparent else BACKGROUND_WHITE)
+        background=BACKGROUND_TRANSPARENT if transparent else BACKGROUND_WHITE,
+        floor=FLOOR_LINE if ground_line else FLOOR_NONE)
 
 
 STYLE_BIBLE = {
@@ -228,7 +246,7 @@ Primary working muscles: {exercise['primary_muscles']}.
 
 {STYLE_BIBLE[style]}
 
-{shared_constraints(transparent, framing_for(exercise))}
+{shared_constraints(transparent, framing_for(exercise), ground_line_for(exercise))}
 """
 
 
@@ -249,7 +267,7 @@ Primary working muscles: {exercise['primary_muscles']}.
 
 {STYLE_BIBLE[style]}
 
-{shared_constraints(transparent, framing_for(exercise))}
+{shared_constraints(transparent, framing_for(exercise), ground_line_for(exercise))}
 """
 
 
@@ -278,7 +296,7 @@ Primary working muscles: {exercise['primary_muscles']}.
 
 {STYLE_BIBLE[style]}
 
-{shared_constraints(transparent, framing_for(exercise))}
+{shared_constraints(transparent, framing_for(exercise), ground_line_for(exercise))}
 """
 
 
