@@ -2888,5 +2888,105 @@
     "status": "authored",
     "start_position": "Standing facing forward with a resistance band anchored in a door at chest height directly to one side, feet shoulder width, knees softly bent. Both arms pressed straight out in front of the chest to full extension, elbows straight, hands clasped together around the band handle at sternum height on the body's midline. Band stretched taut sideways from the anchor to the hands. Hips and shoulders square to the front with no rotation toward the anchor, torso upright.",
     "end_position": "Standing facing forward with a resistance band anchored in a door at chest height directly to one side, feet shoulder width, knees softly bent. Both arms pressed straight out in front of the chest to full extension, elbows straight, hands clasped together around the band handle at sternum height on the body's midline. Band stretched taut sideways from the anchor to the hands. Hips and shoulders square to the front with no rotation toward the anchor, torso upright."
+  },
+  "scissor-kick": {
+    "status": "authored",
+    "start_position": "Lying flat on the back on the floor, hands palms down under the hips, lower back pressed into the floor, head resting down. Both legs straight and together, lifted a few inches off the floor, heels hovering just above it.",
+    "end_position": "Same lying position, lower back still flat on the floor. Right leg straight and raised to about 45 degrees from the floor, left leg straight and still hovering a few inches above the floor, legs split apart like open scissors. Knees straight, toes pointed."
+  },
+  "decline-push-up": {
+    "status": "authored",
+    "start_position": "Top of a push-up with both feet on a knee-high bench behind: hands on the floor slightly wider than the shoulders, arms straight, body one straight line from the head through the hips to the heels, angled head-down from the bench to the hands. Toes resting on top of the bench.",
+    "end_position": "Same feet on the bench and same hand position. Elbows bent so the chest is just above the floor between the hands, elbows angled back about 45 degrees from the torso. Body still one straight line from head to heels with no sag at the hips and no pike."
+  },
+  "stability-ball-crunch": {
+    "status": "authored",
+    "start_position": "Lying back over a large stability ball with the ball under the lower back, feet flat on the floor hip width, knees bent to 90 degrees, thighs and torso level. Torso extended back over the curve of the ball, head and shoulders slightly below hip height, fingertips at the temples, elbows out wide.",
+    "end_position": "Same feet and same ball position under the lower back. Torso curled up so the shoulders lift and the upper back rounds forward off the ball, chest moved toward the hips, chin slightly tucked, fingertips still at the temples, elbows wide. Hips and feet unmoved."
+  },
+  "leg-pull-in": {
+    "status": "authored",
+    "start_position": "Sitting on the floor leaning back to about 45 degrees, supported on both hands placed behind the hips, fingers pointing forward, arms straight. Both legs straight and together, extended forward and lifted so the heels hover a few inches off the floor.",
+    "end_position": "Same seated lean on both hands. Both knees pulled in toward the chest, knees bent tight and feet still off the floor, torso leaned slightly forward to meet the knees. Body balanced on the buttocks and hands only."
+  },
+  "prone-alternating-arm-and-leg-raise": {
+    "status": "authored",
+    "start_position": "Lying face down on the floor, legs straight and hip width, both arms extended straight overhead on the floor, forehead resting on the floor. Right arm and left leg each lifted a few inches off the floor and held there, both straight, the other arm and other leg resting flat. Hips pressed into the floor, neck long.",
+    "end_position": "Lying face down on the floor, legs straight and hip width, both arms extended straight overhead on the floor, forehead resting on the floor. Right arm and left leg each lifted a few inches off the floor and held there, both straight, the other arm and other leg resting flat. Hips pressed into the floor, neck long."
+  },
+  "hip-airplane": {
+    "status": "authored",
+    "start_position": "Balanced on the right leg with the right knee softly bent, torso hinged forward at the hip until nearly horizontal, left leg straight and extended behind in line with the torso, arms out to the sides like wings. Hips square to the floor, both hip bones pointing down.",
+    "end_position": "Same right-leg stance and forward hinge, right knee still. Pelvis and torso rotated open to the left so the left hip and left arm turn up toward the ceiling and the chest faces to the left side. Left leg still extended behind, turned out with the hips. Standing foot flat."
+  },
+  "resisted-hip-internal-rotation-band": {
+    "status": "authored",
+    "start_position": "Sitting tall on the edge of a bench, both knees bent to 90 degrees, feet hanging, thighs parallel and level. A light resistance band looped around the right ankle and anchored low to the inside, toward the left. Right shin vertical, right foot directly under the right knee, band taut.",
+    "end_position": "Same seat and same thigh position, right thigh unmoved on the bench. Right foot swung out to the right side so the shin angles outward about 30 degrees from vertical, pivoting at the knee as the hip rotates inward, band stretched longer toward the left anchor. Torso upright, no lean."
+  },
+  "skater-jump": {
+    "status": "authored",
+    "start_position": "Standing on the right leg in a quarter squat, right knee bent over the foot, torso leaned slightly forward, left foot lifted and tucked behind the right ankle, left arm swung across the body, right arm back. Weight loaded on the right leg ready to push off sideways.",
+    "end_position": "Landed several feet to the left on the left leg in a quarter squat, left knee bent over the foot, torso leaned slightly forward, right leg swung behind and across the left ankle, toes off the floor, right arm swung across the body. Balanced on one leg."
+  },
+  "lateral-step-up": {
+    "status": "authored",
+    "start_position": "Standing side-on to a knee-high box with the box on the right. Right foot flat on top of the box, right knee bent about 90 degrees, left foot flat on the floor beside the box, torso upright, arms at the sides. Weight shifting onto the right foot.",
+    "end_position": "Standing tall on top of the box on the right leg with the right knee straight, left foot lifted off the floor and brought up beside the box, hovering next to the right foot. Torso upright, hips level, arms at the sides."
+  },
+  "single-leg-sit-to-stand": {
+    "status": "authored",
+    "start_position": "Seated on the front half of a chair, right foot flat on the floor under the right knee, left leg straight and lifted off the floor in front, torso leaned forward over the right foot, arms reaching forward at shoulder height.",
+    "end_position": "Standing up fully on the right leg in front of the chair, right knee straight, left leg still straight and lifted a few inches off the floor in front, torso upright, arms reaching forward at shoulder height for balance. Chair behind, untouched."
+  },
+  "copenhagen-plank-isometric": {
+    "status": "authored",
+    "start_position": "Side plank with the top leg on a flat bench: lying on the left side, left forearm on the floor with the elbow under the shoulder, right (top) foot and lower leg resting on top of the bench, left (bottom) leg tucked under the bench and lifted off the floor. Hips lifted so the body is one straight line from the head through the hips to the top foot. Right hand on the right hip. No hip sag, chest facing forward.",
+    "end_position": "Side plank with the top leg on a flat bench: lying on the left side, left forearm on the floor with the elbow under the shoulder, right (top) foot and lower leg resting on top of the bench, left (bottom) leg tucked under the bench and lifted off the floor. Hips lifted so the body is one straight line from the head through the hips to the top foot. Right hand on the right hip. No hip sag, chest facing forward."
+  },
+  "side-plank-with-leg-lift": {
+    "status": "authored",
+    "start_position": "Side plank on the right forearm: right elbow directly under the right shoulder, legs straight and stacked, left foot on top of the right, hips lifted so the body forms one straight line from the head through the hip to the ankles. Left hand on the left hip, chest facing forward.",
+    "end_position": "Same side plank on the right forearm with the hips still high and in line. Left leg raised straight up toward the ceiling, about 45 degrees apart from the right leg, knee straight, toes pointing forward. Right leg and forearm unmoved, no hip drop."
+  },
+  "single-leg-balance-with-3-way-reach": {
+    "status": "authored",
+    "start_position": "Balanced on the right leg with the right knee softly bent, torso upright, hands on the hips. Left leg extended straight out in front with the left toes lightly tapping the floor about a stride ahead. Hips level, standing foot flat.",
+    "end_position": "Balanced on the right leg with the right knee softly bent, torso upright, hands on the hips. Left leg extended straight out in front with the left toes lightly tapping the floor about a stride ahead. Hips level, standing foot flat."
+  },
+  "crossover-hop-double-leg": {
+    "status": "authored",
+    "start_position": "Standing with feet together just to the left of a straight line on the floor, knees and hips slightly bent, weight on the balls of the feet, arms bent at the sides. Line running front to back beside the right foot.",
+    "end_position": "Both feet together in the air just above the line, mid-hop sideways to the right, knees slightly bent, toes pointed down, arms bent at the sides. Body upright, feet lifted only a few inches off the floor."
+  },
+  "squat-jump-with-rotation": {
+    "status": "authored",
+    "start_position": "Bottom of a squat facing forward: feet shoulder width, knees and hips bent with thighs near parallel to the floor, torso leaned slightly forward, arms swung back behind the hips. Heels flat.",
+    "end_position": "In the air at the top of the jump, legs straight and together, toes pointed down, body rotated a quarter turn so it now faces to the side, arms swung up overhead. Feet well clear of the floor."
+  },
+  "lateral-depth-drop-with-rebound": {
+    "status": "authored",
+    "start_position": "Standing side-on on top of a low box about shin height, feet hip width, the drop to the floor on the right. Right foot lifted slightly and stepping out past the edge of the box, arms at the sides, torso upright.",
+    "end_position": "Landed on the floor beside the box on both feet in a quarter squat, knees bent over the toes, hips back, arms swung back, already loading to jump up and sideways away from the box. Box to the left."
+  },
+  "bulgarian-split-squat-jump": {
+    "status": "authored",
+    "start_position": "Bottom of a Bulgarian split squat: left foot laces-down on a knee-high bench behind, right foot flat on the floor about a stride in front, right knee bent to 90 degrees over the foot, left knee dropped toward the floor, torso upright, arms bent at the sides.",
+    "end_position": "Same left foot laces-down on the bench behind. Right leg driven straight so the right foot leaves the floor a few inches, right knee straight and toes pointed down, torso upright, arms driven up. Body in the air on the front leg, rear foot still on the bench."
+  },
+  "banded-terminal-knee-extension": {
+    "status": "authored",
+    "start_position": "Standing facing a band anchor at knee height, a resistance band looped behind the right knee and stretched taut toward the anchor. Right knee pulled forward into a slight bend by the band, right heel flat, left foot a half step back resting on the toes. Torso upright, hands on the hips.",
+    "end_position": "Same stance and same band. Right knee pressed back to fully straight against the band, right thigh muscle tight, band stretched slightly longer. Torso upright, hips level, left foot still resting on the toes behind."
+  },
+  "single-leg-rotational-box-jump": {
+    "status": "authored",
+    "start_position": "Standing on the right leg beside a low box, box on the right side, right knee and hip bent in a quarter squat, left foot lifted behind, arms swung back. Facing forward, box to the side.",
+    "end_position": "Landed on top of the box on the right leg in a quarter squat, body turned a quarter turn to the right so it now faces the length of the box, right knee bent over the foot, left foot lifted, arms forward for balance."
+  },
+  "band-wood-chop": {
+    "status": "authored",
+    "start_position": "Standing side-on to a door with a resistance band anchored at the top of the door to the left, feet wider than shoulders, knees soft. Both arms straight and reaching up and to the left toward the anchor, hands together holding the band above the left shoulder, torso rotated toward the anchor, band taut.",
+    "end_position": "Same stance. Arms still straight, hands together pulled diagonally down and across the body to outside the right knee, torso rotated to the right, hips turned with it, right knee bent slightly more, band stretched from the high anchor to the hands."
   }
 }
