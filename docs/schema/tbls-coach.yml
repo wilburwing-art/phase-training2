@@ -27,6 +27,14 @@ comments:
     tableComment: The catalog. Ids are pinned in db/source/exercises.json and copied into user.db and UserDefaults, so an id change repoints saved routines and plans.
   - table: sport_movements
     tableComment: Season-aware movement pool. `sport` is a sport_categories slug with no FK.
+  - table: slot_movements
+    tableComment: Movements vetted for each slot of a generated session. Hand-curated, so an exercise absent here is never picked for a slot whatever its tags say. `slug` repeats exercises.slug and build_db.py checks it.
+  - table: slot_fallbacks
+    tableComment: Where a slot goes when equipment and experience leave it short. The generator tries position 1, then 2. Written only for kinds the catalog cannot fill for bodyweight, dumbbells plus bench, bands or a full gym.
+  - table: session_templates
+    tableComment: A generated session's shape, one row per template. Its ordered slots live in session_template_slots.
+  - table: session_template_slots
+    tableComment: One slot of a session template with its role (tier) and prescription. lead and main slots accept lead and main movements, accessory slots accept main and accessory. `fallback_kinds` is a JSON array of slot kinds. build_db.py checks order and that each slot can be filled.
   - table: sport_categories
     columnComments:
       unsupported_reason: NULL means in scope for plan generation.

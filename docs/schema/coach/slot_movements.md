@@ -2,6 +2,8 @@
 
 ## Description
 
+Movements vetted for each slot of a generated session. Hand-curated, so an exercise absent here is never picked for a slot whatever its tags say. `slug` repeats exercises.slug and build_db.py checks it.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

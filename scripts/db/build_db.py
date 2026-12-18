@@ -6,7 +6,7 @@ db/source/, run this script, commit both the JSON diff AND the regenerated
 coach.db. Pure Python stdlib — no third-party deps so it runs anywhere with
 Python 3.
 
-Order matters for the 14 tables we kept. Parents go in first (lookup tables),
+Order matters for the tables in TABLES. Parents go in first (lookup tables),
 relations after. Foreign keys aren't enforced at runtime by the iOS app but
 we still respect the dependency order for cleanliness.
 

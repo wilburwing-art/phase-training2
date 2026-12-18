@@ -2,6 +2,8 @@
 
 ## Description
 
+A generated session's shape, one row per template. Its ordered slots live in session_template_slots.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

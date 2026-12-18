@@ -2638,6 +2638,7 @@
     {
       "name": "slot_movements",
       "type": "table",
+      "comment": "Movements vetted for each slot of a generated session. Hand-curated, so an exercise absent here is never picked for a slot whatever its tags say. `slug` repeats exercises.slug and build_db.py checks it.",
       "columns": [
         {
           "name": "exercise_id",
@@ -2759,6 +2760,7 @@
     {
       "name": "slot_fallbacks",
       "type": "table",
+      "comment": "Where a slot goes when equipment and experience leave it short. The generator tries position 1, then 2. Written only for kinds the catalog cannot fill for bodyweight, dumbbells plus bench, bands or a full gym.",
       "columns": [
         {
           "name": "slot_kind",
@@ -2849,6 +2851,7 @@
     {
       "name": "session_templates",
       "type": "table",
+      "comment": "A generated session's shape, one row per template. Its ordered slots live in session_template_slots.",
       "columns": [
         {
           "name": "id",
@@ -2910,6 +2913,7 @@
     {
       "name": "session_template_slots",
       "type": "table",
+      "comment": "One slot of a session template with its role (tier) and prescription. lead and main slots accept lead and main movements, accessory slots accept main and accessory. `fallback_kinds` is a JSON array of slot kinds. build_db.py checks order and that each slot can be filled.",
       "columns": [
         {
           "name": "template_id",

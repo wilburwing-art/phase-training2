@@ -2,6 +2,8 @@
 
 ## Description
 
+Where a slot goes when equipment and experience leave it short. The generator tries position 1, then 2. Written only for kinds the catalog cannot fill for bodyweight, dumbbells plus bench, bands or a full gym.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 

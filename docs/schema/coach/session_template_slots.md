@@ -2,6 +2,8 @@
 
 ## Description
 
+One slot of a session template with its role (tier) and prescription. lead and main slots accept lead and main movements, accessory slots accept main and accessory. `fallback_kinds` is a JSON array of slot kinds. build_db.py checks order and that each slot can be filled.
+
 <details>
 <summary><strong>Table Definition</strong></summary>
 
