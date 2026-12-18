@@ -50,7 +50,9 @@ FLOOR_LINE = ("No room, no gym, no cast shadow. Draw one thin straight horizonta
               "equipment leg that touches the ground rests exactly on this line; "
               "anything airborne has clear white space between it and the line. "
               "Nothing else is drawn on or below the line.")
-GROUND_LINE_SLUGS = {"bulgarian-split-squat-jump"}
+# 1.30 (2026-12-18): five vertical jumps whose end frame read as tiptoe.
+GROUND_LINE_SLUGS = {"bulgarian-split-squat-jump", "squat-jump-cmj", "depth-jump",
+                     "drop-to-vertical", "jump-squat", "squat-jump-with-rotation"}
 
 
 def ground_line_for(exercise):

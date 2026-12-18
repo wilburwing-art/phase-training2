@@ -307,7 +307,7 @@
   "drop-to-vertical": {
     "status": "authored",
     "start_position": "Standing tall on top of a low plyo box, about shin height, feet hip width, knees straight, arms at the sides. The leading foot has just stepped forward off the edge, the trailing foot still on the box, the figure beginning to drop.",
-    "end_position": "In the air above the floor in front of the box at the top of a vertical jump: body fully extended in one straight line, hips and knees straight, ankles pointed, both arms reaching straight overhead. Feet well clear of the floor. The box is behind and below."
+    "end_position": "Airborne in front of the shin-high plyo box at the top of a vertical jump: body fully extended in one straight vertical line, hips and knees straight, ankles extended with the toes pointed down, both arms reaching straight overhead. Both shoes are clearly HIGHER than the top of the box, with empty white space under both whole shoes all the way down to the ground line. The box stands on the ground line behind the figure, its top level below the feet. Only the box touches the ground line."
   },
   "dumbbell-floor-press": {
     "status": "authored",
@@ -562,7 +562,7 @@
   "squat-jump-cmj": {
     "status": "authored",
     "start_position": "Loaded in a quarter squat ready to jump: feet hip width, knees bent about 45 degrees, hips pushed back, torso leaning forward about 30 degrees with a straight spine, both arms swung straight back behind the hips, eyes forward.",
-    "end_position": "In the air at the top of the vertical jump: body fully extended in one straight line, hips and knees straight, ankles pointed, both arms reaching straight overhead, feet well clear of the floor beneath."
+    "end_position": "Airborne at the top of the vertical jump: body fully extended in one straight vertical line, hips and knees straight, ankles extended with the toes pointed down, both arms reaching straight overhead. Both shoes hang in the air clearly ABOVE the ground line, the toes about a shin's length above it, with empty white space under both whole shoes. Nothing touches the ground line."
   },
   "stair-walk-down-poles": {
     "status": "authored",
@@ -997,7 +997,7 @@
   "depth-jump": {
     "status": "authored",
     "start_position": "Standing tall on top of a knee-high plyo box, feet hip width, knees straight, arms at the sides. The leading foot has just stepped forward off the edge, the trailing foot still on the box, the figure beginning to drop.",
-    "end_position": "In the air above the floor in front of the box at the top of a vertical jump: body fully extended in one straight line, hips and knees straight, ankles pointed, both arms reaching straight overhead, feet well clear of the floor. The box is behind and below."
+    "end_position": "Airborne in front of the knee-high plyo box at the top of a vertical jump: body fully extended in one straight vertical line, hips and knees straight, ankles extended with the toes pointed down, both arms reaching straight overhead. Both shoes are clearly HIGHER than the top of the box, with empty white space under both whole shoes all the way down to the ground line. The box stands on the ground line behind the figure, its top level below the feet. Only the box touches the ground line."
   },
   "close-grip-push-up": {
     "status": "authored",
@@ -2517,7 +2517,7 @@
   "jump-squat": {
     "status": "authored",
     "start_position": "Loaded quarter squat: feet shoulder width, knees bent about 45 degrees, hips back, torso leaning forward about 30 degrees with a flat back, both arms swung back behind the hips.",
-    "end_position": "Mid-air at the top of the jump: body fully extended in one straight vertical line, feet off the floor with the toes pointed down, knees and hips straight, both arms swung up overhead."
+    "end_position": "Airborne at the top of the jump: body fully extended in one straight vertical line, knees and hips straight, ankles extended with the toes pointed down, both arms swung up overhead. Both shoes hang in the air clearly ABOVE the ground line, the toes about a shin's length above it, with empty white space under both whole shoes. Nothing touches the ground line."
   },
   "jumping-jack": {
     "status": "authored",
@@ -2962,7 +2962,7 @@
   "squat-jump-with-rotation": {
     "status": "authored",
     "start_position": "Bottom of a squat facing forward: feet shoulder width, knees and hips bent with thighs near parallel to the floor, torso leaned slightly forward, arms swung back behind the hips. Heels flat.",
-    "end_position": "In the air at the top of the jump, legs straight and together, toes pointed down, body rotated a quarter turn so it now faces to the side, arms swung up overhead. Feet well clear of the floor."
+    "end_position": "Airborne at the top of the jump, legs straight and together, ankles extended with the toes pointed down, body rotated a quarter turn so it now faces to the side, arms swung up overhead. Both shoes hang in the air clearly ABOVE the ground line, the toes about a shin's length above it, with empty white space under both whole shoes. Nothing touches the ground line."
   },
   "lateral-depth-drop-with-rebound": {
     "status": "authored",
