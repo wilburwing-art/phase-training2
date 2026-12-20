@@ -553,4 +553,158 @@ final class LoadRuleAgreementTests: XCTestCase {
         XCTAssertEqual(ProgressionSuggestion.askedReps(targetReps: 5, repBand: band, prevSets: sets,
                                                        unit: "lbs", previous: nil, adjustment: .neutral), 10)
     }
+
+    // MARK: - Today tile and Log share one last-session lookup
+
+    private func tileStore() -> SessionStore {
+        SessionStore(defaults: UserDefaults(suiteName: "tile-\(UUID().uuidString)")!,
+                     userDB: UserDatabase(path: ":memory:"))
+    }
+
+    private func loggedRow(_ ex: Exercise, rowId: String, weights: [Double], reps: [Int], asked: Int,
+                           done: Bool = true, warmUp: Bool = false) -> LoggedExercise {
+        var sets = zip(weights, reps).enumerated().map { i, wr in
+            LoggedSet(num: i + 1, weight: LoadRule.format(wr.0), reps: "\(wr.1)", rpe: "", done: done)
+        }
+        if warmUp {
+            sets.insert(LoggedSet(num: 0, weight: "45", reps: "10", rpe: "", done: done, setType: .warmup), at: 0)
+        }
+        return LoggedExercise(id: rowId, name: ex.name, type: nil, unit: "lbs", targetSets: 3, targetReps: asked,
+                              rest: 120, sets: sets, prevSets: [])
+    }
+
+    private func savedWith(_ row: LoggedExercise, template: String, daysAgo: Double) -> SavedSession {
+        let start = Date().addingTimeInterval(-daysAgo * 86_400)
+        return SavedSession(templateId: template, name: "n", category: "c", startTime: start,
+                            exercises: [row], feel: nil, note: nil,
+                            endTime: start.addingTimeInterval(3_600), duration: 3_600)
+    }
+
+    private func todayTemplate(_ ex: Exercise, rowId: String, targetReps: Int, band: ClosedRange<Int>?) -> WorkoutTemplate {
+        WorkoutTemplate(id: "today", name: "Today", category: "lift", exercises: [
+            ExerciseTemplate(id: rowId, name: ex.name, type: nil, unit: "lbs", targetSets: 3,
+                             targetReps: targetReps, rest: 120, repBand: band)
+        ])
+    }
+
+    /// What the tile shows, what Log prefills and what its pill says.
+    private func tileAndLog(_ store: SessionStore, _ tmpl: WorkoutTemplate)
+        -> (tileLoad: String?, tileReps: Int, prefill: [String], logReps: Int, pill: String?) {
+        let row = tmpl.exercises[0]
+        let reps = TodayScreen.askedReps(for: row, templateId: tmpl.id, store: store)
+        let load = TodayScreen.loadText(for: row, templateId: tmpl.id, asked: reps, store: store)
+        let logged = store.createSession(from: tmpl).exercises[0]
+        let pill = ProgressionSuggestion.suggest(
+            prevSets: logged.prevSets, targetReps: logged.targetReps, exerciseName: logged.name,
+            unit: logged.unit, profile: store.historyProfile.profile(forExerciseNamed: logged.name),
+            previous: store.previousSession(forExerciseNamed: logged.name, prevSets: logged.prevSets),
+            repBand: logged.repBand)
+        return (load, reps, logged.sets.map(\.weight), logged.targetReps, pill?.suggestedWeightString)
+    }
+
+    /// 185x8 maps to 175.8 at 10 reps. Two reps short steps down to 165; with
+    /// no last session the same estimate steps up to 180.
+    func test_tile_workoutReshuffled_agreesWithLog_plainRow() throws {
+        let ex = try exercise(Lift.squat.catalogId)
+        let store = tileStore()
+        store.saveAll([
+            savedWith(loggedRow(ex, rowId: "other", weights: [185, 185, 185], reps: [8, 8, 8], asked: 10),
+                      template: "old", daysAgo: 3),
+        ])
+        let tmpl = todayTemplate(ex, rowId: "r", targetReps: 10, band: nil)
+        let never = ProgressionSuggestion.suggest(
+            prevSets: [], targetReps: 10, exerciseName: ex.name, unit: "lbs",
+            profile: store.historyProfile.profile(forExerciseNamed: ex.name))
+        let got = tileAndLog(store, tmpl)
+        XCTAssertEqual(never?.suggestedWeightString, "180", "the never-logged path must give another load")
+        XCTAssertEqual(got.tileLoad, "165 lbs · −20")
+        XCTAssertEqual(got.tileReps, 10)
+        XCTAssertEqual(got.logReps, 10)
+        XCTAssertEqual(got.prefill.last, "185")
+        XCTAssertEqual(got.pill, "165")
+    }
+
+    func test_tile_workoutReshuffled_agreesWithLog_bandRow() throws {
+        let ex = try exercise(Lift.bench.catalogId)
+        let store = tileStore()
+        store.saveAll([
+            savedWith(loggedRow(ex, rowId: "e", weights: [225, 225, 225], reps: [5, 5, 5], asked: 5),
+                      template: "older", daysAgo: 60),
+            savedWith(loggedRow(ex, rowId: "other", weights: [185, 185, 185], reps: [10, 10, 9], asked: 8),
+                      template: "old", daysAgo: 3),
+        ])
+        let tmpl = todayTemplate(ex, rowId: "r", targetReps: 8, band: band)
+        let never = ProgressionSuggestion.suggest(
+            prevSets: [], targetReps: 8, exerciseName: ex.name, unit: "lbs",
+            profile: store.historyProfile.profile(forExerciseNamed: ex.name), repBand: band)
+        XCTAssertNotEqual(never?.suggestedWeightString, "185", "the never-logged path must differ")
+        let got = tileAndLog(store, tmpl)
+        XCTAssertEqual(got.tileReps, 10)
+        XCTAssertEqual(got.logReps, 10)
+        XCTAssertEqual(got.tileLoad, "185 lbs · hold")
+        XCTAssertEqual(got.prefill, ["185", "185", "185"])
+        XCTAssertEqual(got.pill, "185")
+    }
+
+    func test_tile_templateMatchBeatsNewerOtherTemplate() throws {
+        let ex = try exercise(Lift.bench.catalogId)
+        let store = tileStore()
+        store.saveAll([
+            savedWith(loggedRow(ex, rowId: "r", weights: [135, 135, 135], reps: [10, 10, 10], asked: 10),
+                      template: "today", daysAgo: 10),
+            savedWith(loggedRow(ex, rowId: "x", weights: [185, 185, 185], reps: [10, 10, 10], asked: 10),
+                      template: "other", daysAgo: 2),
+        ])
+        let tmpl = todayTemplate(ex, rowId: "r", targetReps: 10, band: nil)
+        XCTAssertEqual(store.lastLogged(for: tmpl.exercises[0], templateId: "today")?.exercise.sets.first?.weight, "135")
+        let got = tileAndLog(store, tmpl)
+        XCTAssertEqual(got.tileLoad, "170 lbs · +35")
+        XCTAssertEqual(got.prefill.last, "135")
+        XCTAssertEqual(got.pill, "170")
+    }
+
+    func test_lastLogged_cacheFollowsEveryWrite() throws {
+        let ex = try exercise(Lift.bench.catalogId)
+        let store = tileStore()
+        let row = todayTemplate(ex, rowId: "r", targetReps: 10, band: nil).exercises[0]
+        XCTAssertNil(store.lastLogged(for: row, templateId: "today"))
+        XCTAssertNil(store.lastLogged(for: row, templateId: "today"), "a cached miss stays a miss")
+
+        let first = savedWith(loggedRow(ex, rowId: "r", weights: [135], reps: [10], asked: 10),
+                              template: "today", daysAgo: 5)
+        store.updateSession(first)
+        XCTAssertEqual(store.lastLogged(for: row, templateId: "today")?.exercise.sets.first?.weight, "135")
+
+        let newer = savedWith(loggedRow(ex, rowId: "r", weights: [145], reps: [10], asked: 10),
+                              template: "today", daysAgo: 1)
+        store.updateSession(newer)
+        XCTAssertEqual(store.lastLogged(for: row, templateId: "today")?.exercise.sets.first?.weight, "145")
+
+        store.deleteSession(id: newer.startTime.timeIntervalSince1970)
+        XCTAssertEqual(store.lastLogged(for: row, templateId: "today")?.exercise.sets.first?.weight, "135")
+
+        store.clearSavedSessions()
+        XCTAssertNil(store.lastLogged(for: row, templateId: "today"))
+    }
+
+    func test_tile_warmUpFirstRow_showsWorkingWeightLogPrefills() throws {
+        let ex = try exercise(Lift.bench.catalogId)
+        let store = tileStore()
+        store.saveAll([
+            savedWith(loggedRow(ex, rowId: "r", weights: [135, 135, 135], reps: [10, 10, 10], asked: 10,
+                                done: false, warmUp: true),
+                      template: "today", daysAgo: 3),
+        ])
+        let tmpl = todayTemplate(ex, rowId: "r", targetReps: 10, band: nil)
+        let row = tmpl.exercises[0]
+        let last = try XCTUnwrap(store.lastLogged(for: row, templateId: "today"))
+        XCTAssertEqual(last.exercise.sets.first?.weight, "45")
+        let suggestion = ProgressionSuggestion.suggest(
+            prevSets: last.exercise.sets, targetReps: 10, exerciseName: ex.name, unit: "lbs",
+            profile: store.historyProfile.profile(forExerciseNamed: ex.name), previous: last.previous)
+        try XCTSkipIf(suggestion != nil, "suggest answers here, so the fallback is not reached")
+        let got = tileAndLog(store, tmpl)
+        XCTAssertEqual(got.tileLoad, "135 lbs")
+        XCTAssertEqual(got.prefill.last, "135")
+    }
 }

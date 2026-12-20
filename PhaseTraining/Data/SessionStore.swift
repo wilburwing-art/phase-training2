@@ -18,7 +18,7 @@ final class SessionStore: ObservableObject {
     private static let savedMigrationFlag = "pt_sessions_migrated_v1"
 
     @Published var savedSessions: [SavedSession] {
-        didSet { historyProfileCache = nil; importedSessionsCache = nil }
+        didSet { historyProfileCache = nil; importedSessionsCache = nil; lastLoggedCache = [:]; templatePreviousCache = [:] }
     }
     @Published var active: ActiveSession?
     /// PR 9 — app-level wiring: the App layer assigns this to forward
@@ -405,6 +405,46 @@ final class SessionStore: ObservableObject {
         return found
     }
 
+    /// What a row was last done as: the row and the saved session it came from.
+    struct LastLogged {
+        let exercise: LoggedExercise
+        let previous: ProgressionSuggestion.PreviousSession?
+    }
+
+    private struct LastLoggedKey: Hashable {
+        let templateId: String
+        let rowId: String
+        let name: String
+    }
+
+    // Not @Published. Dropped with `savedSessions`: every session write
+    // reaches the database before that property is assigned.
+    private var lastLoggedCache: [LastLoggedKey: LastLogged?] = [:]
+    private var templatePreviousCache: [String: SavedSession?] = [:]
+
+    private func templatePrevious(_ templateId: String) -> SavedSession? {
+        if let hit = templatePreviousCache[templateId] { return hit }
+        let found = getPreviousSession(templateId: templateId)
+        templatePreviousCache[templateId] = .some(found)
+        return found
+    }
+
+    /// The row's last logged exercise: the same row of the newest session of
+    /// this template, else the newest working log of the same name. The Today
+    /// tile and `buildSession` both read it, so they cannot disagree.
+    func lastLogged(for ex: ExerciseTemplate, templateId: String) -> LastLogged? {
+        let key = LastLoggedKey(templateId: templateId, rowId: ex.id, name: ex.name.lowercased())
+        if let hit = lastLoggedCache[key] { return hit }
+        let prevEx = templatePrevious(templateId)?.exercises.first(where: { $0.id == ex.id })
+            ?? userDB.mostRecentExerciseByName(ex.name)
+        let found = prevEx.map {
+            LastLogged(exercise: $0,
+                       previous: previousSession(forExerciseNamed: $0.name, prevSets: $0.sets))
+        }
+        lastLoggedCache[key] = .some(found)
+        return found
+    }
+
     /// Build a fresh ActiveSession from the named template, pulling prior set
     /// weight + reps forward when available. Mirrors `data.jsx:51-77`.
     func createSession(templateId: String) -> ActiveSession {
@@ -462,13 +502,10 @@ final class SessionStore: ObservableObject {
                               name: String,
                               category: String,
                               exercises: [ExerciseTemplate]) -> ActiveSession {
-        let templatePrev = getPreviousSession(templateId: templateId)
-
         let logged: [LoggedExercise] = exercises.map { ex in
-            let templateMatchedEx = templatePrev?.exercises.first(where: { $0.id == ex.id })
-            let prevEx = templateMatchedEx ?? userDB.mostRecentExerciseByName(ex.name)
-
-            let previous = prevEx.flatMap { previousSession(forExerciseNamed: $0.name, prevSets: $0.sets) }
+            let last = lastLogged(for: ex, templateId: templateId)
+            let prevEx = last?.exercise
+            let previous = last?.previous
             let profile = historyProfile.profile(forExerciseNamed: ex.name)
             let asked = ProgressionSuggestion.askedReps(
                 targetReps: ex.targetReps, repBand: ex.repBand,

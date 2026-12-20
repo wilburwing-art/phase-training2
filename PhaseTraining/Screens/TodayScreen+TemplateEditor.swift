@@ -60,15 +60,11 @@ extension TodayScreen {
     /// (along with whole-row tap) opens ExerciseActionSheet. The inline
     /// info/swap buttons are gone — those actions live inside the sheet.
     private func todayExerciseTile(_ ex: ExerciseTemplate, position: Int) -> some View {
-        let prevEx = previous?.exercises.first(where: { $0.id == ex.id })
-        let prevWeightText = prevEx?.sets.first?.weight ?? ""
-        // Build 103 — deterministic progression suggestion. Show the next
+        // Build 103: deterministic progression suggestion. Show the next
         // bump alongside the prior weight so the user sees the progression
-        // story without depending on the LLM coach. Falls back to the bare
-        // prev-weight when we don't have enough signal (no prior set, no
-        // reps logged).
+        // story without depending on the LLM coach.
         let asked = askedReps(for: ex)
-        let weightSegment = progressionSegment(ex: ex, asked: asked, prevEx: prevEx, prevWeightText: prevWeightText)
+        let weightSegment = Self.loadText(for: ex, templateId: template?.id ?? "", asked: asked, store: store)
         let bucket = bucketForExercise(named: ex.name) ?? .chest
         let photoURL = thumbnailURLForExercise(named: ex.name)
         let exerciseID = ExerciseLookupCache.shared.exerciseID(forName: ex.name)
@@ -93,50 +89,49 @@ extension TodayScreen {
     /// The reps the session will ask for, so the tile and the editor show
     /// Log's number on a rep-band row.
     func askedReps(for ex: ExerciseTemplate) -> Int {
+        Self.askedReps(for: ex, templateId: template?.id ?? "", store: store)
+    }
+
+    static func askedReps(for ex: ExerciseTemplate, templateId: String, store: SessionStore) -> Int {
         guard ex.repBand != nil else { return ex.targetReps }
-        let last = previous
-        let prevEx = last?.exercises.first(where: { $0.id == ex.id })
+        let last = store.lastLogged(for: ex, templateId: templateId)
         return ProgressionSuggestion.askedReps(
             targetReps: ex.targetReps, repBand: ex.repBand,
-            prevSets: prevEx?.sets ?? [], unit: ex.unit,
-            previous: prevEx.flatMap { p in last.map { .init(targetReps: p.targetReps, date: $0.startTime) } },
+            prevSets: last?.exercise.sets ?? [], unit: ex.unit,
+            previous: last?.previous,
             adjustment: store.historyProfile.profile(forExerciseNamed: ex.name)?.autoregulation ?? .neutral)
     }
 
-    /// Compose the rightmost segment of the tile meta line. Showing both
-    /// the previous and the suggested weight lets the user see "+5" as
-    /// progression in motion, not just a fresh number.
-    private func progressionSegment(ex: ExerciseTemplate, asked: Int, prevEx: LoggedExercise?, prevWeightText: String) -> String? {
+    /// The load segment of the tile meta line. It makes the Log pill's call on
+    /// the same last-session lookup, so the tile and the pill never disagree.
+    /// "185 lbs" for history and rep remaps, "185 lbs · +5" or "· hold" after
+    /// a last session. With no suggestion, the first working weight Log prefills.
+    static func loadText(for ex: ExerciseTemplate, templateId: String, asked: Int, store: SessionStore) -> String? {
         let unit = ex.unit
+        let last = store.lastLogged(for: ex, templateId: templateId)
         let profile = store.historyProfile.profile(forExerciseNamed: ex.name)
-        guard !prevWeightText.isEmpty else {
-            // Never logged here: the same rule as the Log pill, on proven
-            // strength. The tile has one line; "from history" pushed the load
-            // into an ellipsis. The Log pill still says where it came from.
-            return ProgressionSuggestion.suggest(
-                prevSets: [], targetReps: asked, exerciseName: ex.name,
-                unit: unit, profile: profile, repBand: ex.repBand
-            ).map { "\($0.suggestedWeightString) \(unit)" }
+        guard let s = ProgressionSuggestion.suggest(
+            prevSets: last?.exercise.sets ?? [],
+            targetReps: asked,
+            exerciseName: ex.name,
+            unit: unit,
+            profile: profile,
+            previous: last?.previous,
+            repBand: ex.repBand
+        ) else {
+            let working = last?.exercise.sets.first { $0.countsForStrength && !$0.weight.isEmpty }
+            return working.map { "\($0.weight) \(unit)" }
         }
-        // The Log pill's call, so the tile and the pill never disagree.
-        guard let prevEx,
-              let s = ProgressionSuggestion.suggest(
-                prevSets: prevEx.sets,
-                targetReps: asked,
-                exerciseName: ex.name,
-                unit: unit,
-                profile: profile,
-                previous: previous.map { .init(targetReps: prevEx.targetReps, date: $0.startTime) },
-                repBand: ex.repBand
-              ) else {
-            return "\(prevWeightText) \(unit)"
-        }
-        if s.basis == .repRemap || s.basis == .history {
+        switch s.basis {
+        case .history where ex.unit == LoggedExercise.bodyweightUnit:
+            return nil
+        case .history, .repRemap:
             // "for 5 reps" repeats the "× 5" already on the line.
             return "\(s.suggestedWeightString) \(unit)"
+        case .lastSession:
+            // The label reads "hold" at a zero delta.
+            return "\(s.suggestedWeightString) \(unit) · \(s.label)"
         }
-        // The label reads "hold" at a zero delta.
-        return "\(s.suggestedWeightString) \(unit) · \(s.label)"
     }
 
     /// Resolve the primary muscle bucket for an exercise by name. Routes
