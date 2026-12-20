@@ -10,12 +10,14 @@ import Foundation
 
 enum SlotSessionFit {
 
-    /// The fewest sets a slot is trimmed to.
+    /// The fewest sets a slot is trimmed to for time. A deload or a low-energy
+    /// day can go to one (`SlotSessionDay`).
     static let setFloor = 2
 
     struct Row: Equatable {
         let result: SlotFiller.SlotResult
-        let sets: Int
+        var sets: Int
+        var rpe: Double
     }
 
     /// The filled slots that fit in `minutes`, in template order, with the sets
@@ -28,7 +30,7 @@ enum SlotSessionFit {
         let filled = results.filter { $0.movement != nil }
         let sets = setsByPosition(filled.map(\.slot), toMinutes: minutes)
         return filled.compactMap { result in
-            sets[result.slot.position].map { Row(result: result, sets: $0) }
+            sets[result.slot.position].map { Row(result: result, sets: $0, rpe: result.slot.rpe) }
         }
     }
 

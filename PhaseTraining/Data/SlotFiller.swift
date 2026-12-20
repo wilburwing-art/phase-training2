@@ -52,13 +52,16 @@ enum SlotFiller {
     }
 
     /// Fill `template` in slot order. A slot tries its own kind, then each
-    /// fallback kind, and takes the first one with a candidate left.
+    /// fallback kind, and takes the first one with a candidate left. A deload
+    /// week first gives slots the movements served the week before.
     static func fill(_ template: SessionTemplate, for athlete: AthleteState) -> Outcome {
         var results: [SlotResult] = []
-        var used: Set<Int> = []
+        let repeats = weekBeforePicks(template, for: athlete)
+        var used = Set(repeats.values.map(\.exerciseId))
         for slot in template.slots {
-            let context = SlotScore.Context(slot: slot, objective: template.objective, templateId: template.id)
-            let result = fill(context, for: athlete, excluding: used)
+            let context = context(slot, template)
+            let result = repeats[slot.position].map { repeated($0, in: context, for: athlete) }
+                ?? fill(context, for: athlete, excluding: used)
             if let movement = result.movement {
                 used.insert(movement.exerciseId)
             } else if slot.isRequired {
@@ -81,6 +84,67 @@ enum SlotFiller {
             }
         }
         return SlotResult(slot: slot, pools: pools, movement: nil, topFactor: nil)
+    }
+
+    private static func context(_ slot: SessionTemplate.Slot, _ template: SessionTemplate) -> SlotScore.Context {
+        SlotScore.Context(slot: slot, objective: template.objective, templateId: template.id)
+    }
+
+    private static func repeated(_ movement: SlotMovement, in context: SlotScore.Context,
+                                 for athlete: AthleteState) -> SlotResult {
+        let kinds = kindsToTry(context.slot)
+        let tried = kinds.prefix { $0 != movement.kind } + [movement.kind]
+        return SlotResult(slot: context.slot, pools: tried.map { pool($0, for: athlete) }, movement: movement,
+                          topFactor: SlotScore.pick(from: [movement], in: context, for: athlete)?.topFactor)
+    }
+
+    /// In a deload week, the slots that take a movement served the week before,
+    /// by position.
+    ///
+    /// `weekBeforeMovementIDs` does not say which slot held which, so this
+    /// walks the slots in order and tries the choices. A held slot scores the
+    /// same as last week, so once the slots before it are settled its own pick
+    /// says which movement it had. The best walk places the most movements,
+    /// then the most required slots, then the earliest optional ones, the
+    /// order `SlotSessionFit` keeps them in.
+    private static func weekBeforePicks(_ template: SessionTemplate,
+                                        for athlete: AthleteState) -> [Int: SlotMovement] {
+        let served = athlete.weekBeforeMovementIDs
+        guard !served.isEmpty, SlotScore.isDeload(athlete) else { return [:] }
+        let options = template.slots.map { slot in
+            kindsToTry(slot).flatMap { pool($0, for: athlete).candidates }
+                .filter { served.contains($0.exerciseId) }
+        }
+        let reachable = Set(options.joined().map(\.exerciseId)).count
+        var best: [Int: SlotMovement] = [:]
+        var bestRank = [0, 0, 0]
+
+        func walk(_ index: Int, _ picks: [Int: SlotMovement], _ used: Set<Int>) {
+            // Too few slots left to beat the best walk.
+            guard min(reachable, picks.count + template.slots.count - index) >= bestRank[0] else { return }
+            guard index < template.slots.count else {
+                let placed = template.slots.filter { picks[$0.position] != nil }
+                let rank = [placed.count, placed.filter(\.isRequired).count,
+                            -placed.reduce(0) { $0 + $1.position }]
+                if bestRank.lexicographicallyPrecedes(rank) { (best, bestRank) = (picks, rank) }
+                return
+            }
+            let slot = template.slots[index]
+            var choices = options[index].filter { !used.contains($0.exerciseId) }
+            if SlotScore.isHeld(slot), !choices.isEmpty,
+               let own = fill(context(slot, template), for: athlete, excluding: used).movement,
+               served.contains(own.exerciseId) {
+                choices = [own]
+            }
+            for movement in choices {
+                var picks = picks
+                picks[slot.position] = movement
+                walk(index + 1, picks, used.union([movement.exerciseId]))
+            }
+            walk(index + 1, picks, used)
+        }
+        walk(0, [:], [])
+        return best
     }
 
     /// The slot's kind, the template's fallbacks, then the catalog's defaults

@@ -2,7 +2,8 @@
 // picks one (PLAN-workout-generator.md, Selection).
 //
 // Lead and main slots are held for a training block so the load can progress;
-// accessory slots rotate by week. The same inputs always give the same pick.
+// accessory slots rotate by week. A deload week scores as the week before it.
+// The same inputs always give the same pick.
 
 import Foundation
 
@@ -78,6 +79,10 @@ enum SlotScore {
     /// Lead and main slots keep their movement for the block.
     static func isHeld(_ slot: SessionTemplate.Slot) -> Bool { slot.tier != .accessory }
 
+    static func isDeload(_ athlete: AthleteState) -> Bool {
+        SportSeasonGenerator.cycleStatus(athlete).state == .deload
+    }
+
     // MARK: - Points
 
     static func points(_ movement: SlotMovement, required: Set<String>,
@@ -95,7 +100,8 @@ enum SlotScore {
             case .recovery:   fit = held || !isEased(movement, athlete) ? 1 : 0
             case .preference: fit = preferenceFit(movement, athlete)
             case .variety:
-                fit = held || !athlete.recentMovementIDs.contains(movement.exerciseId) ? 1 : 0
+                fit = held || isDeload(athlete)
+                    || !athlete.recentMovementIDs.contains(movement.exerciseId) ? 1 : 0
             }
             return (factor, fit * factor.weight)
         })
@@ -174,7 +180,7 @@ enum SlotScore {
     /// A block is the arc's build weeks plus its deload, as on the season
     /// engine's path.
     private static func seed(_ context: Context, _ athlete: AthleteState) -> String {
-        let week = max(1, athlete.weekNumber)
+        let week = max(1, athlete.weekNumber - (isDeload(athlete) ? 1 : 0))
         let period = isHeld(context.slot)
             ? "b\((week - 1) / (PlanArc.buildWeeksBeforeDeload + 1))" : "w\(week)"
         return "\(athlete.sportSlug)-\(athlete.season.rawValue)-\(context.templateId)"
