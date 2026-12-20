@@ -452,4 +452,58 @@ final class SeasonInvariantTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - Part E: ties rotate on their own (generator backlog 3.7)
+
+    /// Two movements level on every ranked rule are ordered by the weekly
+    /// seed alone. With no recent picks to push one down, most pairs must each
+    /// come out ahead in some week. Ids of the same length are the ones plain djb2
+    /// could never swap.
+    func test_tiedMovementsSwapOrderAcrossWeeklySeeds() {
+        var tied = 0, swapped = 0
+        for sport in ["alpine-skiing", "climbing"] { for phase in [SeasonPhase.offSeason, .preSeason] {
+            var m = TrainingMemory()
+            m.primarySport = Sport.resolve(slug: sport)
+            m.experience = .intermediate
+            m.equipment = [.fullGym]
+            if let s = m.primarySport { m.seasonsBySport = [s: phase] }
+            m.defaultSeason = phase
+            // Per demand, which of the week's candidates were served.
+            var served: [Demand: [Set<Int>]] = [:]
+            var pool: [SportMovement] = []
+            for week in 1...12 {
+                var athlete = AthleteState.from(m, variant: m.primaryVariant, weekNumber: week)
+                athlete.arc = .build(week: 1, deloadNext: false)
+                pool = SportSeasonGenerator.filteredPool(athlete, phase: phase)
+                for index in 0..<3 {
+                    let w = SportSeasonGenerator.generateSession(athlete, sessionIndex: index, sessionsInWeek: 3)
+                    let demands = w.provenance.components(separatedBy: "demands: ").last?
+                        .split(separator: "/").compactMap { Demand(rawValue: String($0)) } ?? []
+                    XCTAssertEqual(demands.count, w.exercises.count, "provenance demands misaligned: \(w.provenance)")
+                    for d in Set(demands) where !SportSeasonGenerator.anchorDemands.contains(d) {
+                        served[d, default: []].append(Set(w.exercises.map(\.exerciseId)))
+                    }
+                }
+            }
+            for (demand, sessions) in served {
+                let level = pool.filter { $0.primaryDemand == demand }
+                for (i, a) in level.enumerated() {
+                    for b in level.dropFirst(i + 1) where a.fatigueCost == b.fatigueCost
+                        && String(a.exerciseId).count == String(b.exerciseId).count {
+                        let aWon = sessions.contains { $0.contains(a.exerciseId) && !$0.contains(b.exerciseId) }
+                        let bWon = sessions.contains { $0.contains(b.exerciseId) && !$0.contains(a.exerciseId) }
+                        guard aWon || bWon else { continue }
+                        tied += 1
+                        if aWon && bWon { swapped += 1 }
+                    }
+                }
+            }
+        } }
+        print("SEASON-INVARIANT tied pairs: \(tied), swapped: \(swapped)")
+        // A pair whose other half was never drawn in 12 weeks counts as tied
+        // and not swapped, so the share is a floor: 19 of 29 on 2026-12-19,
+        // and 0 of 14 with plain djb2.
+        XCTAssertGreaterThan(tied, 0, "no tied pair was served: the check is vacuous")
+        XCTAssertGreaterThanOrEqual(swapped * 2, tied, "\(swapped) of \(tied) tied pairs swapped order")
+    }
 }

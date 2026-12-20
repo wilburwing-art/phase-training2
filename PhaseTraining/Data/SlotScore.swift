@@ -189,7 +189,8 @@ enum SlotScore {
 
     /// djb2 with a SplitMix64 finish. Plain djb2 moves every id by the same
     /// amount when the seed changes, so the order of two ids would never change.
-    private static func mixed(_ text: String) -> UInt64 {
+    /// The season engine breaks its ties with it too.
+    static func mixed(_ text: String) -> UInt64 {
         var h: UInt64 = 5381
         for byte in text.utf8 { h = (h &* 33) &+ UInt64(byte) }
         h = (h ^ (h >> 30)) &* 0xbf58476d1ce4e5b9

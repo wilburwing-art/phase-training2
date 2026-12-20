@@ -307,7 +307,9 @@ final class GeneratorWeekInvariantTests: XCTestCase {
         let all = { (w: Week) in Set(w.plan.days.compactMap(\.generatedWorkout).flatMap(\.exercises).map(\.exerciseId)) }
         var checked = 0
         var changed: [String] = []
-        for s in Self.sports { for (phase, cycle) in Self.deloadPhases {
+        for s in Self.sports { for (phase, first) in Self.deloadPhases { for block in 0..<3 {
+            // The weekly seed orders ties differently in each block (3.7).
+            let cycle = first + block * (PlanArc.buildWeeksBeforeDeload + 1)
             for e in [ExperienceLevel.beginner, .intermediate, .advanced] {
                 func cell(_ wk: Int) -> Cell {
                     Cell(sport: s, season: phase, exp: e, equipName: "gym", equip: [.fullGym],
@@ -322,7 +324,7 @@ final class GeneratorWeekInvariantTests: XCTestCase {
                 checked += 1
                 let a = ids(beforeWeek), b = ids(deloadWeek)
                 if a != b {
-                    changed.append("[\(s)/\(phase.rawValue)/\(e.rawValue)] -\(a.subtracting(b).sorted()) +\(b.subtracting(a).sorted())")
+                    changed.append("[\(s)/\(phase.rawValue)/\(e.rawValue)/w\(cycle)] -\(a.subtracting(b).sorted()) +\(b.subtracting(a).sorted())")
                     // Per lift: which session moved, and what it is.
                     let before = GeneratorContext.liftIds(of: beforeWeek.plan)
                     let deload = GeneratorContext.liftIds(of: deloadWeek.plan)
@@ -331,11 +333,11 @@ final class GeneratorWeekInvariantTests: XCTestCase {
                     }, uniquingKeysWith: { a, _ in a })
                     for k in Set(before.keys).union(deload.keys).sorted() where before[k] != deload[k] {
                         let x = before[k] ?? [], y = deload[k] ?? []
-                        print("[GWI] deload diff \(s)/\(phase.rawValue)/\(e.rawValue) lift \(k) (\(kinds[k] ?? "?")): before \(x.sorted()) deload \(y.sorted())")
+                        print("[GWI] deload diff \(s)/\(phase.rawValue)/\(e.rawValue)/w\(cycle) lift \(k) (\(kinds[k] ?? "?")): before \(x.sorted()) deload \(y.sorted())")
                     }
                 }
             }
-        } }
+        } } }
         print("[GWI] deload after rotated week: \(changed.count) of \(checked) weeks changed movements")
         XCTAssertGreaterThan(checked, 20, "only \(checked) cells had engine sessions")
         XCTAssertTrue(changed.isEmpty, "\(changed.count) of \(checked) deload weeks serve other movements than the week before, first: \(changed.prefix(3))")

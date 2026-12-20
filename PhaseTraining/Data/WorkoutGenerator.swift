@@ -227,9 +227,27 @@ enum WorkoutGenerator {
                                   athlete(), sessionIndex: 0, strategy: strategy,
                                   complement: upperSlot, pushSets: pushSets)]
             func distance(_ w: GeneratedWorkout) -> Int {
-                Set(w.exercises.map(\.exerciseId)).symmetricDifference(weekBefore).count
+                SportSeasonGenerator.distance(w, from: weekBefore)
             }
-            return candidates.min { distance($0) < distance($1) } ?? served
+            let closest = candidates.min { distance($0) < distance($1) } ?? served
+            guard distance(closest) > 0, recovery.blocked.isEmpty else { return closest }
+            // None of them is last week's session, so its presses held a
+            // share this week's rounded counts do not ask for. The share is
+            // not recorded: build the day once at each one its presses could
+            // have held, one to five sets apiece, and work from the closest.
+            let presses = weekBefore.filter {
+                !Set(CoachDatabase.shared.patternsForExercise($0)).isDisjoint(with: SportSeasonGenerator.pushPatterns)
+            }.count
+            func build(_ option: ComplementSlot, _ share: Int, deals: Int) -> GeneratedWorkout {
+                SportSeasonGenerator.generateSession(
+                    athlete(), sessionIndex: 0, strategy: strategy, complement: option,
+                    pushSets: share...share, deals: deals)
+            }
+            let shares = (presses...(presses * 5)).flatMap { share in [slot, upperSlot].map { (option: $0, share: share) } }
+            guard let near = shares.map({ (at: $0, off: distance(build($0.option, $0.share, deals: 1))) })
+                .min(by: { $0.off < $1.off })?.at else { return closest }
+            let rebuilt = build(near.option, near.share, deals: SportSeasonGenerator.weekBeforeDeals)
+            return distance(rebuilt) < distance(closest) ? rebuilt : closest
         case .sport(let index, let of):
             sportIndex = index
             sportSessions = of

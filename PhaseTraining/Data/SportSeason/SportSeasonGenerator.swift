@@ -54,7 +54,43 @@ enum SportSeasonGenerator {
                                 sessionsInWeek: Int = 1,
                                 strategy: GeneratorStrategy = .auto,
                                 complement: ComplementSlot? = nil,
-                                pushSets: ClosedRange<Int>? = nil) -> GeneratedWorkout {
+                                pushSets: ClosedRange<Int>? = nil,
+                                deals: Int = weekBeforeDeals) -> GeneratedWorkout {
+        func build(_ deal: Int) -> GeneratedWorkout {
+            buildSession(athlete, sessionIndex: sessionIndex, adjacentSportDay: adjacentSportDay,
+                         sessionsInWeek: sessionsInWeek, strategy: strategy,
+                         complement: complement, pushSets: pushSets, deal: deal)
+        }
+        let weekBefore = athlete.weekBeforeMovementIDs
+        guard !weekBefore.isEmpty, cycleStatus(athlete).state == .deload else { return build(0) }
+        // A deload week repeats last week's movements, but which slot held
+        // which is not recorded. A movement that serves two demands can take
+        // the slot another one needs, and the session then loses one or adds a
+        // new one. Deal them out again, up to a few times, and serve the
+        // closest session (generator backlog 3.7).
+        var best = build(0)
+        for deal in 1..<max(1, deals) {
+            let left = distance(best, from: weekBefore)
+            if left == 0 { break }
+            let next = build(deal)
+            if distance(next, from: weekBefore) < left { best = next }
+        }
+        return best
+    }
+
+    /// How many deals of last week's movements a deload session tries.
+    static let weekBeforeDeals = 16
+
+    /// Movements in one session and not the other.
+    static func distance(_ w: GeneratedWorkout, from ids: Set<Int>) -> Int {
+        Set(w.exercises.map(\.exerciseId)).symmetricDifference(ids).count
+    }
+
+    /// `generateSession` for one order of the ties. `deal` 0 is the week's own.
+    private static func buildSession(_ athlete: AthleteState, sessionIndex: Int, adjacentSportDay: Bool,
+                                     sessionsInWeek: Int, strategy: GeneratorStrategy,
+                                     complement: ComplementSlot?, pushSets: ClosedRange<Int>?,
+                                     deal: Int) -> GeneratedWorkout {
         // What the recovery gate cost this session: the blocked areas among
         // the movements the same session picks when nothing is blocked. The
         // pool alone would overstate it (a complement day's pool holds leg
@@ -63,11 +99,11 @@ enum SportSeasonGenerator {
         if !athlete.blockedBuckets.isEmpty {
             var open = athlete
             open.blockedBuckets = []
-            let ungated = generateSession(open, sessionIndex: sessionIndex,
-                                          adjacentSportDay: adjacentSportDay,
-                                          sessionsInWeek: sessionsInWeek,
-                                          strategy: strategy, complement: complement,
-                                          pushSets: pushSets)
+            let ungated = buildSession(open, sessionIndex: sessionIndex,
+                                       adjacentSportDay: adjacentSportDay,
+                                       sessionsInWeek: sessionsInWeek,
+                                       strategy: strategy, complement: complement,
+                                       pushSets: pushSets, deal: deal)
             let hit = ungated.exercises.reduce(into: Set<String>()) {
                 $0.formUnion(WorkoutGenerator.primaryMuscleBuckets(exerciseId: $1.exerciseId))
             }.intersection(athlete.blockedBuckets)
@@ -100,6 +136,7 @@ enum SportSeasonGenerator {
                                                 flagged: athlete.flaggedDemands,
                                                 available: Set(pool.flatMap(\.demands)))
         let slotTag = "-s\(sessionIndex)" + (complement.map { "-\($0.focus.rawValue)\($0.repeatNumber)" } ?? "")
+            + (deal > 0 ? "-d\(deal)" : "")
         // A deload week is the week before's session at 70% of its sets
         // (`deloadSetsFactor`), so its accessories keep that week's seed. On
         // its own seed the deload week picked other accessories, the fit
@@ -214,6 +251,7 @@ enum SportSeasonGenerator {
             let a = scarcity[$0.0] ?? 0, b = scarcity[$1.0] ?? 0
             return a != b ? a < b : $0.0.rawValue < $1.0.rawValue
         }
+        let repeatsWeekBefore = skipRecency && !athlete.weekBeforeMovementIDs.isEmpty
         for (demand, count) in orderedSlots {
             // Hangboard max hangs at most TWICE a week (3a, 2026-09-04). The
             // signature guarantee puts fingerStrength in every session, which
@@ -292,8 +330,8 @@ enum SportSeasonGenerator {
                     let la = athlete.affinity(for: lhs.name), ra = athlete.affinity(for: rhs.name)
                     if la != ra { return la > ra }
                     let tie = isAnchor ? anchorSeed : seed
-                    return djb2("\(tie)-\(demand.rawValue)-\(lhs.exerciseId)")
-                         < djb2("\(tie)-\(demand.rawValue)-\(rhs.exerciseId)")
+                    return SlotScore.mixed("\(tie)-\(demand.rawValue)-\(lhs.exerciseId)")
+                         < SlotScore.mixed("\(tie)-\(demand.rawValue)-\(rhs.exerciseId)")
                 }
             // One bilateral squat and one bilateral deadlift among the heavy
             // leg demands per session (finding 5: an eccentric back squat and
@@ -371,13 +409,18 @@ enum SportSeasonGenerator {
                         let rt = Self.rotationTier($1, athlete, anchor: skipRecency || anchorDemands.contains(demand),
                                                    deload: skipRecency)
                         if lt != rt { return lt < rt }
-                        return djb2("\(tie)-backfill-\($0.exerciseId)") < djb2("\(tie)-backfill-\($1.exerciseId)")
+                        return SlotScore.mixed("\(tie)-backfill-\($0.exerciseId)") < SlotScore.mixed("\(tie)-backfill-\($1.exerciseId)")
                     }) {
                     out.append(Pick(movement: m, demand: demand))
                     seen.insert(m.exerciseId)
                 }
             }
-            return out
+            // A deload week adds back a row the week before had, whichever
+            // demand it came from, before one that is new.
+            guard repeatsWeekBefore else { return out }
+            let kept = athlete.weekBeforeMovementIDs
+            return out.filter { kept.contains($0.movement.exerciseId) }
+                + out.filter { !kept.contains($0.movement.exerciseId) }
         }
         if shortfall > 0 {
             picks += backfillCandidates(picks).prefix(shortfall)
@@ -463,7 +506,7 @@ enum SportSeasonGenerator {
                     .sorted(by: {
                         let l = loadRank[$0.exerciseId] ?? 1, r = loadRank[$1.exerciseId] ?? 1
                         if l != r { return l < r }
-                        return djb2("\(anchorSeed)-press-\($0.exerciseId)") < djb2("\(anchorSeed)-press-\($1.exerciseId)")
+                        return SlotScore.mixed("\(anchorSeed)-press-\($0.exerciseId)") < SlotScore.mixed("\(anchorSeed)-press-\($1.exerciseId)")
                     }).first
                 else {
                     for i in pressing { rows[i].floorSets = rows[i].maxSets; rows[i].exercise.sets = rows[i].maxSets }
@@ -491,8 +534,14 @@ enum SportSeasonGenerator {
             }
         }
         if let budget = athlete.preferredSessionMinutes {
+            // Demands the week's other sport sessions hold a slot for.
+            let elsewhere: Set<Demand> = complement != nil ? [] : Set(
+                (0..<max(1, sessionsInWeek)).filter { $0 != sessionIndex }.flatMap { other in
+                    weekSlots(weights, perSession: target, sessionsInWeek: max(1, sessionsInWeek),
+                              sessionIndex: other).map(\.0)
+                })
             rows = fitToBudget(rows, budget: budget, rule: rule, lightened: lightened,
-                               signature: signature,
+                               signature: signature, elsewhere: elsewhere,
                                extra: { current in
                                    let cost = current.reduce(0) { $0 + $1.pick.movement.fatigueCost }
                                    return backfillCandidates(current.map(\.pick))
@@ -934,12 +983,6 @@ enum SportSeasonGenerator {
         return MuscleBucket.allCases.map(\.rawValue).filter(areas.contains)
     }
 
-    private static func djb2(_ s: String) -> UInt64 {
-        var h: UInt64 = 5381
-        for b in s.utf8 { h = (h &* 33) &+ UInt64(b) }
-        return h
-    }
-
     // MARK: - Fatigue cap
 
     private struct Pick { let movement: SportMovement; let demand: Demand }
@@ -990,14 +1033,15 @@ enum SportSeasonGenerator {
     /// 45-minute one.
     ///
     /// Over the budget: take sets off the row with the most, down to two, then
-    /// drop the last non-signature movement while more than three remain, then
-    /// go to one set. Under the goal (85% of that size, or its 60% floor for a
+    /// drop the last non-signature movement whose demand the week trains
+    /// elsewhere (or the last one, when none is) while more than three remain,
+    /// then go to one set. Under the goal (85% of that size, or its 60% floor for a
     /// lightened sport-adjacent session, so it stays the shorter of the two):
     /// raise sets first, fewest-set row first, up to each row's ceiling; only
     /// when no row can rise add a movement, inside the phase's fatigue cap.
     /// Nothing is raised or added past the budget itself.
     private static func fitToBudget(_ input: [Row], budget: Int, rule: PhaseRule,
-                                    lightened: Bool, signature: Demand?,
+                                    lightened: Bool, signature: Demand?, elsewhere: Set<Demand>,
                                     extra: ([Row]) -> Row?) -> [Row] {
         var rows = input
         guard !rows.isEmpty, budget > 0 else { return rows }
@@ -1018,9 +1062,16 @@ enum SportSeasonGenerator {
         func dropOne() -> Bool {
             guard rows.count > 3 else { return false }
             let sigCount = signature.map { s in rows.filter { $0.pick.demand == s }.count } ?? 0
-            guard let i = rows.indices.reversed().first(where: {
+            let droppable = rows.indices.reversed().filter {
                 rows[$0].floorSets == 0 && (rows[$0].pick.demand != signature || sigCount > 1)
-            }) else { return false }
+            }
+            // A demand the rest of the week still trains goes before the
+            // week's only carrier of one (generator backlog 3.7).
+            func carried(_ i: Int) -> Bool {
+                elsewhere.contains(rows[i].pick.demand)
+                    || rows.indices.contains { $0 != i && rows[$0].pick.demand == rows[i].pick.demand }
+            }
+            guard let i = droppable.first(where: carried) ?? droppable.first else { return false }
             rows.remove(at: i)
             return true
         }
@@ -1113,7 +1164,7 @@ enum SportSeasonGenerator {
                 if l != r { return !l }
                 let ls = sore.contains($0.exerciseId), rs = sore.contains($1.exerciseId)
                 if ls != rs { return !ls }
-                return djb2("\(seed)-\(tag)-\($0.exerciseId)") < djb2("\(seed)-\(tag)-\($1.exerciseId)")
+                return SlotScore.mixed("\(seed)-\(tag)-\($0.exerciseId)") < SlotScore.mixed("\(seed)-\(tag)-\($1.exerciseId)")
             }
         }
         var out: [Pick] = []
