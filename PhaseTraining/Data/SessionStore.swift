@@ -469,9 +469,11 @@ final class SessionStore: ObservableObject {
             let prevEx = templateMatchedEx ?? userDB.mostRecentExerciseByName(ex.name)
 
             let previous = prevEx.flatMap { previousSession(forExerciseNamed: $0.name, prevSets: $0.sets) }
+            let profile = historyProfile.profile(forExerciseNamed: ex.name)
             let asked = ProgressionSuggestion.askedReps(
                 targetReps: ex.targetReps, repBand: ex.repBand,
-                prevSets: prevEx?.sets ?? [], unit: ex.unit, previous: previous)
+                prevSets: prevEx?.sets ?? [], unit: ex.unit, previous: previous,
+                adjustment: profile?.autoregulation ?? .neutral)
 
             // The weight boxes match the suggestion pill. Never logged here:
             // the pill's load from proven strength (imports included). Logged
@@ -482,8 +484,7 @@ final class SessionStore: ObservableObject {
                 : ProgressionSuggestion.suggest(
                     prevSets: prevEx?.sets ?? [], targetReps: asked,
                     exerciseName: ex.name, unit: ex.unit,
-                    profile: historyProfile.profile(forExerciseNamed: ex.name),
-                    previous: previous, repBand: ex.repBand)
+                    profile: profile, previous: previous, repBand: ex.repBand)
             let historyLoad = suggestion?.suggestedWeightString
             let repGap = suggestion?.basis == .repRemap
 

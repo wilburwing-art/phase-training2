@@ -87,11 +87,14 @@ enum LoadRule {
     }
 
     /// Reps to aim for in `band`: one more than the weakest set on a hold,
-    /// else the bottom of the band.
-    static func bandReps(last: LastAttempt?, band: ClosedRange<Int>) -> Int {
+    /// else the bottom of the band. A softened hold is lighter because sets
+    /// went unfinished, so it asks for the weakest set's reps again.
+    static func bandReps(last: LastAttempt?, band: ClosedRange<Int>,
+                         adjustment: AutoregulationEngine.Adjustment) -> Int {
         guard let last, bandApplies(band, last: last),
               bandDecision(last: last, band: band) == .hold else { return band.lowerBound }
-        return min(max((last.lowestReps ?? 0) + 1, band.lowerBound), band.upperBound)
+        let reps = (last.lowestReps ?? 0) + (adjustment == .soften ? 0 : 1)
+        return min(max(reps, band.lowerBound), band.upperBound)
     }
 
     /// Step up once every working set reached the top of the band, step down

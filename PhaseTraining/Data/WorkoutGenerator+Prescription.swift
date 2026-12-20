@@ -32,8 +32,7 @@ extension WorkoutGenerator {
         let target = LoadRule.target(
             prior: ExerciseKey.lookup(context.priorBest, name: exercise.name),
             last: ExerciseKey.lookup(context.lastAttempt, name: exercise.name),
-            adjustment: AutoregulationEngine.classify(
-                ExerciseKey.lookup(context.attemptHistory, name: exercise.name) ?? []),
+            adjustment: adjustment(for: exercise, context: context),
             targetReps: repBandMidpoint(prescribedReps),
             exerciseName: exercise.name,
             typicalStepLb: ExerciseKey.lookup(context.loadStepLb, name: exercise.name),
@@ -53,10 +52,16 @@ extension WorkoutGenerator {
                              context: GeneratorContext, memory: TrainingMemory) -> String? {
         let reps = row.repBand.map { band in
             String(LoadRule.bandReps(
-                last: ExerciseKey.lookup(context.lastAttempt, name: exercise.name), band: band))
+                last: ExerciseKey.lookup(context.lastAttempt, name: exercise.name), band: band,
+                adjustment: adjustment(for: exercise, context: context)))
         } ?? row.reps
         return progressiveOverloadHint(for: exercise, context: context, memory: memory,
                                        prescribedReps: reps, repBand: row.repBand)
+    }
+
+    private static func adjustment(for exercise: Exercise,
+                                   context: GeneratorContext) -> AutoregulationEngine.Adjustment {
+        AutoregulationEngine.classify(ExerciseKey.lookup(context.attemptHistory, name: exercise.name) ?? [])
     }
 
     /// Midpoint rep count of a prescription string: "5" → 5, "6-12" → 9,

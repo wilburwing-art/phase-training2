@@ -128,15 +128,17 @@ enum ProgressionSuggestion {
     static let repGapLimit = 2
 
     /// The reps a row asks for today: `targetReps`, or with a band the count
-    /// `LoadRule.bandReps` picks from last session's sets.
+    /// `LoadRule.bandReps` picks from last session's sets and the same
+    /// `adjustment` that prices the row.
     static func askedReps(targetReps: Int, repBand: ClosedRange<Int>?,
                           prevSets: [LoggedSet], unit: String,
-                          previous: PreviousSession?) -> Int {
+                          previous: PreviousSession?,
+                          adjustment: AutoregulationEngine.Adjustment) -> Int {
         guard let repBand else { return targetReps }
         let last = LastAttempt.from(sets: prevSets, unit: unit,
                                     targetReps: previous?.targetReps ?? repBand.lowerBound,
                                     date: previous?.date ?? .distantPast)
-        return LoadRule.bandReps(last: last, band: repBand)
+        return LoadRule.bandReps(last: last, band: repBand, adjustment: adjustment)
     }
 
     /// The suggestion the Log pill, the Today tile and the prefill show.
@@ -161,9 +163,10 @@ enum ProgressionSuggestion {
         let last = LastAttempt.from(sets: prevSets, unit: unit,
                                     targetReps: previous?.targetReps ?? targetReps,
                                     date: previous?.date ?? profile?.lastTrained ?? .distantPast)
+        let adjustment = profile?.autoregulation ?? .neutral
         guard case let .load(value, decision)? = LoadRule.target(
             prior: profile?.estimate, last: last,
-            adjustment: profile?.autoregulation ?? .neutral,
+            adjustment: adjustment,
             targetReps: targetReps > 0 ? targetReps : nil,
             exerciseName: exerciseName,
             typicalStepLb: profile?.typicalStepLb, unit: unit,
@@ -175,6 +178,10 @@ enum ProgressionSuggestion {
                           rationale: "From your recent logged and imported sets", basis: .history)
         }
         let delta = ((value - last.weight * perLb) * 1000).rounded() / 1000
+        // A step-down is never softened, so it keeps its own words.
+        let softened = adjustment == .soften && decision != .stepDown && delta < 0
+            ? "Sets were left unfinished in recent sessions. Lighter load, finish every set."
+            : nil
         if let repBand, LoadRule.bandApplies(repBand, last: last) {
             let rationale: String
             switch decision {
@@ -187,7 +194,7 @@ enum ProgressionSuggestion {
                 rationale = "Reps fell below \(repBand.lowerBound) last time. Back off."
             }
             return Result(suggestedWeight: value, delta: delta, label: signedLabel(delta),
-                          rationale: rationale, basis: .lastSession)
+                          rationale: softened ?? rationale, basis: .lastSession)
         }
         if abs(last.reps - targetReps) > repGapLimit {
             return Result(suggestedWeight: value, delta: delta, label: "for \(targetReps) reps",
@@ -201,7 +208,7 @@ enum ProgressionSuggestion {
         case .stepDown: rationale = "Missed reps by 2 or more last time. Back off."
         }
         return Result(suggestedWeight: value, delta: delta, label: signedLabel(delta),
-                      rationale: rationale, basis: .lastSession)
+                      rationale: softened ?? rationale, basis: .lastSession)
     }
 
     /// The lifter's usual jump (`HistoryProfile.typicalStepLb`) in `unit`,

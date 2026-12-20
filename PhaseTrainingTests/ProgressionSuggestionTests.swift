@@ -43,9 +43,10 @@ final class ProgressionSuggestionTests: XCTestCase {
     /// No profile; last session asked for `lastTarget` reps (today's by default).
     private func suggest(_ prev: [LoggedSet], target: Int, lastTarget: Int? = nil,
                          name: String = "Bench Press", unit: String = "lbs",
-                         band: ClosedRange<Int>? = nil) -> ProgressionSuggestion.Result? {
+                         band: ClosedRange<Int>? = nil,
+                         profile: HistoryProfile.ExerciseProfile? = nil) -> ProgressionSuggestion.Result? {
         ProgressionSuggestion.suggest(
-            prevSets: prev, targetReps: target, exerciseName: name, unit: unit, profile: nil,
+            prevSets: prev, targetReps: target, exerciseName: name, unit: unit, profile: profile,
             previous: .init(targetReps: lastTarget ?? target, date: lastDate),
             repBand: band)
     }
@@ -170,6 +171,58 @@ final class ProgressionSuggestionTests: XCTestCase {
         let r = try XCTUnwrap(suggest(sets("185", "5"), target: 10, lastTarget: 5, band: 8...12))
         XCTAssertEqual(r.basis, .repRemap)
         XCTAssertEqual(r, suggest(sets("185", "5"), target: 10, lastTarget: 5))
+    }
+
+    // MARK: - Softened wording
+
+    private let unfinished = "Sets were left unfinished in recent sessions. Lighter load, finish every set."
+
+    /// No estimate, so last session is still its own prior.
+    private var softened: HistoryProfile.ExerciseProfile {
+        HistoryProfile.ExerciseProfile(
+            name: "Bench Press", estimate: nil, trend: .unknown, plateau: false, typicalStepLb: nil,
+            lastTrained: lastDate, bestE1RM: 0, bestDate: lastDate, workouts: 2, excludedSets: 0,
+            latestBest: .init(date: lastDate, weightLb: 185, reps: 5), recentBests: [],
+            autoregulation: .soften)
+    }
+
+    func test_softened_writtenRow_saysSetsWereLeftUnfinished() throws {
+        // 200 x 5 for 5: step up, x1.025 x0.95 = 194.75 -> 195.
+        let up = try XCTUnwrap(suggest(sets("200", "5"), target: 5, profile: softened))
+        XCTAssertEqual(up.label, "−5")
+        XCTAssertEqual(up.rationale, unfinished)
+        // 185 x 4 for 5: hold, 179.7 x0.95 = 170.7 -> 170.
+        let hold = try XCTUnwrap(suggest(sets("185", "4"), target: 5, profile: softened))
+        XCTAssertEqual(hold.label, "−15")
+        XCTAssertEqual(hold.rationale, unfinished)
+    }
+
+    func test_softened_bandHold_saysSetsWereLeftUnfinished() throws {
+        let r = try XCTUnwrap(suggest([set("185", "10"), set("185", "9")], target: 9, lastTarget: 8,
+                                      band: 8...12, profile: softened))
+        XCTAssertEqual(r.label, "−10")
+        XCTAssertEqual(r.rationale, unfinished)
+        XCTAssertEqual(r.basis, .lastSession)
+    }
+
+    func test_softened_keepsTheWordingWhenSoftenDidNotLightenTheLoad() throws {
+        // Step-downs are never softened.
+        XCTAssertEqual(try XCTUnwrap(suggest(sets("185", "3"), target: 5, profile: softened)).rationale,
+                       "Missed reps by 2 or more last time. Back off.")
+        XCTAssertEqual(try XCTUnwrap(suggest(sets("185", "5"), target: 8, band: 8...12, profile: softened)).rationale,
+                       "Reps fell below 8 last time. Back off.")
+        // A band step up ignores soften.
+        let bandUp = try XCTUnwrap(suggest(sets("185", "12"), target: 8, band: 8...12, profile: softened))
+        XCTAssertEqual(bandUp.label, "+5")
+        XCTAssertEqual(bandUp.rationale, "Every set reached 12 last time. Step up and start again at 8.")
+        // 185 x 7 against 5 maps to 195.6, x1.025 x0.95 = 190.4 -> 190.
+        let heavier = try XCTUnwrap(suggest(sets("185", "7"), target: 5, profile: softened))
+        XCTAssertEqual(heavier.label, "+5")
+        XCTAssertEqual(heavier.rationale, "Hit reps last time. Step up.")
+        // A rep remap is explained by today's reps.
+        let remap = try XCTUnwrap(suggest(sets("185", "5"), target: 10, lastTarget: 5, profile: softened))
+        XCTAssertEqual(remap.basis, .repRemap)
+        XCTAssertEqual(remap.rationale, "Last time was 5 reps; today asks for 10.")
     }
 
     // MARK: - Last-attempt reduction

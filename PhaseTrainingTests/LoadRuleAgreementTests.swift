@@ -356,7 +356,7 @@ final class LoadRuleAgreementTests: XCTestCase {
     func test_band_unknownLowestRepsHolds() {
         let last = la(185, 12, 8)
         XCTAssertEqual(target(nil, last, band: band), .load(value: 185, decision: .hold))
-        XCTAssertEqual(LoadRule.bandReps(last: last, band: band), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: last, band: band, adjustment: .neutral), 8)
     }
 
     func test_band_stepUpMovesAtLeastOneGridStep() throws {
@@ -409,13 +409,26 @@ final class LoadRuleAgreementTests: XCTestCase {
     }
 
     func test_bandReps() throws {
-        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [12, 12, 12]), band: band), 8)
-        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 10, 9]), band: band), 10)
-        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [12, 12, 11]), band: band), 12)
-        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 9, 3]), band: band), 8)
-        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [5, 5, 5]), band: band), 8)
-        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 10, 9], asked: 5), band: band), 8)
-        XCTAssertEqual(LoadRule.bandReps(last: nil, band: band), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [12, 12, 12]), band: band, adjustment: .neutral), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 10, 9]), band: band, adjustment: .neutral), 10)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [12, 12, 11]), band: band, adjustment: .neutral), 12)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 9, 3]), band: band, adjustment: .neutral), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [5, 5, 5]), band: band, adjustment: .neutral), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 10, 9], asked: 5), band: band, adjustment: .neutral), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: nil, band: band, adjustment: .neutral), 8)
+    }
+
+    func test_bandReps_softenedHoldAsksTheWeakestSetAgain() throws {
+        func reps(_ r: [Int], _ adj: AutoregulationEngine.Adjustment = .soften) throws -> Int {
+            LoadRule.bandReps(last: try attempt(185, r), band: band, adjustment: adj)
+        }
+        XCTAssertEqual(try reps([10, 10, 9]), 9)
+        XCTAssertEqual(try reps([12, 12, 11]), 11)
+        XCTAssertEqual(try reps([10, 9, 3]), 8)
+        XCTAssertEqual(try reps([10, 10, 9], .amplify), 10)
+        // Soften cuts neither a step up nor a step down.
+        XCTAssertEqual(try reps([12, 12, 12]), 8)
+        XCTAssertEqual(try reps([5, 5, 5]), 8)
     }
 
     func test_noBand_bestSetAloneStillStepsUp() throws {
@@ -429,8 +442,10 @@ final class LoadRuleAgreementTests: XCTestCase {
     // MARK: - Rep band, row to Log
 
     /// A band row the way it travels: plan note, template, session, Log pill.
-    /// All three weights must be `weight`, and the row must ask `reps`.
+    /// All three weights must be `weight`, and the row must ask `asks`.
+    /// `unfinishedBefore` adds an earlier session with one of three sets done.
     private func assertBandRow(_ lifted: Double, _ reps: [Int], lastAsked: Int = 8, kg: Bool = false,
+                               unfinishedBefore: Bool = false,
                                weight: String, asks: Int,
                                file: StaticString = #filePath, line: UInt = #line) throws {
         let ex = try exercise(Lift.bench.catalogId)
@@ -443,9 +458,21 @@ final class LoadRuleAgreementTests: XCTestCase {
                                   targetReps: lastAsked, rest: 120, sets: sets, prevSets: [])
         let store = SessionStore(defaults: UserDefaults(suiteName: "band-\(UUID().uuidString)")!,
                                  userDB: UserDatabase(path: ":memory:"))
-        store.saveAll([SavedSession(templateId: "old", name: "n", category: "c", startTime: start,
+        var history = [SavedSession(templateId: "old", name: "n", category: "c", startTime: start,
                                     exercises: [past], feel: nil, note: nil,
-                                    endTime: start.addingTimeInterval(3_600), duration: 3_600)])
+                                    endTime: start.addingTimeInterval(3_600), duration: 3_600)]
+        if unfinishedBefore {
+            let earlier = start.addingTimeInterval(-7 * 86_400)
+            let partial = (0..<3).map { i in
+                LoggedSet(num: i + 1, weight: LoadRule.format(lifted), reps: "8", rpe: "", done: i == 0)
+            }
+            let before = LoggedExercise(id: "e", name: ex.name, type: nil, unit: unit, targetSets: 3,
+                                        targetReps: lastAsked, rest: 120, sets: partial, prevSets: [])
+            history.append(SavedSession(templateId: "old", name: "n", category: "c", startTime: earlier,
+                                        exercises: [before], feel: nil, note: nil,
+                                        endTime: earlier.addingTimeInterval(3_600), duration: 3_600))
+        }
+        store.saveAll(history)
 
         let row = GeneratedExercise(id: "r", exerciseId: ex.id, name: ex.name, isCompound: true,
                                     sets: 3, reps: "8-12", restSeconds: 120, repBand: band)
@@ -491,6 +518,12 @@ final class LoadRuleAgreementTests: XCTestCase {
         try assertBandRow(185, [10, 10, 9], weight: "185", asks: 10)
     }
 
+    /// 1 of 3 sets then 3 of 3 averages 67%, under the 80% bar: 185 -> 175,
+    /// at the weakest set's 9 reps where a plain hold asks 10.
+    func test_bandRow_softenedHoldAsksTheSameReps() throws {
+        try assertBandRow(185, [10, 10, 9], unfinishedBefore: true, weight: "175", asks: 9)
+    }
+
     func test_bandRow_stepUpStartsAgainAtTheBottom() throws {
         try assertBandRow(185, [12, 12, 12], weight: "190", asks: 8)
     }
@@ -513,11 +546,11 @@ final class LoadRuleAgreementTests: XCTestCase {
     func test_askedReps_noBandIsTheTarget_andNoHistoryIsTheBottom() {
         let sets = [LoggedSet(num: 1, weight: "185", reps: "9", rpe: "", done: true)]
         XCTAssertEqual(ProgressionSuggestion.askedReps(targetReps: 5, repBand: nil, prevSets: sets,
-                                                       unit: "lbs", previous: nil), 5)
+                                                       unit: "lbs", previous: nil, adjustment: .neutral), 5)
         XCTAssertEqual(ProgressionSuggestion.askedReps(targetReps: 5, repBand: band, prevSets: [],
-                                                       unit: "lbs", previous: nil), 8)
+                                                       unit: "lbs", previous: nil, adjustment: .neutral), 8)
         // No saved session to read: the sets count as asked for the bottom.
         XCTAssertEqual(ProgressionSuggestion.askedReps(targetReps: 5, repBand: band, prevSets: sets,
-                                                       unit: "lbs", previous: nil), 10)
+                                                       unit: "lbs", previous: nil, adjustment: .neutral), 10)
     }
 }

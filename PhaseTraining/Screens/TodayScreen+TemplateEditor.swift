@@ -99,7 +99,8 @@ extension TodayScreen {
         return ProgressionSuggestion.askedReps(
             targetReps: ex.targetReps, repBand: ex.repBand,
             prevSets: prevEx?.sets ?? [], unit: ex.unit,
-            previous: prevEx.flatMap { p in last.map { .init(targetReps: p.targetReps, date: $0.startTime) } })
+            previous: prevEx.flatMap { p in last.map { .init(targetReps: p.targetReps, date: $0.startTime) } },
+            adjustment: store.historyProfile.profile(forExerciseNamed: ex.name)?.autoregulation ?? .neutral)
     }
 
     /// Compose the rightmost segment of the tile meta line. Showing both
