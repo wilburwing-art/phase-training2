@@ -468,27 +468,11 @@ struct DayWorkoutPreviewSheet: View {
         sessionStore.askedReps(for: ex, templateId: template?.id ?? "")
     }
 
-    /// Update sets/reps/rest on an in-place exercise (no swap). Preserves
-    /// id + name + type + rpe + tempo so the saved-to-library + prev-session
-    /// lookup paths keep working.
+    /// Update sets/reps/rest on an in-place exercise (no swap).
     private func updateExercise(at idx: Int, sets: Int, reps: Int, openedReps: Int, rest: Int) {
         guard let tmpl = template, tmpl.exercises.indices.contains(idx) else { return }
-        let old = tmpl.exercises[idx]
-        let dose = old.repTarget(savedReps: reps, openedWith: openedReps)
         var newExercises = tmpl.exercises
-        newExercises[idx] = ExerciseTemplate(
-            id: old.id,
-            name: old.name,
-            type: old.type,
-            unit: old.unit,
-            targetSets: sets,
-            targetReps: dose.reps,
-            rest: rest,
-            rpe: old.rpe,
-            tempo: old.tempo,
-            supersetGroup: old.supersetGroup,
-            repBand: dose.band
-        )
+        newExercises[idx] = tmpl.exercises[idx].edited(sets: sets, reps: reps, openedWith: openedReps, rest: rest)
         template = WorkoutTemplate(
             id: tmpl.id,
             name: tmpl.name,

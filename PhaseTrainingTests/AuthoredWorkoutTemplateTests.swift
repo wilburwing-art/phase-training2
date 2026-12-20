@@ -100,6 +100,40 @@ final class AuthoredWorkoutTemplateTests: XCTestCase {
         XCTAssertEqual(t.exercises.map(\.id), ["rex-7", "rex-3", "rex-9"])
     }
 
+    // MARK: - ExerciseTemplate.edited, the save behind both screens' editor
+
+    private func fullRow() -> ExerciseTemplate {
+        ExerciseTemplate(id: "a", name: "Hang", type: "Board", unit: "lbs",
+                         targetSets: 3, targetReps: 8, rest: 90, rpe: "7", tempo: "3010",
+                         supersetGroup: 2, repsLabel: "8s hold", warmUpSets: WarmUpSet.standardRamp)
+    }
+
+    func test_editingRestKeepsTheSuperset() {
+        XCTAssertEqual(fullRow().edited(sets: 3, reps: 8, openedWith: 8, rest: 120).supersetGroup, 2)
+    }
+
+    func test_editingRestKeepsTheHoldLabel() {
+        XCTAssertEqual(fullRow().edited(sets: 3, reps: 8, openedWith: 8, rest: 120).repsLabel, "8s hold")
+    }
+
+    func test_editingRestKeepsTheWarmUpRamp() {
+        XCTAssertEqual(fullRow().edited(sets: 3, reps: 8, openedWith: 8, rest: 120).warmUpSets, WarmUpSet.standardRamp)
+    }
+
+    func test_editingSetsAndRestChangesNothingElse() {
+        var expected = fullRow()
+        expected.targetSets = 5
+        expected.rest = 120
+        XCTAssertEqual(fullRow().edited(sets: 5, reps: 8, openedWith: 8, rest: 120), expected)
+    }
+
+    func test_editingRepsClearsTheHoldLabelAndKeepsTheRest() {
+        var expected = fullRow()
+        expected.targetReps = 10
+        expected.repsLabel = nil
+        XCTAssertEqual(fullRow().edited(sets: 3, reps: 10, openedWith: 8, rest: 90), expected)
+    }
+
     // MARK: - DayPlan.workoutTemplate(planWeek:)
 
     func test_generatedWorkoutProducesStableTemplateId() {

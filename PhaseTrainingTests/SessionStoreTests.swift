@@ -425,14 +425,14 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(try roundTrip(l), l)
     }
 
-    func test_repTarget_editorKeepsTheBandOnlyWhenRepsAreUnchanged() {
+    func test_edited_keepsTheBandOnlyWhenRepsAreUnchanged() {
         let row = ExerciseTemplate(id: "a", name: "Bench Press", type: nil, unit: "lbs",
                                    targetSets: 3, targetReps: 8, rest: 90, repBand: 8...12)
-        let kept = row.repTarget(savedReps: 10, openedWith: 10)
-        XCTAssertEqual(kept.reps, 8)
-        XCTAssertEqual(kept.band, 8...12)
-        let edited = row.repTarget(savedReps: 8, openedWith: 10)
-        XCTAssertEqual(edited.reps, 8)
-        XCTAssertNil(edited.band)
+        let kept = row.edited(sets: 4, reps: 10, openedWith: 10, rest: 90)
+        XCTAssertEqual(kept.targetReps, 8)
+        XCTAssertEqual(kept.repBand, 8...12)
+        let edited = row.edited(sets: 4, reps: 8, openedWith: 10, rest: 90)
+        XCTAssertEqual(edited.targetReps, 8)
+        XCTAssertNil(edited.repBand)
     }
 }

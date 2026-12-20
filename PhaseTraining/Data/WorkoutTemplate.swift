@@ -8,9 +8,9 @@ struct ExerciseTemplate: Identifiable, Codable, Equatable {
     let name: String
     let type: String?
     let unit: String
-    let targetSets: Int
-    let targetReps: Int
-    let rest: Int
+    var targetSets: Int
+    var targetReps: Int
+    var rest: Int
     /// Coaching hints (build 70). Both nil for upper-1 + other hardcoded
     /// templates; populated when the workout comes from the generator's
     /// prescription path. Surface to the user above the set rows.
@@ -57,11 +57,20 @@ struct ExerciseTemplate: Identifiable, Codable, Equatable {
         self.repBand = repBand
     }
 
-    /// Target reps and band after the exercise editor saves `reps`, having
-    /// opened on `opened`. Unchanged reps keep both, so a sets-only edit does
-    /// not turn the band off; new reps are the lifter's own number.
-    func repTarget(savedReps reps: Int, openedWith opened: Int) -> (reps: Int, band: ClosedRange<Int>?) {
-        reps == opened ? (targetReps, repBand) : (reps, nil)
+    /// The row after the exercise editor saves, having opened on `opened` reps.
+    /// Everything the editor does not show is kept. Unchanged reps also keep
+    /// the target, the band and the written label, so a sets or rest edit
+    /// leaves a hold a hold; new reps are the lifter's own number.
+    func edited(sets: Int, reps: Int, openedWith opened: Int, rest: Int) -> ExerciseTemplate {
+        var row = self
+        row.targetSets = sets
+        row.rest = rest
+        if reps != opened {
+            row.targetReps = reps
+            row.repBand = nil
+            row.repsLabel = nil
+        }
+        return row
     }
 
     /// The label only when it says more than a number ("8", "8-10" carry

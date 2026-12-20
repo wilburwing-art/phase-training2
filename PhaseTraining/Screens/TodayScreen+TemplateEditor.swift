@@ -220,14 +220,8 @@ extension TodayScreen {
 
     func updateExercise(at idx: Int, sets: Int, reps: Int, openedReps: Int, rest: Int) {
         guard let tmpl = editableTemplate, tmpl.exercises.indices.contains(idx) else { return }
-        let old = tmpl.exercises[idx]
-        let dose = old.repTarget(savedReps: reps, openedWith: openedReps)
         var newExercises = tmpl.exercises
-        newExercises[idx] = ExerciseTemplate(
-            id: old.id, name: old.name, type: old.type, unit: old.unit,
-            targetSets: sets, targetReps: dose.reps, rest: rest,
-            rpe: old.rpe, tempo: old.tempo, repBand: dose.band
-        )
+        newExercises[idx] = tmpl.exercises[idx].edited(sets: sets, reps: reps, openedWith: openedReps, rest: rest)
         editableTemplate = WorkoutTemplate(id: tmpl.id, name: tmpl.name, category: tmpl.category, exercises: newExercises)
         didModify = true
         didSaveToLibrary = false
