@@ -37,6 +37,10 @@ enum SlotFiller {
         /// `movement` is nil.
         let pools: [Pool]
         let movement: SlotMovement?
+        /// Why `movement` was picked over the other candidates. Nil with it.
+        let topFactor: SlotScore.Factor?
+        /// The kind that filled the slot: its own, or a fallback.
+        var filledKind: SlotKind? { movement?.kind }
     }
 
     enum Outcome: Equatable {
@@ -53,7 +57,8 @@ enum SlotFiller {
         var results: [SlotResult] = []
         var used: Set<Int> = []
         for slot in template.slots {
-            let result = fill(slot, for: athlete, excluding: used)
+            let context = SlotScore.Context(slot: slot, objective: template.objective, templateId: template.id)
+            let result = fill(context, for: athlete, excluding: used)
             if let movement = result.movement {
                 used.insert(movement.exerciseId)
             } else if slot.isRequired {
@@ -64,17 +69,18 @@ enum SlotFiller {
         return .filled(results)
     }
 
-    static func fill(_ slot: SessionTemplate.Slot, for athlete: AthleteState,
+    static func fill(_ context: SlotScore.Context, for athlete: AthleteState,
                      excluding used: Set<Int> = []) -> SlotResult {
+        let slot = context.slot
         var pools: [Pool] = []
         for kind in kindsToTry(slot) {
             let pool = pool(kind, for: athlete, excluding: used)
             pools.append(pool)
-            if let movement = pick(from: pool.candidates, tier: slot.tier) {
-                return SlotResult(slot: slot, pools: pools, movement: movement)
+            if let pick = SlotScore.pick(from: pool.candidates, in: context, for: athlete) {
+                return SlotResult(slot: slot, pools: pools, movement: pick.movement, topFactor: pick.topFactor)
             }
         }
-        return SlotResult(slot: slot, pools: pools, movement: nil)
+        return SlotResult(slot: slot, pools: pools, movement: nil, topFactor: nil)
     }
 
     /// The slot's kind, the template's fallbacks, then the catalog's defaults
@@ -127,12 +133,5 @@ enum SlotFiller {
                 return used.contains(id)
             }
         }
-    }
-
-    /// The first candidate in a tier the slot accepts, or the first of any
-    /// tier when there is none. Tier ranks and never drops: as a filter it
-    /// would leave a bodyweight beginner 1 of the 32 templates.
-    private static func pick(from candidates: [SlotMovement], tier: SlotTier) -> SlotMovement? {
-        candidates.first { tier.acceptedMovementTiers.contains($0.tier) } ?? candidates.first
     }
 }

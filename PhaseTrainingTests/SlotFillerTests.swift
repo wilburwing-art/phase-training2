@@ -1,7 +1,8 @@
 import XCTest
 @testable import PhaseTraining
 
-/// The hard filters that decide which vetted movements a slot may use.
+/// The hard filters that decide which vetted movements a slot may use, and the
+/// score that picks one of them.
 final class SlotFillerTests: XCTestCase {
 
     private let db = CoachDatabase.shared
@@ -10,11 +11,11 @@ final class SlotFillerTests: XCTestCase {
     /// sets one limit sees the drops of one filter.
     private func athlete(experience: ExperienceLevel = .advanced, gear: Set<Equipment> = [.fullGym],
                          injured: Set<Int> = [], dislikes: [String] = [],
-                         blocked: Set<String> = []) -> AthleteState {
+                         blocked: Set<String> = [], week: Int = 1, recent: Set<Int> = []) -> AthleteState {
         var state = AthleteState(
             sportSlug: "general-fitness", variant: .inbounds, experience: experience,
             season: .offSeason, availableEquipmentSlugs: Equipment.allowedCoachDbSlugs(gear),
-            sessionsPerWeek: 3, targetObjectiveDate: nil, weekNumber: 1, recentMovementIDs: [],
+            sessionsPerWeek: 3, targetObjectiveDate: nil, weekNumber: week, recentMovementIDs: recent,
             contraindicatedExerciseIDs: injured, flaggedDemands: [],
             profile: DemographicProfile.from(TrainingMemory()))
         state.dislikedNameKeywords = AthleteState.dislikedKeywords(dislikes)
@@ -30,6 +31,22 @@ final class SlotFillerTests: XCTestCase {
 
     private func template(_ slots: [SessionTemplate.Slot]) -> SessionTemplate {
         SessionTemplate(id: "test", name: "Test", objective: .general, slots: slots)
+    }
+
+    private func fill(_ slot: SessionTemplate.Slot, for athlete: AthleteState,
+                      objective: TemplateObjective = .general) -> SlotFiller.SlotResult {
+        SlotFiller.fill(SlotScore.Context(slot: slot, objective: objective, templateId: "test"), for: athlete)
+    }
+
+    private func name(_ movement: SlotMovement) throws -> String {
+        try XCTUnwrap(db.exercise(id: movement.exerciseId)?.name)
+    }
+
+    private func results(_ template: SessionTemplate, _ athlete: AthleteState) throws -> [SlotFiller.SlotResult] {
+        guard case .filled(let results) = SlotFiller.fill(template, for: athlete) else {
+            return try XCTUnwrap(nil, "\(template.id) did not fill")
+        }
+        return results
     }
 
     private func ids(_ kind: SlotKind, where keep: (SlotMovement) -> Bool = { _ in true }) -> Set<Int> {
@@ -86,7 +103,7 @@ final class SlotFillerTests: XCTestCase {
     }
 
     func test_alreadyUsed_dropsTheEarlierPick() throws {
-        let first = try XCTUnwrap(SlotFiller.fill(slot(.core), for: athlete()).movement)
+        let first = try XCTUnwrap(fill(slot(.core), for: athlete()).movement)
         assertDrops(SlotFiller.pool(.core, for: athlete(), excluding: [first.exerciseId]),
                     [first.exerciseId], by: .alreadyUsed)
     }
@@ -118,8 +135,8 @@ final class SlotFillerTests: XCTestCase {
         let catalog = db.slotFallbacks(.hamstringIsolation)
         XCTAssertEqual(catalog, [.hinge, .glute])
         let hurt = ids(.hamstringIsolation).union(ids(.core)).union(ids(.hinge))
-        let result = SlotFiller.fill(slot(.hamstringIsolation, .accessory, fallbacks: [.core]),
-                                     for: athlete(injured: hurt))
+        let result = fill(slot(.hamstringIsolation, .accessory, fallbacks: [.core]),
+                          for: athlete(injured: hurt))
         XCTAssertEqual(result.pools.map(\.kind), [.hamstringIsolation, .core, .hinge, .glute])
         XCTAssertEqual(result.movement?.kind, .glute)
     }
@@ -144,12 +161,140 @@ final class SlotFillerTests: XCTestCase {
         XCTAssertEqual(Set(result.pools.flatMap(\.dropped).map(\.filter)), [.injury])
     }
 
+    // MARK: - Score
+
+    func test_sameInputs_giveTheSameSession() {
+        for template in db.sessionTemplates() {
+            XCTAssertEqual(SlotFiller.fill(template, for: athlete()),
+                           SlotFiller.fill(template, for: athlete()), template.id)
+        }
+    }
+
+    /// Weeks 1 to 3 with last week's picks recent and the legs sore in week 2:
+    /// lead and main slots keep their movement in every template, and some
+    /// accessory changes.
+    func test_heldSlots_holdForWeeks1To3_andAccessoriesRotate() throws {
+        var rotated = 0
+        for template in db.sessionTemplates() {
+            let first = try results(template, athlete(week: 1))
+            var recent = Set(first.compactMap { $0.movement?.exerciseId })
+            for week in 2...3 {
+                var state = athlete(week: week, recent: recent)
+                if week == 2 { state.easedBuckets = [MuscleBucket.quads.rawValue, MuscleBucket.hamstrings.rawValue] }
+                let now = try results(template, state)
+                for (was, filled) in zip(first, now) {
+                    if SlotScore.isHeld(was.slot) {
+                        XCTAssertEqual(filled.movement, was.movement, "\(template.id) \(was.slot.position) week \(week)")
+                    } else if filled.movement != was.movement {
+                        rotated += 1
+                    }
+                }
+                recent.formUnion(now.compactMap { $0.movement?.exerciseId })
+            }
+        }
+        XCTAssertGreaterThan(rotated, 0)
+    }
+
+    func test_heldSlot_changesInALaterBlock() {
+        let picks = (0..<6).map { fill(slot(.squat, .lead), for: athlete(week: 1 + 4 * $0)).movement }
+        XCTAssertGreaterThan(Set(picks.compactMap { $0?.exerciseId }).count, 1)
+    }
+
+    /// The seed alone moves the pick, with nothing recent to push it.
+    func test_accessoryPick_movesWithTheWeekSeed() {
+        let picks = (1...12).map { fill(slot(.biceps, .accessory), for: athlete(week: $0)).movement }
+        XCTAssertGreaterThan(Set(picks.compactMap { $0?.exerciseId }).count, 1)
+    }
+
+    /// Every movement of every kind in turn: sunk or disliked, it is never
+    /// picked while a neutral one is left, and sunk it still fills the slot
+    /// when it is the only one.
+    func test_sunkOrDisliked_neverBeatsNeutral() throws {
+        for kind in SlotKind.allCases {
+            let all = db.slotMovements(kind)
+            XCTAssertGreaterThan(all.count, 1, kind.rawValue)
+            for target in all {
+                let label = try name(target)
+                for tier in SlotTier.allCases {
+                    var sunk = athlete()
+                    sunk.exerciseAffinities = [label.lowercased(): AthleteState.affinitySinkThreshold]
+                    XCTAssertNotEqual(fill(slot(kind, tier), for: sunk).movement?.exerciseId, target.exerciseId, label)
+                    XCTAssertNotEqual(fill(slot(kind, tier), for: athlete(dislikes: [label])).movement?.exerciseId,
+                                      target.exerciseId, label)
+                    var alone = athlete(injured: ids(kind).subtracting([target.exerciseId]))
+                    alone.exerciseAffinities = sunk.exerciseAffinities
+                    XCTAssertEqual(fill(slot(kind, tier), for: alone).movement?.exerciseId, target.exerciseId, label)
+                }
+            }
+        }
+    }
+
+    func test_weights_areTheSpecs() {
+        XCTAssertEqual(SlotScore.Factor.allCases.map(\.weight), [30, 20, 20, 20, 10])
+    }
+
+    /// Each factor moves the points its own way, with the rest held equal.
+    func test_points_perFactor() throws {
+        func points(_ slug: String, _ kind: SlotKind, _ tier: SlotTier, _ athlete: AthleteState,
+                    _ objective: TemplateObjective = .general) throws -> [SlotScore.Factor: Double] {
+            let movement = try XCTUnwrap(db.slotMovements(kind).first { try name($0) == slug }, slug)
+            let required = db.requiredEquipmentSlugs(forExerciseIds: [movement.exerciseId])[movement.exerciseId] ?? []
+            return SlotScore.points(movement, required: required, in: SlotScore.Context(
+                slot: slot(kind, tier), objective: objective, templateId: "test"), for: athlete)
+        }
+        let squat = "Barbell Back Squat", press = "Leg Press", air = "Squat (Bodyweight)"
+        XCTAssertEqual(try points(squat, .squat, .lead, athlete(), .strength)[.objective], 30)
+        XCTAssertEqual(try points(press, .squat, .lead, athlete(), .strength)[.objective], 22.5)
+        XCTAssertEqual(try points(air, .squat, .lead, athlete(), .strength)[.objective], 0)
+        XCTAssertEqual(try points(press, .squat, .main, athlete(), .size)[.objective], 30)
+        XCTAssertEqual(try points("Goblet Squat", .squat, .main, athlete(), .size)[.objective], 22.5)
+
+        XCTAssertEqual(try points(squat, .squat, .lead, athlete(experience: .beginner))[.experience], 10)
+        XCTAssertEqual(try points(squat, .squat, .lead, athlete(experience: .intermediate))[.experience], 20)
+        XCTAssertEqual(try points(press, .squat, .lead, athlete(experience: .advanced))[.experience], 10)
+
+        var state = athlete(recent: ids(.squat))
+        state.easedBuckets = [MuscleBucket.quads.rawValue]
+        XCTAssertEqual(try points(air, .squat, .accessory, state)[.recovery], 0)
+        XCTAssertEqual(try points(air, .squat, .accessory, state)[.variety], 0)
+        XCTAssertEqual(try points(squat, .squat, .lead, state)[.recovery], 20)
+        XCTAssertEqual(try points(squat, .squat, .lead, state)[.variety], 10)
+
+        XCTAssertEqual(try points(squat, .squat, .lead, state)[.preference], 10)
+        state.goalLiftNames = [squat.lowercased()]
+        XCTAssertEqual(try points(squat, .squat, .lead, state)[.preference], 15)
+        state.exerciseAffinities = [squat.lowercased(): 3, press.lowercased(): -1]
+        XCTAssertEqual(try points(squat, .squat, .lead, state)[.preference], 20)
+        XCTAssertEqual(try points(press, .squat, .lead, state)[.preference], 5)
+    }
+
+    func test_filledSlot_keepsItsKindAndTopFactor() throws {
+        // Three curls, one liked: whenever the seed lands on it, that is why.
+        let curls = Array(db.slotMovements(.biceps).prefix(3))
+        let liked = try name(curls[0]).lowercased()
+        var landed = 0
+        for week in 1...12 {
+            var state = athlete(injured: ids(.biceps).subtracting(curls.map(\.exerciseId)), week: week)
+            state.exerciseAffinities = [liked: 2]
+            let result = fill(slot(.biceps, .accessory), for: state)
+            XCTAssertEqual(result.filledKind, .biceps)
+            guard result.movement == curls[0] else { continue }
+            landed += 1
+            XCTAssertEqual(result.topFactor, .preference)
+        }
+        XCTAssertGreaterThan(landed, 0)
+        let only = fill(slot(.hamstringIsolation, .accessory),
+                        for: athlete(injured: ids(.hamstringIsolation)))
+        XCTAssertEqual(only.filledKind, .hinge)
+        XCTAssertNotNil(only.topFactor)
+    }
+
     // MARK: - Shipped templates
 
     func test_tier_ranksAndNeverDrops() throws {
-        let lead = try XCTUnwrap(SlotFiller.fill(slot(.squat, .lead), for: athlete()).movement)
+        let lead = try XCTUnwrap(fill(slot(.squat, .lead), for: athlete()).movement)
         XCTAssertTrue(SlotTier.lead.acceptedMovementTiers.contains(lead.tier))
-        let home = try XCTUnwrap(SlotFiller.fill(
+        let home = try XCTUnwrap(fill(
             slot(.squat, .lead), for: athlete(experience: .beginner, gear: [.bodyweight])).movement)
         XCTAssertEqual(home.kind, .squat)
         XCTAssertEqual(home.tier, .accessory)
