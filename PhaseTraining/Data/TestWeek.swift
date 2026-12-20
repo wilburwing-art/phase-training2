@@ -97,6 +97,48 @@ enum TestWeek {
             .contains { isTrapBar($0.name) }
     }
 
+    /// Order in which logged lifts look for a host day.
+    static let hostOrder: [Lift] = [.squat, .deadlift, .bench, .ohp]
+
+    /// Main lift per exercise a test routine opens with, by coach.db id.
+    static let liftByTestExerciseId: [Int: Lift] = Dictionary(
+        routineIdBySlug.values.compactMap { routineId in
+            guard let lift = lift(forRoutineId: routineId),
+                  let exercise = CoachDatabase.shared.exercises(forRoutineId: routineId).first else { return nil }
+            return (exercise.exerciseId, lift)
+        },
+        uniquingKeysWith: { first, _ in first })
+
+    /// The main lifts logged with weight in the build weeks before
+    /// `weekStart`, each with the name it was last logged under. Only the
+    /// exercises the tests use count, through their aliases: a Cossack squat
+    /// reads as a squat by name and is no reason to test a back squat. The
+    /// window stops short of the test week before, so a test alone does not
+    /// keep a lift coming back.
+    static func loggedLifts(in sessions: [SavedSession], before weekStart: Date) -> [Lift: String] {
+        guard let start = Calendar.current.date(
+            byAdding: .weekOfYear, value: -PlanArc.buildWeeksBeforeDeload, to: weekStart) else { return [:] }
+        let block = sessions.filter { $0.startTime >= start && $0.startTime < weekStart }
+        var out: [Lift: String] = [:]
+        for set in TwinInputs.sets(from: block).sorted(by: { $0.date < $1.date }) where set.weight > 0 {
+            if let id = ExerciseLookupCache.shared.exerciseID(forName: set.exercise),
+               let lift = liftByTestExerciseId[id] {
+                out[lift] = set.exercise
+            }
+        }
+        return out
+    }
+
+    /// Whether a day of this focus trains the same half of the body as `lift`.
+    static func suits(_ focus: WorkoutFocus?, _ lift: Lift) -> Bool {
+        switch focus {
+        case .fullBodyA, .fullBodyB, nil: return true
+        case .legs, .lower: return lift == .squat || lift == .deadlift
+        case .push, .upper: return lift == .bench || lift == .ohp
+        case .pull: return lift == .deadlift
+        }
+    }
+
     /// Serve the test routines on the week's main-lift days. A day is eligible
     /// when it is a lift day with a workout and the user pinned nothing on
     /// it (no picked routine, no saved workout). A day with no untested main
@@ -106,6 +148,13 @@ enum TestWeek {
     /// A barbell front squat day hosts the squat test only when no back squat
     /// day in range took it (user model 3.8): a second pass after the main
     /// one, so a week with a back squat day tests the squat there.
+    ///
+    /// Then a lift day with no main lift hosts the test of a lift the person
+    /// logged in the last block (`loggedLifts`) that no day above took: leg
+    /// lifts rotate by block, so the deload week may not serve it (workout
+    /// generator 3.10). Days the generator built go before written sport
+    /// days, of which at most one gives way, and a day whose focus suits the
+    /// lift goes before one that does not.
     ///
     /// `alreadyTested` seeds the tested set, so a re-run after a check-in does
     /// not test a lift the week already serves. `from` skips days that start
@@ -128,25 +177,57 @@ enum TestWeek {
             { workout, tested in lift(in: workout, excluding: tested) },
             { workout, tested in tested.contains(.squat) ? nil : frontSquat(in: workout) },
         ]
+        /// The day's workout when the day may serve a test.
+        func openWorkout(_ idx: Int) -> GeneratedWorkout? {
+            let day = updated.days[idx]
+            guard day.kind == .lift, let workout = day.generatedWorkout,
+                  fromStart.map({ Calendar.current.startOfDay(for: day.date) >= $0 }) ?? true,
+                  day.routineId.flatMap(lift(forRoutineId:)) == nil,
+                  overrides.override(on: day.date)?.routineId == nil,
+                  overrides.customRoutineId(for: day.date) == nil else { return nil }
+            return workout
+        }
+        /// Serves the test of `lift` on the day. False when its build does not hold the lift.
+        func serve(_ lift: Lift, exerciseName: String, on idx: Int) -> Bool {
+            guard let slug = slug(for: lift, exerciseName: exerciseName, sessions: sessions),
+                  let routineId = routineIdBySlug[
+                      slug == trapBarDeadliftSlug && !trapBarServable ? deadliftSlug : slug],
+                  let test = build(routineId, updated.days[idx]),
+                  test.exercises.contains(where: { StrengthRateFit.mainLift(named: $0.name) == lift })
+            else { return false }
+            updated.days[idx].generatedWorkout = test
+            updated.days[idx].routineId = routineId
+            updated.days[idx].title = test.title
+            tested.insert(lift)
+            return true
+        }
+
         for find in passes {
             for idx in order {
-                let day = updated.days[idx]
-                guard day.kind == .lift, let workout = day.generatedWorkout,
-                      fromStart.map({ Calendar.current.startOfDay(for: day.date) >= $0 }) ?? true,
-                      day.routineId.flatMap(lift(forRoutineId:)) == nil,
-                      overrides.override(on: day.date)?.routineId == nil,
-                      overrides.customRoutineId(for: day.date) == nil,
-                      let found = find(workout, tested),
-                      let slug = slug(for: found.lift, exerciseName: found.exerciseName, sessions: sessions),
-                      let routineId = routineIdBySlug[
-                          slug == trapBarDeadliftSlug && !trapBarServable ? deadliftSlug : slug],
-                      let test = build(routineId, day),
-                      test.exercises.contains(where: { StrengthRateFit.mainLift(named: $0.name) == found.lift })
-                else { continue }
-                updated.days[idx].generatedWorkout = test
-                updated.days[idx].routineId = routineId
-                updated.days[idx].title = test.title
-                tested.insert(found.lift)
+                guard let workout = openWorkout(idx), let found = find(workout, tested) else { continue }
+                _ = serve(found.lift, exerciseName: found.exerciseName, on: idx)
+            }
+        }
+
+        guard let firstDate = order.first.map({ updated.days[$0].date }) else { return updated }
+        let logged = loggedLifts(in: sessions, before: firstDate.startOfTrainingWeek())
+        var writtenDayUsed = false
+        for lift in hostOrder where !tested.contains(lift) {
+            guard let name = logged[lift] else { continue }
+            let hosts = order.compactMap { idx -> (idx: Int, written: Bool, suits: Bool)? in
+                guard let workout = openWorkout(idx), !workout.exercises.isEmpty,
+                      self.lift(in: workout, excluding: []) == nil else { return nil }
+                return (idx, workout.authoredRoutineId != nil, suits(workout.focus, lift))
+            }
+            // Generated before written, then a suiting focus, then date order.
+            let ranked = [(false, true), (false, false), (true, true), (true, false)].flatMap { written, suits in
+                hosts.filter { $0.written == written && $0.suits == suits }
+            }
+            for host in ranked where !(host.written && writtenDayUsed) {
+                if serve(lift, exerciseName: name, on: host.idx) {
+                    writtenDayUsed = writtenDayUsed || host.written
+                    break
+                }
             }
         }
         return updated

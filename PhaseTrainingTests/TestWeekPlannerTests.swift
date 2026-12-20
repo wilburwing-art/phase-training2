@@ -777,6 +777,147 @@ final class TestWeekPlannerTests: XCTestCase {
         XCTAssertFalse(plan?.days.contains { $0.generatedWorkout?.authoredRoutineId.map(testRoutineIds.contains) == true } ?? true)
     }
 
+    // MARK: - Hosting a logged lift (workout generator 3.10)
+
+    private func hostDay(_ offset: Int, _ title: String, _ names: [String] = ["Goblet Squat"],
+                         focus: WorkoutFocus = .fullBodyA, written: Int? = nil) -> DayPlan {
+        var d = liftDay(offset, title, names)
+        d.generatedWorkout?.focus = focus
+        d.generatedWorkout?.authoredRoutineId = written
+        return d
+    }
+
+    private func served(_ days: [DayPlan], logged: [SavedSession],
+                        overrides: WeekOverrides? = nil) -> [Lift?] {
+        TestWeek.apply(to: plan(days), overrides: overrides ?? WeekOverrides(weekStart: monday(0)),
+                       sessions: logged, trapBarServable: true, build: fakeBuild).days.map(testedLift)
+    }
+
+    func test_liftByTestExerciseId_coversEveryTest() {
+        XCTAssertEqual(TestWeek.liftByTestExerciseId.count, TestWeek.routineIdBySlug.count)
+        XCTAssertEqual(Set(TestWeek.liftByTestExerciseId.values), Set(TestWeek.hostOrder))
+    }
+
+    func test_apply_dayWithNoMainLiftHostsTheLoggedLift() {
+        let days = [hostDay(0, "A"), hostDay(2, "B")]
+        XCTAssertEqual(served(days, logged: [session(day(-5), ["Barbell Back Squat"])]), [.squat, nil])
+        // Through an alias, as older history logged it.
+        XCTAssertEqual(served(days, logged: [session(day(-5), ["Squat (Barbell)"])]), [.squat, nil])
+        XCTAssertEqual(served(days, logged: []), [nil, nil])
+    }
+
+    func test_apply_onlyADoneTestLiftFromTheLastBlockIsHosted() {
+        let days = [hostDay(0, "A")]
+        XCTAssertEqual(served(days, logged: [session(day(-21), ["Barbell Back Squat"])]), [.squat])
+        XCTAssertEqual(served(days, logged: [session(day(-22), ["Barbell Back Squat"])]), [nil], "older block")
+        XCTAssertEqual(served(days, logged: [session(day(-5), ["Barbell Back Squat"], done: false)]), [nil], "not done")
+        XCTAssertEqual(served(days, logged: [session(day(-5), ["Cossack Squat"])]), [nil], "another squat")
+    }
+
+    func test_apply_aServedMainLiftIsNotHostedAgain() {
+        let days = [hostDay(0, "Free"), hostDay(3, "Squat day", ["Barbell Back Squat"])]
+        XCTAssertEqual(served(days, logged: [session(day(-5), ["Barbell Back Squat"])]), [nil, .squat])
+    }
+
+    func test_apply_hostOrder_generatedThenSuitingFocusThenDate() {
+        let squats = [session(day(-5), ["Barbell Back Squat"])]
+        XCTAssertEqual(served([hostDay(0, "Written", focus: .legs, written: 90),
+                               hostDay(1, "Upper", focus: .upper),
+                               hostDay(3, "Lower", focus: .lower)], logged: squats), [nil, nil, .squat])
+        XCTAssertEqual(served([hostDay(0, "Written", focus: .legs, written: 90),
+                               hostDay(1, "Upper", focus: .upper)], logged: squats), [nil, .squat])
+        XCTAssertEqual(served([hostDay(0, "Written push", focus: .push, written: 90),
+                               hostDay(1, "Written legs", focus: .legs, written: 90)], logged: squats), [nil, .squat])
+    }
+
+    func test_apply_atMostOneWrittenDayGivesWay() {
+        let logged = [session(day(-5), ["Barbell Back Squat", "Barbell Bench Press", "Conventional Deadlift"])]
+        let out = served([hostDay(0, "W1", written: 90), hostDay(2, "W2", written: 90), hostDay(4, "W3", written: 90)],
+                         logged: logged)
+        XCTAssertEqual(out, [.squat, nil, nil])
+    }
+
+    func test_apply_pinnedAndEmptyDaysDoNotHost() {
+        var overrides = WeekOverrides(weekStart: monday(0))
+        overrides.dayOverrides[day(0)] = .lift(routineId: 325)
+        overrides.customRoutineByDate[day(1)] = "custom-1"
+        let out = served([hostDay(0, "Picked"), hostDay(1, "Saved"), hostDay(2, "No fit", []), hostDay(4, "Free")],
+                         logged: [session(day(-5), ["Barbell Back Squat"])], overrides: overrides)
+        XCTAssertEqual(out, [nil, nil, nil, .squat])
+    }
+
+    private func swimmer(optIn: Bool, weeksIntoPhase w: Int) -> TrainingMemory {
+        var m = storeMemory(optIn: optIn, sport: "swimming")
+        m.phaseStartedAt = monday(-w)
+        return m
+    }
+
+    private func swimStore(_ tag: String, squats: Bool) -> PlanStore {
+        let store = makeStore(tag: tag)
+        if squats {
+            store.sessionStore?.savedSessions += [-18, -11, -4].map {
+                session(day($0).addingTimeInterval(18 * 3_600), ["Barbell Back Squat"])
+            }
+        }
+        return store
+    }
+
+    func test_store_swimmerWithLoggedSquatsTestsTheSquatInEveryBlock() {
+        for w in 0..<32 {   // 8 blocks
+            let week = swimStore("swim-\(w)", squats: true)
+                .generate(from: swimmer(optIn: true, weeksIntoPhase: w), today: monday(0))
+            let lifts = week.days.compactMap(testedLift)
+            XCTAssertEqual(lifts.filter { $0 == .squat }.count, 1, "week \(w): \(lifts)")
+            XCTAssertEqual(lifts.count, Set(lifts).count, "week \(w): \(lifts)")
+        }
+    }
+
+    /// With no logged main lift, a test sits only on a day whose plain deload
+    /// workout carries that lift, as before 3.10.
+    func test_store_swimmerWithNoSquatHistoryIsUnchanged() {
+        for w in 0..<32 {
+            let week = swimStore("swim-none-\(w)", squats: false)
+                .generate(from: swimmer(optIn: true, weeksIntoPhase: w), today: monday(0))
+            let plain = swimStore("swim-plain-\(w)", squats: false)
+                .generate(from: swimmer(optIn: false, weeksIntoPhase: w), today: monday(0))
+            XCTAssertEqual(week.days.count, plain.days.count)
+            for (d, p) in zip(week.days, plain.days) {
+                if let lift = testedLift(d) {
+                    XCTAssertTrue(p.generatedWorkout?.exercises.contains {
+                        StrengthRateFit.mainLift(named: $0.name) == lift } == true, "week \(w) \(p.title)")
+                } else {
+                    XCTAssertEqual(d.generatedWorkout?.exercises.map(\.exerciseId),
+                                   p.generatedWorkout?.exercises.map(\.exerciseId), "week \(w)")
+                }
+            }
+        }
+    }
+
+    /// Sore legs on the host day take the test off it and bring back the
+    /// workout an opted-out swimmer has there.
+    func test_applyRecovery_soreLegsOnTheHostDayBringItsWorkoutBack() throws {
+        let tested = swimStore("swim-sore", squats: true)
+        let week = tested.generate(from: swimmer(optIn: true, weeksIntoPhase: 0), today: monday(0))
+        let host = try XCTUnwrap(week.days.first { testedLift($0) == .squat })
+        let plain = swimStore("swim-sore-plain", squats: true)
+        _ = plain.generate(from: swimmer(optIn: false, weeksIntoPhase: 0), today: monday(0))
+        func sore(_ optIn: Bool) -> TrainingMemory {
+            var m = swimmer(optIn: optIn, weeksIntoPhase: 0)
+            m.soreness = [SorenessEntry(date: cal.startOfDay(for: host.date).addingTimeInterval(7 * 3_600),
+                                        soreness: "high", areas: ["quads", "glutes", "hamstrings"])]
+            return m
+        }
+        tested.applyRecovery(memory: sore(true), today: monday(0))
+        plain.applyRecovery(memory: sore(false), today: monday(0))
+        let after = try XCTUnwrap(tested.plan?.days.first { $0.id == host.id })
+        let expected = try XCTUnwrap(plain.plan?.days.first { cal.isDate($0.date, inSameDayAs: host.date) })
+        XCTAssertNil(testedLift(after))
+        XCTAssertEqual(after.generatedWorkout?.exercises.map(\.exerciseId),
+                       expected.generatedWorkout?.exercises.map(\.exerciseId))
+        let lifts = try XCTUnwrap(tested.plan).days.compactMap(testedLift)
+        XCTAssertEqual(lifts.count, Set(lifts).count)
+    }
+
     // MARK: - TrainingMemory
 
     func test_trainingMemory_oldPayloadDecodesOptedOut() throws {
