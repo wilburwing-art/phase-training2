@@ -54,6 +54,7 @@ final class LoadRuleAgreementTests: XCTestCase {
     /// (plan note weight, pill weight) for one history.
     private func both(_ lift: Lift, kg: Bool = false, today: Int, _ history: [Session_],
                       imported: [ImportedSet] = [], exerciseId: Int? = nil,
+                      band: ClosedRange<Int>? = nil,
                       file: StaticString = #filePath, line: UInt = #line) throws -> (note: String?, pill: String?) {
         let ex = try exercise(exerciseId ?? lift.catalogId)
         let unit = kg ? "kg" : "lbs"
@@ -64,7 +65,7 @@ final class LoadRuleAgreementTests: XCTestCase {
         let ctx = GeneratorContext.from(sessions: sessions, soreness: [], feedback: [],
                                         importedSets: imported, now: now)
         let hint = WorkoutGenerator.progressiveOverloadHint(for: ex, context: ctx, memory: memory,
-                                                            prescribedReps: "\(today)")
+                                                            prescribedReps: "\(today)", repBand: band)
         let noteUnit = kg ? " kg" : " lb"
         let note = hint.flatMap { h -> String? in
             guard h.hasPrefix("target: "), h.hasSuffix(noteUnit) else { return nil }
@@ -78,7 +79,8 @@ final class LoadRuleAgreementTests: XCTestCase {
         let pill = ProgressionSuggestion.suggest(
             prevSets: newestEx?.sets ?? [], targetReps: today, exerciseName: ex.name, unit: unit,
             profile: profile,
-            previous: newest.map { .init(targetReps: newestEx!.targetReps, date: $0.startTime) })
+            previous: newest.map { .init(targetReps: newestEx!.targetReps, date: $0.startTime) },
+            repBand: band)
         return (note, pill?.suggestedWeightString)
     }
 
@@ -254,9 +256,9 @@ final class LoadRuleAgreementTests: XCTestCase {
     private func target(_ prior: PriorBest?, _ last: LastAttempt? = nil,
                         adj: AutoregulationEngine.Adjustment = .neutral, reps: Int? = 5,
                         name: String = "Barbell Back Squat", step: Double? = nil,
-                        unit: String = "lb") -> LoadRule.Target? {
+                        unit: String = "lb", band: ClosedRange<Int>? = nil) -> LoadRule.Target? {
         LoadRule.target(prior: prior, last: last, adjustment: adj, targetReps: reps,
-                        exerciseName: name, typicalStepLb: step, unit: unit)
+                        exerciseName: name, typicalStepLb: step, unit: unit, repBand: band)
     }
 
     private func pb(_ w: Double, _ r: Int) -> PriorBest { PriorBest(weight: w, reps: r, date: now) }
@@ -302,5 +304,125 @@ final class LoadRuleAgreementTests: XCTestCase {
     func test_target_stepUpNeverBelowTheMappedLoad() {
         // 30 lb x12 for 12 on the 2.5 lb grid: 30.75 -> 30, floored at 30.
         XCTAssertEqual(target(pb(30, 12), reps: 12, name: "Dumbbell Curl"), .load(value: 30, decision: .stepUp))
+    }
+
+    // MARK: - Rep band (double progression)
+
+    private let band = 8...12
+
+    /// One set per entry in `reps`, reduced the way both callers reduce them.
+    private func attempt(_ w: Double, _ reps: [Int], asked: Int = 8) throws -> LastAttempt {
+        let sets = reps.enumerated().map { i, r in
+            LoggedSet(num: i + 1, weight: LoadRule.format(w), reps: "\(r)", rpe: "", done: true, setType: .normal)
+        }
+        return try XCTUnwrap(LastAttempt.from(sets: sets, unit: "lb", targetReps: asked, date: now))
+    }
+
+    private func bandTarget(_ w: Double, _ reps: [Int], adj: AutoregulationEngine.Adjustment = .neutral,
+                            name: String = "Bench Press", step: Double? = nil) throws -> LoadRule.Target? {
+        target(nil, try attempt(w, reps), adj: adj, reps: 10, name: name, step: step, band: band)
+    }
+
+    private func bandSession(_ w: Double, _ reps: [Int], daysAgo: Double = 3, asked: Int = 8) -> Session_ {
+        Session_(daysAgo: daysAgo, target: asked, sets: reps.map { Set_(w: w, r: $0) })
+    }
+
+    private func assertBand(_ lift: Lift, kg: Bool = false, _ history: [Session_], _ expected: String,
+                            file: StaticString = #filePath, line: UInt = #line) throws {
+        let r = try both(lift, kg: kg, today: 10, history, band: band)
+        XCTAssertEqual(r.note, expected, "plan note", file: file, line: line)
+        XCTAssertEqual(r.pill, expected, "pill", file: file, line: line)
+    }
+
+    func test_band_holdsUntilEverySetReachesTheTop() throws {
+        XCTAssertEqual(try bandTarget(185, [10, 10, 9]), .load(value: 185, decision: .hold))
+        XCTAssertEqual(try bandTarget(185, [12, 12, 11]), .load(value: 185, decision: .hold))
+        XCTAssertEqual(try bandTarget(185, [12, 12, 12]), .load(value: 190, decision: .stepUp))
+        try assertBand(.bench, [bandSession(185, [10, 10, 9])], "185")
+        try assertBand(.bench, [bandSession(185, [12, 12, 11])], "185")
+        try assertBand(.bench, [bandSession(185, [12, 12, 12])], "190")
+    }
+
+    func test_band_holdKeepsAnOffGridLoad() throws {
+        XCTAssertEqual(try bandTarget(187, [10, 10, 9]), .load(value: 187, decision: .hold))
+        try assertBand(.bench, [bandSession(187, [10, 10, 9])], "187")
+    }
+
+    func test_band_undoneSetHolds() throws {
+        let sets = [Set_(w: 185, r: 12), Set_(w: 185, r: 12), Set_(w: 185, r: 12, done: false)]
+        try assertBand(.bench, [Session_(daysAgo: 3, target: 8, sets: sets)], "185")
+    }
+
+    func test_band_unknownLowestRepsHolds() {
+        let last = la(185, 12, 8)
+        XCTAssertEqual(target(nil, last, band: band), .load(value: 185, decision: .hold))
+        XCTAssertEqual(LoadRule.bandReps(last: last, band: band), 8)
+    }
+
+    func test_band_stepUpMovesAtLeastOneGridStep() throws {
+        // 30 x1.025 = 30.75 snaps back to 30 on the 2.5 lb grid.
+        XCTAssertEqual(try bandTarget(30, [12, 12, 12], name: "Dumbbell Curl"), .load(value: 32.5, decision: .stepUp))
+        try assertBand(.curl, [bandSession(30, [12, 12, 12])], "32.5")
+    }
+
+    func test_band_stepsDownOnlyTwoRepsUnderTheBottom() throws {
+        XCTAssertEqual(try bandTarget(185, [5, 5, 5]), .load(value: 175, decision: .stepDown))
+        XCTAssertEqual(try bandTarget(185, [7, 7, 7]), .load(value: 185, decision: .hold))
+        // 20 x0.95 = 19 snaps back to 20, so the next step down is used.
+        XCTAssertEqual(try bandTarget(20, [5, 5, 5], name: "Dumbbell Curl"), .load(value: 17.5, decision: .stepDown))
+        // Nothing lighter on the grid.
+        XCTAssertNil(try bandTarget(2.5, [5, 5, 5], name: "Dumbbell Curl"))
+        try assertBand(.bench, [bandSession(185, [5, 5, 5])], "175")
+        try assertBand(.bench, [bandSession(185, [7, 7, 7])], "185")
+    }
+
+    func test_band_ignoredWhenLastSessionAskedForRepsOutsideIt() throws {
+        let last = try attempt(185, [5, 5, 5], asked: 5)
+        XCTAssertNotNil(target(nil, last, reps: 10))
+        XCTAssertEqual(target(nil, last, reps: 10, band: band), target(nil, last, reps: 10))
+        let history = [bandSession(185, [5, 5, 5], asked: 5)]
+        let banded = try both(.bench, today: 10, history, band: band)
+        let plain = try both(.bench, today: 10, history)
+        XCTAssertNotNil(plain.note)
+        XCTAssertEqual(banded.note, plain.note)
+        XCTAssertEqual(banded.pill, plain.pill)
+    }
+
+    func test_band_autoregulation() throws {
+        XCTAssertEqual(try bandTarget(185, [10, 10, 9], adj: .amplify), .load(value: 185, decision: .hold))
+        XCTAssertEqual(try bandTarget(185, [12, 12, 12], adj: .amplify), .load(value: 190, decision: .stepUp))
+        // Soften lightens a hold and nothing else: 185 x0.95 = 175.75 -> 175.
+        XCTAssertEqual(try bandTarget(185, [10, 10, 9], adj: .soften), .load(value: 175, decision: .hold))
+        XCTAssertEqual(try bandTarget(20, [10, 10, 9], adj: .soften, name: "Dumbbell Curl"),
+                       .load(value: 17.5, decision: .hold))
+        XCTAssertEqual(try bandTarget(185, [12, 12, 12], adj: .soften), .load(value: 190, decision: .stepUp))
+        XCTAssertEqual(try bandTarget(185, [5, 5, 5], adj: .soften), .load(value: 175, decision: .stepDown))
+        // Two sessions that met the asked 8 reps, the amplify pattern.
+        try assertBand(.bench, [bandSession(185, [10, 10, 9], daysAgo: 7), bandSession(185, [10, 10, 9])], "185")
+    }
+
+    func test_band_kgHoldPrintsTheNumberItWasGiven() throws {
+        for kg in [80.0, 82.5, 61.25, 81] {
+            try assertBand(.bench, kg: true, [bandSession(kg, [10, 10, 9])], LoadRule.format(kg))
+        }
+        try assertBand(.bench, kg: true, [bandSession(80, [12, 12, 12])], "82.5")
+    }
+
+    func test_bandReps() throws {
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [12, 12, 12]), band: band), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 10, 9]), band: band), 10)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [12, 12, 11]), band: band), 12)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 9, 3]), band: band), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [5, 5, 5]), band: band), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: try attempt(185, [10, 10, 9], asked: 5), band: band), 8)
+        XCTAssertEqual(LoadRule.bandReps(last: nil, band: band), 8)
+    }
+
+    func test_noBand_bestSetAloneStillStepsUp() throws {
+        let last = try attempt(185, [12, 12, 11], asked: 12)
+        XCTAssertEqual(target(nil, last, reps: 12, name: "Bench Press"), .load(value: 190, decision: .stepUp))
+        let r = try both(.bench, today: 12, [bandSession(185, [12, 12, 11], asked: 12)])
+        XCTAssertEqual(r.note, "190")
+        XCTAssertEqual(r.pill, "190")
     }
 }

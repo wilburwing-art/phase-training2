@@ -42,10 +42,12 @@ final class ProgressionSuggestionTests: XCTestCase {
 
     /// No profile; last session asked for `lastTarget` reps (today's by default).
     private func suggest(_ prev: [LoggedSet], target: Int, lastTarget: Int? = nil,
-                         name: String = "Bench Press", unit: String = "lbs") -> ProgressionSuggestion.Result? {
+                         name: String = "Bench Press", unit: String = "lbs",
+                         band: ClosedRange<Int>? = nil) -> ProgressionSuggestion.Result? {
         ProgressionSuggestion.suggest(
             prevSets: prev, targetReps: target, exerciseName: name, unit: unit, profile: nil,
-            previous: .init(targetReps: lastTarget ?? target, date: lastDate))
+            previous: .init(targetReps: lastTarget ?? target, date: lastDate),
+            repBand: band)
     }
 
     // MARK: - The number
@@ -145,7 +147,44 @@ final class ProgressionSuggestionTests: XCTestCase {
         XCTAssertEqual(r.basis, .repRemap)
     }
 
+    // MARK: - Rep band wording
+
+    func test_band_wording() throws {
+        let up = try XCTUnwrap(suggest(sets("185", "12"), target: 8, band: 8...12))
+        XCTAssertEqual(up.rationale, "Every set reached 12 last time. Step up and start again at 8.")
+        XCTAssertEqual(up.label, "+5")
+        XCTAssertEqual(up.basis, .lastSession)  // 12 against 8 is past the rep gap
+
+        let hold = try XCTUnwrap(suggest([set("185", "12"), set("185", "11")], target: 8, band: 8...12))
+        XCTAssertEqual(hold.rationale, "Not every set reached 12 last time. Same load, add reps.")
+        XCTAssertEqual(hold.label, "hold")
+        XCTAssertEqual(hold.basis, .lastSession)
+
+        let down = try XCTUnwrap(suggest(sets("185", "3"), target: 6, band: 6...10))
+        XCTAssertEqual(down.rationale, "Reps fell below 6 last time. Back off.")
+        XCTAssertEqual(down.label, "−10")
+        XCTAssertEqual(down.basis, .lastSession)
+    }
+
+    func test_band_outsideIt_keepsTheRepRemapWording() throws {
+        let r = try XCTUnwrap(suggest(sets("185", "5"), target: 10, lastTarget: 5, band: 8...12))
+        XCTAssertEqual(r.basis, .repRemap)
+        XCTAssertEqual(r, suggest(sets("185", "5"), target: 10, lastTarget: 5))
+    }
+
     // MARK: - Last-attempt reduction
+
+    func test_lastAttempt_lowestRepsOverEveryWorkingSet() throws {
+        func lowest(_ s: [LoggedSet]) throws -> Int? {
+            try XCTUnwrap(LastAttempt.from(sets: s, unit: "lbs", targetReps: 8, date: lastDate)).lowestReps
+        }
+        // Warm-ups and drop sets do not count; a lighter back-off set does.
+        XCTAssertEqual(try lowest([set("95", "3", type: .warmup), set("185", "12"), set("185", "10"),
+                                   set("135", "2", type: .drop)]), 10)
+        XCTAssertEqual(try lowest([set("185", "12"), set("155", "9")]), 9)
+        XCTAssertEqual(try lowest([set("185", "12"), set("185", "12", done: false)]), 0)
+        XCTAssertEqual(try lowest([set("185", "12"), set("185", "")]), 0)
+    }
 
     func test_lastAttempt_heaviestWorkingSetAndBestRepsAtIt() throws {
         let prev = [set("225", "1", type: .warmup), set("185", "8"), set("205", "8", done: false),

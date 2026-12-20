@@ -135,13 +135,15 @@ enum ProgressionSuggestion {
     ///
     /// `previous` is the session the sets came from. Without it the sets are
     /// read against today's target reps and dated by the profile.
+    /// `repBand` is the band the row asks for, passed through to the rule.
     static func suggest(
         prevSets: [LoggedSet],
         targetReps: Int,
         exerciseName: String,
         unit: String,
         profile: HistoryProfile.ExerciseProfile?,
-        previous: PreviousSession? = nil
+        previous: PreviousSession? = nil,
+        repBand: ClosedRange<Int>? = nil
     ) -> Result? {
         let perLb = LoadRule.isKg(unit) ? ImportUnitCorrection.kgPerLb : 1
         let last = LastAttempt.from(sets: prevSets, unit: unit,
@@ -152,7 +154,8 @@ enum ProgressionSuggestion {
             adjustment: profile?.autoregulation ?? .neutral,
             targetReps: targetReps > 0 ? targetReps : nil,
             exerciseName: exerciseName,
-            typicalStepLb: profile?.typicalStepLb, unit: unit)
+            typicalStepLb: profile?.typicalStepLb, unit: unit,
+            repBand: repBand)
         else { return nil }
 
         guard let last else {
@@ -160,6 +163,20 @@ enum ProgressionSuggestion {
                           rationale: "From your recent logged and imported sets", basis: .history)
         }
         let delta = ((value - last.weight * perLb) * 1000).rounded() / 1000
+        if let repBand, LoadRule.bandApplies(repBand, last: last) {
+            let rationale: String
+            switch decision {
+            case .stepUp:
+                rationale = "Every set reached \(repBand.upperBound) last time. "
+                    + "Step up and start again at \(repBand.lowerBound)."
+            case .hold:
+                rationale = "Not every set reached \(repBand.upperBound) last time. Same load, add reps."
+            case .stepDown:
+                rationale = "Reps fell below \(repBand.lowerBound) last time. Back off."
+            }
+            return Result(suggestedWeight: value, delta: delta, label: signedLabel(delta),
+                          rationale: rationale, basis: .lastSession)
+        }
         if abs(last.reps - targetReps) > repGapLimit {
             return Result(suggestedWeight: value, delta: delta, label: "for \(targetReps) reps",
                           rationale: "Last time was \(last.reps) reps; today asks for \(targetReps).",

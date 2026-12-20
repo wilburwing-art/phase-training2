@@ -12,14 +12,15 @@ extension WorkoutGenerator {
     ///   1. LLM strategy targetWeightOverrides — explicit prescriptions ("bench at 90%").
     ///   2. `LoadRule.target` from the prior best, last attempt, completion
     ///      pattern and usual step, at the band's midpoint reps. The Log pill
-    ///      shows the same number.
+    ///      shows the same number. `repBand` turns on its double progression.
     ///   3. Nothing — no signal, no note.
     static func progressiveOverloadHint(
         for exercise: Exercise,
         context: GeneratorContext,
         memory: TrainingMemory,
         prescribedReps: String,
-        strategy: GeneratorStrategy = .auto
+        strategy: GeneratorStrategy = .auto,
+        repBand: ClosedRange<Int>? = nil
     ) -> String? {
         let key = exercise.name.lowercased()
         // Layer 1: explicit LLM override — a load to work up to, as given.
@@ -36,7 +37,8 @@ extension WorkoutGenerator {
             targetReps: repBandMidpoint(prescribedReps),
             exerciseName: exercise.name,
             typicalStepLb: ExerciseKey.lookup(context.loadStepLb, name: exercise.name),
-            unit: unit)
+            unit: unit,
+            repBand: repBand)
         switch target {
         case let .load(value, _)?: return "target: \(LoadRule.format(value)) \(unit)"
         case let .reps(n)?:        return "target: \(n) reps"

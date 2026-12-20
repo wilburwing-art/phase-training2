@@ -15,6 +15,10 @@
 //      (`ProgressionSuggestion.personalStep`).
 // A bodyweight prior (weight 0) progresses by reps instead: one more than
 // the best set.
+//
+// A row that asks for a rep band ("8-12") runs double progression instead of
+// steps 1 to 3 when last session's asked reps sit inside the band: hold the
+// load on the bar until every working set reaches the top, then step up.
 
 import Foundation
 
@@ -30,11 +34,16 @@ enum LoadRule {
     static func target(prior: PriorBest?, last: LastAttempt?,
                        adjustment: AutoregulationEngine.Adjustment,
                        targetReps: Int?, exerciseName: String,
-                       typicalStepLb: Double?, unit: String) -> Target? {
+                       typicalStepLb: Double?, unit: String,
+                       repBand: ClosedRange<Int>? = nil) -> Target? {
         guard let prior = prior ?? last.map({ PriorBest(weight: $0.weight, reps: $0.reps, date: $0.date) })
         else { return nil }
         if prior.weight == 0 {
             return prior.reps > 0 ? .reps(prior.reps + 1) : nil
+        }
+        if let repBand, let last, bandApplies(repBand, last: last) {
+            return bandTarget(last: last, band: repBand, adjustment: adjustment,
+                              exerciseName: exerciseName, typicalStepLb: typicalStepLb, unit: unit)
         }
         let decision = ProgressionDecision.decide(prior: prior, last: last)
 
@@ -65,6 +74,60 @@ enum LoadRule {
         }
         guard value > 0 else { return nil }
         return .load(value: value, decision: decision)
+    }
+
+    // MARK: - Rep band
+
+    /// Whether last session can be read against `band`. The same lift can be
+    /// 5 reps on a strength day and 8 to 12 on a size day, and the 5-rep load
+    /// is the wrong one to hold for 8 to 12.
+    static func bandApplies(_ band: ClosedRange<Int>?, last: LastAttempt?) -> Bool {
+        guard let band, let last else { return false }
+        return band.contains(last.targetReps)
+    }
+
+    /// Reps to aim for in `band`: one more than the weakest set on a hold,
+    /// else the bottom of the band.
+    static func bandReps(last: LastAttempt?, band: ClosedRange<Int>) -> Int {
+        guard let last, bandApplies(band, last: last),
+              bandDecision(last: last, band: band) == .hold else { return band.lowerBound }
+        return min(max((last.lowestReps ?? 0) + 1, band.lowerBound), band.upperBound)
+    }
+
+    /// Step up once every working set reached the top of the band, step down
+    /// when the best set fell two or more short of the bottom, else hold. An
+    /// unknown `lowestReps` never steps up.
+    private static func bandDecision(last: LastAttempt, band: ClosedRange<Int>) -> ProgressionDecision {
+        if let lowest = last.lowestReps, lowest >= band.upperBound { return .stepUp }
+        return last.reps <= band.lowerBound - 2 ? .stepDown : .hold
+    }
+
+    /// The load for a band row, from the weight last on the bar with no rep
+    /// mapping. `.amplify` is ignored: meeting the asked reps twice is a
+    /// normal fortnight inside a band. `.soften` lightens a hold only.
+    private static func bandTarget(last: LastAttempt, band: ClosedRange<Int>,
+                                   adjustment: AutoregulationEngine.Adjustment,
+                                   exerciseName: String, typicalStepLb: Double?,
+                                   unit: String) -> Target? {
+        let weight = last.weight * (isKg(unit) ? ImportUnitCorrection.kgPerLb : 1)
+        let step = ProgressionSuggestion.personalStep(
+            typicalStepLb: typicalStepLb, workingWeight: weight, unit: unit,
+            compound: ProgressionSuggestion.isCompound(name: exerciseName))
+        // At least one grid step lighter. The tolerance is the one in `snap`.
+        func lighter() -> Double {
+            min(snap(weight * 0.95, to: step), (((weight - 1e-6) / step).rounded(.up) - 1) * step)
+        }
+        let decision = bandDecision(last: last, band: band)
+        let value: Double
+        switch decision {
+        case .stepUp:
+            value = max(snap(weight * 1.025, to: step), (((weight + 1e-6) / step).rounded(.down) + 1) * step)
+        case .hold:
+            value = adjustment == .soften ? lighter() : (weight * 100).rounded() / 100
+        case .stepDown:
+            value = lighter()
+        }
+        return value > 0 ? .load(value: value, decision: decision) : nil
     }
 
     static func isKg(_ unit: String) -> Bool { unit.lowercased() == "kg" }

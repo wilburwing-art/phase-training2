@@ -186,21 +186,25 @@ enum ExerciseKey {
 }
 
 /// The last completed session's working sets for one exercise, reduced to
-/// the one question progression needs: at the heaviest weight lifted, how
-/// many reps landed against how many were asked.
+/// what progression needs: at the heaviest weight lifted, how many reps
+/// landed against how many were asked, and the fewest reps in any set.
 struct LastAttempt: Equatable {
     let weight: Double      // lb, heaviest completed normal or failure set
     let reps: Int           // best reps at that weight
     let targetReps: Int     // what the session asked for
     let date: Date
+    /// Fewest reps over every working set at any weight. A set left undone,
+    /// or done with no readable reps, counts as 0. Nil when not known.
+    var lowestReps: Int? = nil
 }
 
 extension LastAttempt {
     /// One session's sets reduced the way progression reads them: the
     /// heaviest done working set (`countsForStrength`) with weight and reps
-    /// above zero, and the best reps at that weight. `unit` is the row's
-    /// unit; the weight comes back in lb. Nil when no set qualifies. The plan
-    /// note (`GeneratorContext.buildLastAttempt`) and the Log pill
+    /// above zero, the best reps at that weight, and the fewest reps in any
+    /// working set. `unit` is the row's unit; the weight comes back in lb.
+    /// Nil when no set qualifies. The plan note
+    /// (`GeneratorContext.buildLastAttempt`) and the Log pill
     /// (`ProgressionSuggestion.suggest`) both reduce through here.
     static func from(sets: [LoggedSet], unit: String, targetReps: Int, date: Date) -> LastAttempt? {
         var bestW = 0.0, bestR = 0
@@ -210,7 +214,8 @@ extension LastAttempt {
         }
         guard bestW > 0 else { return nil }
         let lb = LoadRule.isKg(unit) ? bestW / ImportUnitCorrection.kgPerLb : bestW
-        return LastAttempt(weight: lb, reps: bestR, targetReps: targetReps, date: date)
+        let lowest = sets.filter(\.countsForStrength).map { $0.done ? $0.repsValue ?? 0 : 0 }.min()
+        return LastAttempt(weight: lb, reps: bestR, targetReps: targetReps, date: date, lowestReps: lowest)
     }
 }
 
