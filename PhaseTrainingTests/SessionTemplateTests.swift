@@ -122,16 +122,6 @@ final class SessionTemplateTests: XCTestCase {
         }
     }
 
-    /// Optional slots dropped from the end until the session fits, the first
-    /// step of 3.3's fit to time.
-    private func fitted(_ t: SessionTemplate, toMinutes minutes: Double) -> [SessionTemplate.Slot] {
-        var slots = t.slots
-        while t.estimatedMinutes(slots) > minutes, let last = slots.lastIndex(where: { !$0.isRequired }) {
-            slots.remove(at: last)
-        }
-        return slots
-    }
-
     /// Mean credit per bucket of one hard set from a slot, over the movements
     /// an intermediate can be given there. Selection (3.2) is not built yet,
     /// so every eligible movement weighs the same.
@@ -150,8 +140,11 @@ final class SessionTemplateTests: XCTestCase {
     private func weeklySets(days: Int, _ objective: TemplateObjective) throws -> [MuscleBucket: Double] {
         var total: [MuscleBucket: Double] = [:]
         for base in try XCTUnwrap(Self.splits[days]) {
-            for slot in fitted(try template(base, objective), toMinutes: 60) {
-                for (bucket, value) in credit(slot) { total[bucket, default: 0] += value * Double(slot.sets) }
+            let slots = try template(base, objective).slots
+            let sets = SlotSessionFit.setsByPosition(slots, toMinutes: 60)
+            for slot in slots {
+                let count = Double(sets[slot.position] ?? 0)
+                for (bucket, value) in credit(slot) { total[bucket, default: 0] += value * count }
             }
         }
         return total

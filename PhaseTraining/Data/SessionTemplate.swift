@@ -31,7 +31,10 @@ struct SessionTemplate: Equatable {
         /// Working time plus rest: 3 s a rep at the top of the range and 15 s
         /// to set up, then the rest after each set, the last one included as
         /// the change to the next slot. Warm-up sets are not counted.
-        var estimatedSeconds: Int {
+        var estimatedSeconds: Int { estimatedSeconds(sets: sets) }
+
+        /// The same with `sets` in place of the template's count.
+        func estimatedSeconds(sets: Int) -> Int {
             sets * (3 * reps.upperBound + 15 + restSeconds)
         }
     }
