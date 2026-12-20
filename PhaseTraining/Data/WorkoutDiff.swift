@@ -121,14 +121,18 @@ enum WorkoutDiffBuilder {
                 rpe: nil,
                 tempo: nil,
                 source: existing.source,
-                supersetGroup: existing.supersetGroup
+                supersetGroup: existing.supersetGroup,
+                repBand: existing.repBand
             )
 
         case "adjust":
             guard let name = change.exerciseName,
                   let idx = workout.exercises.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { return }
             if let s = change.sets         { workout.exercises[idx].sets = max(1, min(20, s)) }
-            if let r = change.reps         { workout.exercises[idx].reps = r }
+            if let r = change.reps {
+                workout.exercises[idx].reps = r
+                workout.exercises[idx].repBand = nil   // the user's own reps
+            }
             if let rest = change.restSeconds { workout.exercises[idx].restSeconds = max(15, min(600, rest)) }
 
         default:

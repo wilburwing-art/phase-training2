@@ -127,6 +127,18 @@ enum ProgressionSuggestion {
     /// routine.
     static let repGapLimit = 2
 
+    /// The reps a row asks for today: `targetReps`, or with a band the count
+    /// `LoadRule.bandReps` picks from last session's sets.
+    static func askedReps(targetReps: Int, repBand: ClosedRange<Int>?,
+                          prevSets: [LoggedSet], unit: String,
+                          previous: PreviousSession?) -> Int {
+        guard let repBand else { return targetReps }
+        let last = LastAttempt.from(sets: prevSets, unit: unit,
+                                    targetReps: previous?.targetReps ?? repBand.lowerBound,
+                                    date: previous?.date ?? .distantPast)
+        return LoadRule.bandReps(last: last, band: repBand)
+    }
+
     /// The suggestion the Log pill, the Today tile and the prefill show.
     /// `LoadRule.target` with the profile's estimate as the prior, last
     /// session's sets as the last attempt (in `unit`), the profile's

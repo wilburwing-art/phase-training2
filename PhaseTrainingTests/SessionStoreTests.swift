@@ -389,4 +389,50 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(ex.previousSet(forRow: 2)?.weight, "100", "a drop row pairs with the previous drop")
         XCTAssertEqual(ex.previousSet(forRow: 3)?.weight, "140", "a failure row pairs with the previous normal or failure set at its position")
     }
+
+    // MARK: - Rep band payloads
+
+    func test_repBand_absentFromOlderPayloads_decodesToNil() throws {
+        let generated = """
+        {"id":"a","exerciseId":900,"name":"Bench Press","isCompound":true,"sets":3,"reps":"8-12","restSeconds":90}
+        """
+        let template = """
+        {"id":"a","name":"Bench Press","unit":"lbs","targetSets":3,"targetReps":8,"rest":90}
+        """
+        let logged = """
+        {"id":"a","name":"Bench Press","unit":"lbs","targetSets":3,"targetReps":8,"rest":90,"sets":[],"prevSets":[]}
+        """
+        let d = JSONDecoder()
+        XCTAssertNil(try d.decode(GeneratedExercise.self, from: Data(generated.utf8)).repBand)
+        XCTAssertNil(try d.decode(ExerciseTemplate.self, from: Data(template.utf8)).repBand)
+        XCTAssertNil(try d.decode(LoggedExercise.self, from: Data(logged.utf8)).repBand)
+    }
+
+    func test_repBand_roundTrips() throws {
+        func roundTrip<T: Codable>(_ value: T) throws -> T {
+            let data = try JSONEncoder().encode(value)
+            XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\"repBand\":[8,12]"))
+            return try JSONDecoder().decode(T.self, from: data)
+        }
+        let g = GeneratedExercise(id: "a", exerciseId: 900, name: "Bench Press", isCompound: true,
+                                  sets: 3, reps: "8-12", restSeconds: 90, repBand: 8...12)
+        let t = ExerciseTemplate(id: "a", name: "Bench Press", type: nil, unit: "lbs",
+                                 targetSets: 3, targetReps: 8, rest: 90, repBand: 8...12)
+        let l = LoggedExercise(id: "a", name: "Bench Press", type: nil, unit: "lbs", targetSets: 3,
+                               targetReps: 10, rest: 90, sets: [], prevSets: [], repBand: 8...12)
+        XCTAssertEqual(try roundTrip(g), g)
+        XCTAssertEqual(try roundTrip(t), t)
+        XCTAssertEqual(try roundTrip(l), l)
+    }
+
+    func test_repTarget_editorKeepsTheBandOnlyWhenRepsAreUnchanged() {
+        let row = ExerciseTemplate(id: "a", name: "Bench Press", type: nil, unit: "lbs",
+                                   targetSets: 3, targetReps: 8, rest: 90, repBand: 8...12)
+        let kept = row.repTarget(savedReps: 10, openedWith: 10)
+        XCTAssertEqual(kept.reps, 8)
+        XCTAssertEqual(kept.band, 8...12)
+        let edited = row.repTarget(savedReps: 8, openedWith: 10)
+        XCTAssertEqual(edited.reps, 8)
+        XCTAssertNil(edited.band)
+    }
 }

@@ -251,10 +251,15 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
     /// through `toWorkoutTemplate` → ExerciseTemplate → LoggedExercise so
     /// the LogScreen renders the superset visually.
     var supersetGroup: Int? = nil
+    /// The rep band a generated row asks for (8 to 12): turns on double
+    /// progression in `LoadRule`. Nil on written and custom rows, whatever
+    /// their `reps` text says.
+    var repBand: ClosedRange<Int>? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, exerciseId, name, pattern, isCompound, sets, reps
         case restSeconds, notes, rpe, tempo, source, warmUpSets, supersetGroup
+        case repBand
     }
 
     init(id: String, exerciseId: Int, name: String, pattern: String? = nil,
@@ -262,7 +267,8 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
          notes: String? = nil, rpe: String? = nil, tempo: String? = nil,
          source: ExercisePickSource = .recipe,
          warmUpSets: [WarmUpSet]? = nil,
-         supersetGroup: Int? = nil) {
+         supersetGroup: Int? = nil,
+         repBand: ClosedRange<Int>? = nil) {
         self.id = id; self.exerciseId = exerciseId; self.name = name
         self.pattern = pattern; self.isCompound = isCompound
         self.sets = sets; self.reps = reps; self.restSeconds = restSeconds
@@ -270,6 +276,7 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
         self.source = source
         self.warmUpSets = warmUpSets
         self.supersetGroup = supersetGroup
+        self.repBand = repBand
     }
 
     init(from decoder: Decoder) throws {
@@ -288,6 +295,7 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
         self.source = (try? c.decode(ExercisePickSource.self, forKey: .source)) ?? .recipe
         self.warmUpSets = (try? c.decodeIfPresent([WarmUpSet].self, forKey: .warmUpSets)) ?? nil
         self.supersetGroup = (try? c.decodeIfPresent(Int.self, forKey: .supersetGroup)) ?? nil
+        self.repBand = (try? c.decodeIfPresent(ClosedRange<Int>.self, forKey: .repBand)) ?? nil
     }
 }
 
@@ -328,7 +336,8 @@ extension GeneratedWorkout {
                     tempo: gex.tempo,
                     supersetGroup: gex.supersetGroup,
                     repsLabel: gex.reps,
-                    warmUpSets: gex.warmUpSets
+                    warmUpSets: gex.warmUpSets,
+                    repBand: gex.repBand
                 )
             }
         )

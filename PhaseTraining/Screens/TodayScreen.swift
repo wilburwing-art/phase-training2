@@ -210,15 +210,16 @@ struct TodayScreen: View {
         .preferredColorScheme(.dark)
         .sheet(item: $editingExIdx.exerciseSheetItem) { wrapped in
             let ex = editableTemplate?.exercises[wrapped.index]
+            let openedReps = ex.map { askedReps(for: $0) } ?? 8
             ExerciseEditorSheet(
                 name: ex?.name ?? "Exercise",
                 sets: ex?.targetSets ?? 3,
-                reps: ex?.targetReps ?? 8,
+                reps: openedReps,
                 rest: ex?.rest ?? 90,
                 rpe: ex?.rpe,
                 tempo: ex?.tempo,
                 onSave: { sets, reps, rest in
-                    updateExercise(at: wrapped.index, sets: sets, reps: reps, rest: rest)
+                    updateExercise(at: wrapped.index, sets: sets, reps: reps, openedReps: openedReps, rest: rest)
                 },
                 onInfo: {
                     if let ex {

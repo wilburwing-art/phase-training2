@@ -468,6 +468,7 @@ struct DayWorkoutPreviewSheet: View {
     private func updateExercise(at idx: Int, sets: Int, reps: Int, rest: Int) {
         guard let tmpl = template, tmpl.exercises.indices.contains(idx) else { return }
         let old = tmpl.exercises[idx]
+        let dose = old.repTarget(savedReps: reps, openedWith: old.targetReps)
         var newExercises = tmpl.exercises
         newExercises[idx] = ExerciseTemplate(
             id: old.id,
@@ -475,11 +476,12 @@ struct DayWorkoutPreviewSheet: View {
             type: old.type,
             unit: old.unit,
             targetSets: sets,
-            targetReps: reps,
+            targetReps: dose.reps,
             rest: rest,
             rpe: old.rpe,
             tempo: old.tempo,
-            supersetGroup: old.supersetGroup
+            supersetGroup: old.supersetGroup,
+            repBand: dose.band
         )
         template = WorkoutTemplate(
             id: tmpl.id,

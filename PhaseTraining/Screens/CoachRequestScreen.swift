@@ -511,7 +511,10 @@ struct CoachRequestScreen: View {
         slot.name = picked.name
         slot.isCompound = picked.isCompound
         if let s = picked.defaultSets { slot.sets = s }
-        if let r = picked.defaultReps, !r.isEmpty { slot.reps = r }
+        if let r = picked.defaultReps, !r.isEmpty {
+            slot.reps = r
+            slot.repBand = nil
+        }
         if let rest = picked.defaultRest, let seconds = restSeconds(from: rest) {
             slot.restSeconds = seconds
         }

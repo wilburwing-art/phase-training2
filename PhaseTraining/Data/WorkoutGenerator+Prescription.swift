@@ -46,6 +46,19 @@ extension WorkoutGenerator {
         }
     }
 
+    /// The plan note for a row. A band row is priced at the reps Log will ask
+    /// for (`LoadRule.bandReps`): the band's midpoint gives another load when
+    /// last session sits outside the band.
+    static func overloadHint(for row: GeneratedExercise, exercise: Exercise,
+                             context: GeneratorContext, memory: TrainingMemory) -> String? {
+        let reps = row.repBand.map { band in
+            String(LoadRule.bandReps(
+                last: ExerciseKey.lookup(context.lastAttempt, name: exercise.name), band: band))
+        } ?? row.reps
+        return progressiveOverloadHint(for: exercise, context: context, memory: memory,
+                                       prescribedReps: reps, repBand: row.repBand)
+    }
+
     /// Midpoint rep count of a prescription string: "5" → 5, "6-12" → 9,
     /// "8-15" → 12. Returns nil for non-numeric bands ("AMRAP", "30s hold").
     static func repBandMidpoint(_ reps: String) -> Int? {

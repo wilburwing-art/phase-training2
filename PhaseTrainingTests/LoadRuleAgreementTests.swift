@@ -425,4 +425,99 @@ final class LoadRuleAgreementTests: XCTestCase {
         XCTAssertEqual(r.note, "190")
         XCTAssertEqual(r.pill, "190")
     }
+
+    // MARK: - Rep band, row to Log
+
+    /// A band row the way it travels: plan note, template, session, Log pill.
+    /// All three weights must be `weight`, and the row must ask `reps`.
+    private func assertBandRow(_ lifted: Double, _ reps: [Int], lastAsked: Int = 8, kg: Bool = false,
+                               weight: String, asks: Int,
+                               file: StaticString = #filePath, line: UInt = #line) throws {
+        let ex = try exercise(Lift.bench.catalogId)
+        let unit = kg ? "kg" : "lbs"
+        let start = Date().addingTimeInterval(-3 * 86_400)
+        let sets = reps.enumerated().map { i, r in
+            LoggedSet(num: i + 1, weight: LoadRule.format(lifted), reps: "\(r)", rpe: "", done: true)
+        }
+        let past = LoggedExercise(id: "e", name: ex.name, type: nil, unit: unit, targetSets: 3,
+                                  targetReps: lastAsked, rest: 120, sets: sets, prevSets: [])
+        let store = SessionStore(defaults: UserDefaults(suiteName: "band-\(UUID().uuidString)")!,
+                                 userDB: UserDatabase(path: ":memory:"))
+        store.saveAll([SavedSession(templateId: "old", name: "n", category: "c", startTime: start,
+                                    exercises: [past], feel: nil, note: nil,
+                                    endTime: start.addingTimeInterval(3_600), duration: 3_600)])
+
+        let row = GeneratedExercise(id: "r", exerciseId: ex.id, name: ex.name, isCompound: true,
+                                    sets: 3, reps: "8-12", restSeconds: 120, repBand: band)
+        let workout = GeneratedWorkout(title: "Push", summary: "", exercises: [row],
+                                       estimatedMinutes: 30, provenance: "test")
+        var memory = TrainingMemory()
+        memory.usesImperial = !kg
+        let ctx = GeneratorContext.from(sessions: store.savedSessions, soreness: [], feedback: [], now: Date())
+        let note = "target: \(weight) \(kg ? "kg" : "lb")"
+        XCTAssertEqual(WorkoutGenerator.overloadHint(for: row, exercise: ex, context: ctx, memory: memory),
+                       note, "plan note", file: file, line: line)
+        let refreshed = WorkoutGenerator.represcribe(workout: workout, mode: .weightsOnly, focus: .push,
+                                                     memory: memory, context: ctx)
+        XCTAssertEqual(refreshed.exercises[0].notes, note, "refreshed note", file: file, line: line)
+        XCTAssertEqual(refreshed.exercises[0].repBand, band, file: file, line: line)
+
+        var template = workout.toWorkoutTemplate(id: "today")
+        let t = template.exercises[0]
+        XCTAssertEqual(t.unit, "lbs", file: file, line: line)
+        XCTAssertEqual(t.repBand, band, file: file, line: line)
+        if kg {
+            // Generated rows always log in lbs, so the kg row is built here.
+            template = WorkoutTemplate(id: template.id, name: template.name, category: template.category, exercises: [
+                ExerciseTemplate(id: t.id, name: t.name, type: t.type, unit: "kg", targetSets: t.targetSets,
+                                 targetReps: t.targetReps, rest: t.rest, repBand: t.repBand)
+            ])
+        }
+        let logged = store.createSession(from: template).exercises[0]
+        XCTAssertEqual(logged.targetReps, asks, "asked reps", file: file, line: line)
+        XCTAssertEqual(logged.repBand, band, file: file, line: line)
+        XCTAssertEqual(logged.sets.map(\.weight), [weight, weight, weight], "prefill", file: file, line: line)
+        XCTAssertEqual(logged.sets.map(\.reps), Array(repeating: "\(asks)", count: 3), file: file, line: line)
+
+        let pill = ProgressionSuggestion.suggest(
+            prevSets: logged.prevSets, targetReps: logged.targetReps, exerciseName: logged.name,
+            unit: logged.unit, profile: store.historyProfile.profile(forExerciseNamed: logged.name),
+            previous: store.previousSession(forExerciseNamed: logged.name, prevSets: logged.prevSets),
+            repBand: logged.repBand)
+        XCTAssertEqual(pill?.suggestedWeightString, weight, "pill", file: file, line: line)
+    }
+
+    func test_bandRow_holdAsksOneMoreThanTheWeakestSet() throws {
+        try assertBandRow(185, [10, 10, 9], weight: "185", asks: 10)
+    }
+
+    func test_bandRow_stepUpStartsAgainAtTheBottom() throws {
+        try assertBandRow(185, [12, 12, 12], weight: "190", asks: 8)
+    }
+
+    func test_bandRow_stepDownAsksTheBottom() throws {
+        try assertBandRow(185, [5, 5, 5], weight: "175", asks: 8)
+    }
+
+    /// 185x5 -> e1RM 215.8 -> 170.4 at 8 reps, x1.025 = 174.7 -> 175. The
+    /// band's midpoint, 10 reps, would have given 165 on the note alone.
+    func test_bandRow_lastSessionOutsideTheBand() throws {
+        try assertBandRow(185, [5, 5, 5], lastAsked: 5, weight: "175", asks: 8)
+    }
+
+    func test_bandRow_kg() throws {
+        try assertBandRow(80, [10, 10, 9], kg: true, weight: "80", asks: 10)
+        try assertBandRow(80, [12, 12, 12], kg: true, weight: "82.5", asks: 8)
+    }
+
+    func test_askedReps_noBandIsTheTarget_andNoHistoryIsTheBottom() {
+        let sets = [LoggedSet(num: 1, weight: "185", reps: "9", rpe: "", done: true)]
+        XCTAssertEqual(ProgressionSuggestion.askedReps(targetReps: 5, repBand: nil, prevSets: sets,
+                                                       unit: "lbs", previous: nil), 5)
+        XCTAssertEqual(ProgressionSuggestion.askedReps(targetReps: 5, repBand: band, prevSets: [],
+                                                       unit: "lbs", previous: nil), 8)
+        // No saved session to read: the sets count as asked for the bottom.
+        XCTAssertEqual(ProgressionSuggestion.askedReps(targetReps: 5, repBand: band, prevSets: sets,
+                                                       unit: "lbs", previous: nil), 10)
+    }
 }

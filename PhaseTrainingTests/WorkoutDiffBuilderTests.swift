@@ -154,4 +154,33 @@ final class WorkoutDiffBuilderTests: XCTestCase {
         XCTAssertEqual(after.exerciseId, -Int(made.id))
         XCTAssertEqual(after.name, "Zorblax Floor Press", "the stored custom name, not the model's casing")
     }
+
+    // MARK: - Rep band
+
+    private func bandedWorkout() -> GeneratedWorkout {
+        var w = fixtureWorkout()
+        w.exercises[2].repBand = 8...10
+        return w
+    }
+
+    func testAdjustKeepsTheBandUnlessRepsAreSet() {
+        let setsOnly = WorkoutDiffBuilder.diff(
+            for: proposal([WorkoutChange(op: "adjust", exerciseName: "Dips", sets: 5)]), workout: bandedWorkout())
+        XCTAssertEqual(setsOnly.after.exercises[2].sets, 5)
+        XCTAssertEqual(setsOnly.after.exercises[2].repBand, 8...10)
+
+        let reps = WorkoutDiffBuilder.diff(
+            for: proposal([WorkoutChange(op: "adjust", exerciseName: "Dips", reps: "5")]), workout: bandedWorkout())
+        XCTAssertEqual(reps.after.exercises[2].reps, "5")
+        XCTAssertNil(reps.after.exercises[2].repBand)
+    }
+
+    func testSwapKeepsTheBand() {
+        let diff = WorkoutDiffBuilder.diff(
+            for: proposal([WorkoutChange(op: "swap", fromName: "Dips", toName: "Floor Press")]),
+            workout: bandedWorkout())
+        XCTAssertNotEqual(diff.after.exercises[2].name, "Dips")
+        XCTAssertEqual(diff.after.exercises[2].reps, "8-10")
+        XCTAssertEqual(diff.after.exercises[2].repBand, 8...10)
+    }
 }

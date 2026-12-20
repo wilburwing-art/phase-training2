@@ -73,7 +73,8 @@ extension LogScreen {
             exerciseName: ex.name,
             unit: ex.unit,
             profile: store.historyProfile.profile(forExerciseNamed: ex.name),
-            previous: store.previousSession(forExerciseNamed: ex.name, prevSets: ex.prevSets)
+            previous: store.previousSession(forExerciseNamed: ex.name, prevSets: ex.prevSets),
+            repBand: ex.repBand
         ) else { return nil }
         let weightStr = r.suggestedWeightString
         switch r.basis {

@@ -31,6 +31,8 @@ struct ExerciseTemplate: Identifiable, Codable, Equatable {
     /// warm-up row per step ahead of the working sets. Nil on payloads
     /// written before the field existed and on lifts with no ramp.
     var warmUpSets: [WarmUpSet]? = nil
+    /// The rep band a generated row asks for. Nil on written rows.
+    var repBand: ClosedRange<Int>? = nil
 
     /// Convenience init so the upper-1 template + everywhere else that
     /// constructs an ExerciseTemplate without coaching hints stays unchanged.
@@ -38,7 +40,8 @@ struct ExerciseTemplate: Identifiable, Codable, Equatable {
          targetSets: Int, targetReps: Int, rest: Int,
          rpe: String? = nil, tempo: String? = nil,
          supersetGroup: Int? = nil, repsLabel: String? = nil,
-         warmUpSets: [WarmUpSet]? = nil) {
+         warmUpSets: [WarmUpSet]? = nil,
+         repBand: ClosedRange<Int>? = nil) {
         self.id = id
         self.name = name
         self.type = type
@@ -51,6 +54,14 @@ struct ExerciseTemplate: Identifiable, Codable, Equatable {
         self.supersetGroup = supersetGroup
         self.repsLabel = ExerciseTemplate.nonNumeric(repsLabel)
         self.warmUpSets = (warmUpSets?.isEmpty ?? true) ? nil : warmUpSets
+        self.repBand = repBand
+    }
+
+    /// Target reps and band after the exercise editor saves `reps`, having
+    /// opened on `opened`. Unchanged reps keep both, so a sets-only edit does
+    /// not turn the band off; new reps are the lifter's own number.
+    func repTarget(savedReps reps: Int, openedWith opened: Int) -> (reps: Int, band: ClosedRange<Int>?) {
+        reps == opened ? (targetReps, repBand) : (reps, nil)
     }
 
     /// The label only when it says more than a number ("8", "8-10" carry

@@ -221,6 +221,10 @@ struct LoggedExercise: Codable, Identifiable, Equatable {
     /// The prescription text when it is more than a rep count ("8s hold"),
     /// from `ExerciseTemplate.repsLabel`. Drives the hold timer.
     var repsLabel: String? = nil
+    /// The rep band a generated row asks for. `targetReps` is the count asked
+    /// today inside it. Lives on the active session only; saved sessions keep
+    /// `targetReps` and the sets.
+    var repBand: ClosedRange<Int>? = nil
 }
 
 extension LoggedExercise {

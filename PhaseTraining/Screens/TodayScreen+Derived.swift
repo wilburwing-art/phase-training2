@@ -32,7 +32,8 @@ extension TodayScreen {
                 exercises: active.exercises.map { ex in
                     ExerciseTemplate(
                         id: ex.id, name: ex.name, type: ex.type, unit: ex.unit,
-                        targetSets: ex.targetSets, targetReps: ex.targetReps, rest: ex.rest
+                        targetSets: ex.targetSets, targetReps: ex.targetReps, rest: ex.rest,
+                        repBand: ex.repBand
                     )
                 }
             )

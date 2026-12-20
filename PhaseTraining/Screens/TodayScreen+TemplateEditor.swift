@@ -67,7 +67,8 @@ extension TodayScreen {
         // story without depending on the LLM coach. Falls back to the bare
         // prev-weight when we don't have enough signal (no prior set, no
         // reps logged).
-        let weightSegment = progressionSegment(ex: ex, prevEx: prevEx, prevWeightText: prevWeightText)
+        let asked = askedReps(for: ex)
+        let weightSegment = progressionSegment(ex: ex, asked: asked, prevEx: prevEx, prevWeightText: prevWeightText)
         let bucket = bucketForExercise(named: ex.name) ?? .chest
         let photoURL = thumbnailURLForExercise(named: ex.name)
         let exerciseID = ExerciseLookupCache.shared.exerciseID(forName: ex.name)
@@ -79,7 +80,7 @@ extension TodayScreen {
                 // "4 × 5" rather than "4 sets · 5 reps" so the load and its
                 // change fit on one line (it truncated to "175…" before), and
                 // no trailing "· —" when there is no load to show.
-                meta: (["\(ex.targetSets) × \(ex.targetReps)"] + [weightSegment].compactMap { $0 })
+                meta: (["\(ex.targetSets) × \(asked)"] + [weightSegment].compactMap { $0 })
                     .joined(separator: " · "),
                 trailing: .overflow(onTap: { actionSheetExIdx = position - 1 }),
                 onTap: { actionSheetExIdx = position - 1 }
@@ -89,10 +90,22 @@ extension TodayScreen {
         .accessibilityIdentifier("today-edit-\(position)")
     }
 
+    /// The reps the session will ask for, so the tile and the editor show
+    /// Log's number on a rep-band row.
+    func askedReps(for ex: ExerciseTemplate) -> Int {
+        guard ex.repBand != nil else { return ex.targetReps }
+        let last = previous
+        let prevEx = last?.exercises.first(where: { $0.id == ex.id })
+        return ProgressionSuggestion.askedReps(
+            targetReps: ex.targetReps, repBand: ex.repBand,
+            prevSets: prevEx?.sets ?? [], unit: ex.unit,
+            previous: prevEx.flatMap { p in last.map { .init(targetReps: p.targetReps, date: $0.startTime) } })
+    }
+
     /// Compose the rightmost segment of the tile meta line. Showing both
     /// the previous and the suggested weight lets the user see "+5" as
     /// progression in motion, not just a fresh number.
-    private func progressionSegment(ex: ExerciseTemplate, prevEx: LoggedExercise?, prevWeightText: String) -> String? {
+    private func progressionSegment(ex: ExerciseTemplate, asked: Int, prevEx: LoggedExercise?, prevWeightText: String) -> String? {
         let unit = ex.unit
         let profile = store.historyProfile.profile(forExerciseNamed: ex.name)
         guard !prevWeightText.isEmpty else {
@@ -100,19 +113,20 @@ extension TodayScreen {
             // strength. The tile has one line; "from history" pushed the load
             // into an ellipsis. The Log pill still says where it came from.
             return ProgressionSuggestion.suggest(
-                prevSets: [], targetReps: ex.targetReps, exerciseName: ex.name,
-                unit: unit, profile: profile
+                prevSets: [], targetReps: asked, exerciseName: ex.name,
+                unit: unit, profile: profile, repBand: ex.repBand
             ).map { "\($0.suggestedWeightString) \(unit)" }
         }
         // The Log pill's call, so the tile and the pill never disagree.
         guard let prevEx,
               let s = ProgressionSuggestion.suggest(
                 prevSets: prevEx.sets,
-                targetReps: ex.targetReps,
+                targetReps: asked,
                 exerciseName: ex.name,
                 unit: unit,
                 profile: profile,
-                previous: previous.map { .init(targetReps: prevEx.targetReps, date: $0.startTime) }
+                previous: previous.map { .init(targetReps: prevEx.targetReps, date: $0.startTime) },
+                repBand: ex.repBand
               ) else {
             return "\(prevWeightText) \(unit)"
         }
@@ -218,14 +232,15 @@ extension TodayScreen {
 
     // MARK: - Mutators + helpers
 
-    func updateExercise(at idx: Int, sets: Int, reps: Int, rest: Int) {
+    func updateExercise(at idx: Int, sets: Int, reps: Int, openedReps: Int, rest: Int) {
         guard let tmpl = editableTemplate, tmpl.exercises.indices.contains(idx) else { return }
         let old = tmpl.exercises[idx]
+        let dose = old.repTarget(savedReps: reps, openedWith: openedReps)
         var newExercises = tmpl.exercises
         newExercises[idx] = ExerciseTemplate(
             id: old.id, name: old.name, type: old.type, unit: old.unit,
-            targetSets: sets, targetReps: reps, rest: rest,
-            rpe: old.rpe, tempo: old.tempo
+            targetSets: sets, targetReps: dose.reps, rest: rest,
+            rpe: old.rpe, tempo: old.tempo, repBand: dose.band
         )
         editableTemplate = WorkoutTemplate(id: tmpl.id, name: tmpl.name, category: tmpl.category, exercises: newExercises)
         didModify = true

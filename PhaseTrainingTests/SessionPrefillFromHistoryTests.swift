@@ -69,4 +69,38 @@ final class SessionPrefillFromHistoryTests: XCTestCase {
         let bw = s.createSession(from: template("Back Squat", unit: LoggedExercise.bodyweightUnit, reps: 5))
         XCTAssertEqual(bw.exercises[0].sets.first?.weight, "")
     }
+
+    private func bandTemplate(unit: String = "lbs") -> WorkoutTemplate {
+        WorkoutTemplate(id: "t-band", name: "Today", category: "Generated", exercises: [
+            ExerciseTemplate(id: "gex-1", name: "Back Squat", type: nil, unit: unit, targetSets: 3,
+                             targetReps: 8, rest: 120, repBand: 8...12)
+        ])
+    }
+
+    func test_noBand_keepsLastSessionsSets() {
+        var past = savedSquat("185", reps: "12")
+        past.exercises[0].sets[2].reps = "11"
+        let ex = store(saved: [past]).createSession(from: template("Back Squat", reps: 12)).exercises[0]
+        XCTAssertNil(ex.repBand)
+        XCTAssertEqual(ex.targetReps, 12)
+        XCTAssertEqual(ex.sets.map(\.weight), ["185", "185", "185"])
+        XCTAssertEqual(ex.sets.map(\.reps), ["12", "12", "11"])
+    }
+
+    func test_band_neverLoggedHere_asksTheBottomAtTheHistoryLoad() throws {
+        let ex = store(imported: try squatImports()).createSession(from: bandTemplate()).exercises[0]
+        // 220.46 lb x5 -> e1RM 257.2 -> 203.1 at 8 reps, x1.025 = 208.1 -> 210.
+        XCTAssertEqual(ex.targetReps, 8)
+        XCTAssertEqual(ex.sets.map(\.weight), ["210", "210", "210"])
+        XCTAssertEqual(ex.sets.map(\.reps), ["8", "8", "8"])
+    }
+
+    func test_band_withNothingToSuggest_leavesTheWeightBlank() {
+        for unit in ["lbs", LoggedExercise.bodyweightUnit] {
+            let ex = store().createSession(from: bandTemplate(unit: unit)).exercises[0]
+            XCTAssertEqual(ex.targetReps, 8)
+            XCTAssertEqual(ex.sets.map(\.weight), ["", "", ""])
+            XCTAssertEqual(ex.sets.map(\.reps), ["8", "8", "8"])
+        }
+    }
 }

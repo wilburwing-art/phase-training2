@@ -369,4 +369,60 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         XCTAssertTrue(store.applyWorkoutDiffToActiveSession(diff, forDay: yesterday))
         XCTAssertEqual(store.active?.exercises[0].targetSets, 3)
     }
+
+    // MARK: - Rep band
+
+    /// A live Bench Press row on 8 to 12 that asks for 10 today, after `edit`
+    /// is applied to its slot in the plan.
+    private func bandRows(after edit: (inout GeneratedWorkout) -> Void) -> [LoggedExercise] {
+        let store = SessionStore(defaults: defaults())
+        var row = loggedExercise("gex-ex-0", "Bench Press", target: 3, doneCount: 0)
+        row.targetReps = 10
+        row.repBand = 8...12
+        store.saveActive(ActiveSession(templateId: "gen-test", name: "Push Day", category: "Generated",
+                                       startTime: Date(), exercises: [row], feel: nil, note: nil))
+        var slot = gex("ex-0", 11, "Bench Press", sets: 3, reps: "8-12", rest: 120)
+        slot.repBand = 8...12
+        let before = workout([slot])
+        var after = before
+        edit(&after)
+        store.applyWorkoutDiffToActiveSession(
+            WorkoutDiff(before: before, after: after, changes: [], reasoning: nil), forDay: Date())
+        return store.active!.exercises
+    }
+
+    func testSetsOnlyEditKeepsTheBandAndAskedReps() {
+        let row = bandRows { $0.exercises[0].sets = 4 }[0]
+        XCTAssertEqual(row.targetSets, 4)
+        XCTAssertEqual(row.targetReps, 10)
+        XCTAssertEqual(row.repBand, 8...12)
+    }
+
+    func testRepsEditClearsTheBand() {
+        let row = bandRows { $0.exercises[0].reps = "5"; $0.exercises[0].repBand = nil }[0]
+        XCTAssertEqual(row.targetReps, 5)
+        XCTAssertNil(row.repBand)
+        // The same text as a fixed prescription still turns the band off.
+        let sameText = bandRows { $0.exercises[0].repBand = nil }[0]
+        XCTAssertEqual(sameText.targetReps, 8)
+        XCTAssertNil(sameText.repBand)
+    }
+
+    func testSwapOnABandRowAsksTheBottomOfTheBand() {
+        let row = bandRows { $0.exercises[0].name = "Floor Press" }[0]
+        XCTAssertEqual(row.name, "Floor Press")
+        XCTAssertEqual(row.targetReps, 8)
+        XCTAssertEqual(row.repBand, 8...12)
+    }
+
+    func testAddedRowCarriesTheBand() {
+        let rows = bandRows {
+            var added = gex("ex-1", 12, "Overhead Press", sets: 3, reps: "8-12", rest: 90)
+            added.repBand = 8...12
+            $0.exercises.append(added)
+        }
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[1].repBand, 8...12)
+        XCTAssertEqual(rows[1].targetReps, 8)
+    }
 }

@@ -55,9 +55,8 @@ extension WorkoutGenerator {
             switch mode {
             case .weightsOnly:
                 var updated = row
-                let hint = progressiveOverloadHint(
-                    for: ex, context: context, memory: memory,
-                    prescribedReps: row.reps)
+                let hint = overloadHint(
+                    for: row, exercise: ex, context: context, memory: memory)
                 updated.notes = mergedNotes(user: row.notes, hint: hint)
                 totalSec += row.sets * (45 + row.restSeconds) + 30
                 return updated
@@ -67,8 +66,8 @@ extension WorkoutGenerator {
                 let sore = isMuscleSoreForExercise(ex, memory: memory)
                 if sore { updated.rpe = updated.rpe.map { capRPE($0, to: 7.0) } ?? "7" }
                 if idx == 0, ex.isCompound, !sore { updated.warmUpSets = WarmUpSet.standardRamp }
-                let hint = progressiveOverloadHint(
-                    for: ex, context: context, memory: memory, prescribedReps: updated.reps)
+                let hint = overloadHint(
+                    for: updated, exercise: ex, context: context, memory: memory)
                 // Identity is the user's: id, name, superset grouping, and
                 // their own note merged ahead of the generated notes.
                 updated.id = row.id

@@ -222,7 +222,8 @@ final class SessionStore: ObservableObject {
     //     swapped or added in the Log screen, and every row the diff left
     //     alone, stays as it is (user model 2.26).
     //   - A changed slot keeps its LoggedSets (especially done=true) and takes
-    //     the new name, targetSets, targetReps and rest.
+    //     the new name, targetSets, targetReps, rep band and rest. The same
+    //     exercise on the same band keeps the reps the session asked for.
     //   - An added slot gets a fresh LoggedExercise after the row of the slot
     //     before it.
     //   - A removed slot's row is dropped UNLESS the user logged sets there.
@@ -253,6 +254,7 @@ final class SessionStore: ObservableObject {
         }
         func sameRow(_ a: GeneratedExercise, _ b: GeneratedExercise) -> Bool {
             a.name == b.name && a.sets == b.sets && a.reps == b.reps && a.restSeconds == b.restSeconds
+                && a.repBand == b.repBand
         }
 
         let afterIds = Set(diff.after.exercises.map(\.id))
@@ -268,9 +270,14 @@ final class SessionStore: ObservableObject {
             if let prior, sameRow(prior, gex) { continue }
             if let i = rowIndex(slot: gex.id, name: prior?.name ?? gex.name) {
                 var updated = rows[i]
+                let keepsBandReps = gex.repBand != nil && updated.repBand == gex.repBand
+                    && updated.name.lowercased() == gex.name.lowercased()
                 updated.name = gex.name        // a swap changes the name; keep the logged sets
                 updated.targetSets = max(1, gex.sets)
-                updated.targetReps = Int(gex.reps.prefix(while: { $0.isNumber })) ?? updated.targetReps
+                if !keepsBandReps {
+                    updated.targetReps = Int(gex.reps.prefix(while: { $0.isNumber })) ?? updated.targetReps
+                }
+                updated.repBand = gex.repBand
                 updated.rest = gex.restSeconds
                 while updated.sets.count < updated.targetSets {
                     updated.sets.append(LoggedSet(num: updated.sets.count + 1, weight: "", reps: "", rpe: "", done: false))
@@ -287,7 +294,8 @@ final class SessionStore: ObservableObject {
                     targetReps: Int(gex.reps.prefix(while: { $0.isNumber })) ?? 8,
                     rest: gex.restSeconds,
                     sets: (0..<target).map { LoggedSet(num: $0 + 1, weight: "", reps: "", rpe: "", done: false) },
-                    prevSets: []
+                    prevSets: [],
+                    repBand: gex.repBand
                 )
                 if n == 0 {
                     rows.insert(fresh, at: 0)
@@ -460,16 +468,22 @@ final class SessionStore: ObservableObject {
             let templateMatchedEx = templatePrev?.exercises.first(where: { $0.id == ex.id })
             let prevEx = templateMatchedEx ?? userDB.mostRecentExerciseByName(ex.name)
 
+            let previous = prevEx.flatMap { previousSession(forExerciseNamed: $0.name, prevSets: $0.sets) }
+            let asked = ProgressionSuggestion.askedReps(
+                targetReps: ex.targetReps, repBand: ex.repBand,
+                prevSets: prevEx?.sets ?? [], unit: ex.unit, previous: previous)
+
             // The weight boxes match the suggestion pill. Never logged here:
             // the pill's load from proven strength (imports included). Logged
             // at very different reps (the goal re-bands rows): the pill's load
-            // for today's reps, with today's reps. Otherwise last session's sets.
+            // for today's reps, with today's reps. A rep band: the pill's load
+            // and the reps asked today. Otherwise last session's sets.
             let suggestion = ex.unit == LoggedExercise.bodyweightUnit ? nil
                 : ProgressionSuggestion.suggest(
-                    prevSets: prevEx?.sets ?? [], targetReps: ex.targetReps,
+                    prevSets: prevEx?.sets ?? [], targetReps: asked,
                     exerciseName: ex.name, unit: ex.unit,
                     profile: historyProfile.profile(forExerciseNamed: ex.name),
-                    previous: prevEx.flatMap { previousSession(forExerciseNamed: $0.name, prevSets: $0.sets) })
+                    previous: previous, repBand: ex.repBand)
             let historyLoad = suggestion?.suggestedWeightString
             let repGap = suggestion?.basis == .repRemap
 
@@ -489,17 +503,17 @@ final class SessionStore: ObservableObject {
                 let prevSet: LoggedSet? = prevWorking.indices.contains(i) ? prevWorking[i] : nil
                 if let hangLoad {
                     return LoggedSet(num: i + 1, weight: Self.weightString(hangLoad),
-                                     reps: prevSet.map { $0.reps } ?? String(ex.targetReps),
+                                     reps: prevSet.map { $0.reps } ?? String(asked),
                                      rpe: "", done: false)
                 }
-                if let historyLoad, prevEx == nil || repGap {
-                    return LoggedSet(num: i + 1, weight: historyLoad, reps: String(ex.targetReps),
+                if let historyLoad, prevEx == nil || repGap || ex.repBand != nil {
+                    return LoggedSet(num: i + 1, weight: historyLoad, reps: String(asked),
                                      rpe: "", done: false)
                 }
                 return LoggedSet(
                     num: i + 1,
                     weight: prevSet.map { $0.weight } ?? "",
-                    reps: prevSet.map { $0.reps } ?? String(ex.targetReps),
+                    reps: prevSet.map { $0.reps } ?? String(asked),
                     rpe: "",
                     done: false
                 )
@@ -517,7 +531,7 @@ final class SessionStore: ObservableObject {
                 type: ex.type,
                 unit: ex.unit,
                 targetSets: ex.targetSets,
-                targetReps: ex.targetReps,
+                targetReps: asked,
                 rest: ex.rest,
                 sets: sets,
                 prevSets: prevEx?.sets ?? [],
@@ -526,7 +540,8 @@ final class SessionStore: ObservableObject {
                 supersetGroup: ex.supersetGroup,
                 lastNote: userDB.lastExerciseNote(
                     name: ex.name, exerciseId: ExerciseLookupCache.shared.exercise(forName: ex.name)?.id),
-                repsLabel: ex.repsLabel
+                repsLabel: ex.repsLabel,
+                repBand: ex.repBand
             )
         }
 
