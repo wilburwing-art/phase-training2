@@ -89,17 +89,7 @@ extension TodayScreen {
     /// The reps the session will ask for, so the tile and the editor show
     /// Log's number on a rep-band row.
     func askedReps(for ex: ExerciseTemplate) -> Int {
-        Self.askedReps(for: ex, templateId: template?.id ?? "", store: store)
-    }
-
-    static func askedReps(for ex: ExerciseTemplate, templateId: String, store: SessionStore) -> Int {
-        guard ex.repBand != nil else { return ex.targetReps }
-        let last = store.lastLogged(for: ex, templateId: templateId)
-        return ProgressionSuggestion.askedReps(
-            targetReps: ex.targetReps, repBand: ex.repBand,
-            prevSets: last?.exercise.sets ?? [], unit: ex.unit,
-            previous: last?.previous,
-            adjustment: store.historyProfile.profile(forExerciseNamed: ex.name)?.autoregulation ?? .neutral)
+        store.askedReps(for: ex, templateId: template?.id ?? "")
     }
 
     /// The load segment of the tile meta line. It makes the Log pill's call on
@@ -295,9 +285,10 @@ extension TodayScreen {
         return .similar(toExerciseNamed: tmpl.exercises[idx].name)
     }
 
-    private func saveCurrentTemplateToLibrary() {
-        guard let tmpl = editableTemplate, !tmpl.exercises.isEmpty else { return }
-        let routine = CustomRoutine(
+    /// The saved-workout copy of `tmpl`. A rep-band row is stored at the reps
+    /// this session asks for, with no band.
+    static func libraryCopy(of tmpl: WorkoutTemplate, store: SessionStore) -> CustomRoutine {
+        CustomRoutine(
             id: UUID().uuidString,
             name: tmpl.name,
             exercises: tmpl.exercises.enumerated().map { idx, ex in
@@ -309,13 +300,18 @@ extension TodayScreen {
                     name: ex.name,
                     position: idx + 1,
                     sets: ex.targetSets,
-                    reps: String(ex.targetReps),
+                    reps: String(store.askedReps(for: ex, templateId: tmpl.id)),
                     rest: "\(ex.rest)s",
                     notes: nil
                 )
             },
             createdAt: Date()
         )
+    }
+
+    private func saveCurrentTemplateToLibrary() {
+        guard let tmpl = editableTemplate, !tmpl.exercises.isEmpty else { return }
+        let routine = Self.libraryCopy(of: tmpl, store: store)
         customStore.save(routine)
         // Pin the saved routine to TODAY as well. Saving used to fork a
         // CustomRoutine with a fresh UUID and no connection to today's DayPlan,

@@ -591,7 +591,7 @@ final class LoadRuleAgreementTests: XCTestCase {
     private func tileAndLog(_ store: SessionStore, _ tmpl: WorkoutTemplate)
         -> (tileLoad: String?, tileReps: Int, prefill: [String], logReps: Int, pill: String?) {
         let row = tmpl.exercises[0]
-        let reps = TodayScreen.askedReps(for: row, templateId: tmpl.id, store: store)
+        let reps = store.askedReps(for: row, templateId: tmpl.id)
         let load = TodayScreen.loadText(for: row, templateId: tmpl.id, asked: reps, store: store)
         let logged = store.createSession(from: tmpl).exercises[0]
         let pill = ProgressionSuggestion.suggest(
@@ -644,6 +644,26 @@ final class LoadRuleAgreementTests: XCTestCase {
         XCTAssertEqual(got.tileLoad, "185 lbs · hold")
         XCTAssertEqual(got.prefill, ["185", "185", "185"])
         XCTAssertEqual(got.pill, "185")
+    }
+
+    /// The day preview reads `askedReps`; both library saves store it.
+    func test_librarySave_bandRowKeepsAskedReps_writtenRowUnchanged() throws {
+        let ex = try exercise(Lift.bench.catalogId)
+        let store = tileStore()
+        store.saveAll([
+            savedWith(loggedRow(ex, rowId: "r", weights: [185, 185, 185], reps: [10, 10, 9], asked: 8),
+                      template: "today", daysAgo: 3),
+        ])
+        for (rowBand, expected) in [(band, 10), (nil, 8)] as [(ClosedRange<Int>?, Int)] {
+            let tmpl = todayTemplate(ex, rowId: "r", targetReps: 8, band: rowBand)
+            XCTAssertEqual(store.askedReps(for: tmpl.exercises[0], templateId: tmpl.id), expected)
+            for copy in [TodayScreen.libraryCopy(of: tmpl, store: store),
+                         DayWorkoutPreviewSheet.libraryCopy(of: tmpl, store: store)] {
+                XCTAssertEqual(copy.exercises.map(\.reps), ["\(expected)"])
+                XCTAssertEqual(copy.exercises.map(\.sets), [3])
+                XCTAssertEqual(copy.exercises.map(\.rest), ["120s"])
+            }
+        }
     }
 
     func test_tile_templateMatchBeatsNewerOtherTemplate() throws {

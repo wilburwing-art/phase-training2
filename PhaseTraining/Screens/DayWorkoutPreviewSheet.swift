@@ -86,15 +86,16 @@ struct DayWorkoutPreviewSheet: View {
             }
             .sheet(item: $editingExIdx.exerciseSheetItem) { wrapped in
                 let ex = template?.exercises[wrapped.index]
+                let openedReps = ex.map { askedReps(for: $0) } ?? 8
                 ExerciseEditorSheet(
                     name: ex?.name ?? "Exercise",
                     sets: ex?.targetSets ?? 3,
-                    reps: ex?.targetReps ?? 8,
+                    reps: openedReps,
                     rest: ex?.rest ?? 90,
                     rpe: ex?.rpe,
                     tempo: ex?.tempo,
                     onSave: { sets, reps, rest in
-                        updateExercise(at: wrapped.index, sets: sets, reps: reps, rest: rest)
+                        updateExercise(at: wrapped.index, sets: sets, reps: reps, openedReps: openedReps, rest: rest)
                     },
                     onInfo: {
                         if let ex {
@@ -286,7 +287,7 @@ struct DayWorkoutPreviewSheet: View {
             vm: .init(
                 leading: .composite(exerciseID: exerciseID, photoURL: photoURL, group: bucket, side: bucket.naturalSide),
                 title: displayName,
-                meta: "\(ex.targetSets) sets · \(ex.targetReps) reps · rest \(ex.rest)s",
+                meta: "\(ex.targetSets) sets · \(askedReps(for: ex)) reps · rest \(ex.rest)s",
                 trailing: .overflow(onTap: { actionSheetExIdx = originalIdx }),
                 onTap: { actionSheetExIdx = originalIdx }
             ),
@@ -462,13 +463,18 @@ struct DayWorkoutPreviewSheet: View {
         memoryStore.recordAdd(name: picked.name)
     }
 
+    /// The reps Log will ask for, so a rep-band row reads the same here.
+    private func askedReps(for ex: ExerciseTemplate) -> Int {
+        sessionStore.askedReps(for: ex, templateId: template?.id ?? "")
+    }
+
     /// Update sets/reps/rest on an in-place exercise (no swap). Preserves
     /// id + name + type + rpe + tempo so the saved-to-library + prev-session
     /// lookup paths keep working.
-    private func updateExercise(at idx: Int, sets: Int, reps: Int, rest: Int) {
+    private func updateExercise(at idx: Int, sets: Int, reps: Int, openedReps: Int, rest: Int) {
         guard let tmpl = template, tmpl.exercises.indices.contains(idx) else { return }
         let old = tmpl.exercises[idx]
-        let dose = old.repTarget(savedReps: reps, openedWith: old.targetReps)
+        let dose = old.repTarget(savedReps: reps, openedWith: openedReps)
         var newExercises = tmpl.exercises
         newExercises[idx] = ExerciseTemplate(
             id: old.id,
@@ -522,13 +528,10 @@ struct DayWorkoutPreviewSheet: View {
         onStartSession?()
     }
 
-    /// Snapshot the current (possibly swap-mutated) template as a CustomRoutine
-    /// in the user's library. Doesn't dismiss — flips the button into a
-    /// "Saved" affordance so the user can still hit Start without re-opening
-    /// the sheet.
-    private func saveToLibrary() {
-        guard let template, !template.exercises.isEmpty else { return }
-        let routine = CustomRoutine(
+    /// The saved-workout copy of `template`. A rep-band row is stored at the
+    /// reps its next session asks for, with no band.
+    static func libraryCopy(of template: WorkoutTemplate, store: SessionStore) -> CustomRoutine {
+        CustomRoutine(
             id: UUID().uuidString,
             name: template.name,
             exercises: template.exercises.enumerated().map { idx, ex in
@@ -538,7 +541,7 @@ struct DayWorkoutPreviewSheet: View {
                     name: ex.name,
                     position: idx + 1,
                     sets: ex.targetSets,
-                    reps: String(ex.targetReps),
+                    reps: String(store.askedReps(for: ex, templateId: template.id)),
                     rest: "\(ex.rest)s",
                     notes: nil,
                     supersetGroup: ex.supersetGroup
@@ -546,6 +549,15 @@ struct DayWorkoutPreviewSheet: View {
             },
             createdAt: Date()
         )
+    }
+
+    /// Snapshot the current (possibly swap-mutated) template as a CustomRoutine
+    /// in the user's library. Doesn't dismiss — flips the button into a
+    /// "Saved" affordance so the user can still hit Start without re-opening
+    /// the sheet.
+    private func saveToLibrary() {
+        guard let template, !template.exercises.isEmpty else { return }
+        let routine = Self.libraryCopy(of: template, store: sessionStore)
         customStore.save(routine)
         didSave = true
         let haptic = UINotificationFeedbackGenerator()

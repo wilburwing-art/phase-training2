@@ -445,6 +445,18 @@ final class SessionStore: ObservableObject {
         return found
     }
 
+    /// The reps a session of this template will ask for. A rep-band row reads
+    /// its last session; any other row asks for `targetReps`.
+    func askedReps(for ex: ExerciseTemplate, templateId: String) -> Int {
+        guard ex.repBand != nil else { return ex.targetReps }
+        let last = lastLogged(for: ex, templateId: templateId)
+        return ProgressionSuggestion.askedReps(
+            targetReps: ex.targetReps, repBand: ex.repBand,
+            prevSets: last?.exercise.sets ?? [], unit: ex.unit,
+            previous: last?.previous,
+            adjustment: historyProfile.profile(forExerciseNamed: ex.name)?.autoregulation ?? .neutral)
+    }
+
     /// Build a fresh ActiveSession from the named template, pulling prior set
     /// weight + reps forward when available. Mirrors `data.jsx:51-77`.
     func createSession(templateId: String) -> ActiveSession {
