@@ -638,31 +638,41 @@ final class TestWeekPlannerTests: XCTestCase {
 
     /// User model 3.8: sore legs on the only back squat day move the squat
     /// test to a barbell front squat day that serves no other test. Ski
-    /// mountaineering at 4 lift days squats on Monday and front squats on
-    /// Saturday. Alpine's front squat day already serves the deadlift test,
-    /// so it cannot host the squat test there.
-    private func frontSquatFixture(optIn: Bool) -> TrainingMemory {
-        storeMemory(optIn: optIn, sport: "ski-mountaineering")
+    /// mountaineering at 4 lift days has such a week in some blocks: leg lifts
+    /// rotate by block (workout generator 3.7), so the fixture is the first
+    /// phase week that tests the squat and has a front squat day with no test.
+    /// Alpine's front squat day already serves the deadlift test, so it cannot
+    /// host the squat test there.
+    private func frontSquatFixture(optIn: Bool, weeksIntoPhase: Int) -> TrainingMemory {
+        var m = storeMemory(optIn: optIn, sport: "ski-mountaineering")
+        m.phaseStartedAt = monday(-weeksIntoPhase)
+        return m
     }
 
     func test_applyRecovery_soreLegsMoveTheSquatTestToTheFrontSquatDay() throws {
-        let tested = makeStore()
-        let week = tested.generate(from: frontSquatFixture(optIn: true), today: monday(0))
-        let squatDay = try XCTUnwrap(week.days.first { testedLift($0) == .squat },
-                                     "fixture week serves no squat test")
-        let plainStore = makeStore()
-        let plainWeek = plainStore.generate(from: frontSquatFixture(optIn: false), today: monday(0))
-        let target = try XCTUnwrap(
-            plainWeek.days.first { d in
-                d.kind == .lift && !cal.isDate(d.date, inSameDayAs: squatDay.date)
+        // The front squat day is two or more days later, past the soreness.
+        func fixture(_ w: Int) -> (w: Int, store: PlanStore, week: WeekPlan, squatDay: DayPlan, target: DayPlan)? {
+            let store = makeStore(tag: "front-squat-\(w)")
+            let week = store.generate(from: frontSquatFixture(optIn: true, weeksIntoPhase: w), today: monday(0))
+            guard let squatDay = week.days.first(where: { testedLift($0) == .squat }),
+                  let clear = cal.date(byAdding: .day, value: 2, to: cal.startOfDay(for: squatDay.date))
+            else { return nil }
+            let plain = makeStore(tag: "front-squat-plain-\(w)")
+                .generate(from: frontSquatFixture(optIn: false, weeksIntoPhase: w), today: monday(0))
+            let target = plain.days.first { d in
+                d.kind == .lift && d.date >= clear
                     && d.generatedWorkout?.exercises.contains { TestWeek.isFrontSquat($0.name) } == true
                     && week.days.first { cal.isDate($0.date, inSameDayAs: d.date) }.map { testedLift($0) == nil } == true
-            },
-            "fixture has no front squat day: \(plainWeek.days.map { "\($0.kind) \($0.generatedWorkout?.exercises.map(\.name) ?? [])" })")
+            }
+            return target.map { (w, store, week, squatDay, $0) }
+        }
+        let found = try XCTUnwrap((0..<32).lazy.compactMap(fixture).first,
+                                  "no phase week tests the squat and has a free front squat day after it")
+        let (w, tested, week, squatDay, target) = found
         let targetWeekDay = try XCTUnwrap(week.days.first { cal.isDate($0.date, inSameDayAs: target.date) })
         XCTAssertNil(testedLift(targetWeekDay), "the front squat day already serves a test")
 
-        var m = frontSquatFixture(optIn: true)
+        var m = frontSquatFixture(optIn: true, weeksIntoPhase: w)
         m.soreness = [SorenessEntry(date: cal.startOfDay(for: squatDay.date).addingTimeInterval(7 * 3_600),
                                     soreness: "high", areas: ["quads", "glutes", "hamstrings"])]
         tested.applyRecovery(memory: m, today: monday(0))
