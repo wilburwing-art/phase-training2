@@ -54,6 +54,8 @@ extension LogScreen {
     struct ProgressionPillModel {
         let text: String
         let tint: Color
+        var rationale: String? = nil
+        var showsRationale = false
     }
 
     func computeProgressionSuggestion(for ex: LoggedExercise) -> ProgressionPillModel? {
@@ -88,6 +90,10 @@ extension LogScreen {
         }
         let label: String
         let tint: Color
+        if r.isSoftened {
+            return ProgressionPillModel(text: "LIGHTER · \(weightStr) \(ex.unit)", tint: .accent,
+                                        rationale: r.rationale, showsRationale: true)
+        }
         switch r.delta {
         case let d where d > 0:
             label = "SUGGESTED · \(weightStr) \(ex.unit) · \(r.label)"
@@ -99,7 +105,7 @@ extension LogScreen {
             label = "HOLD · \(weightStr) \(ex.unit). Earn the reps"
             tint = .ink2
         }
-        return ProgressionPillModel(text: label, tint: tint)
+        return ProgressionPillModel(text: label, tint: tint, rationale: r.rationale)
     }
 
     /// The two set columns that forward-fill as the user types. Weight has

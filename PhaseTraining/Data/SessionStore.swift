@@ -272,6 +272,16 @@ final class SessionStore: ObservableObject {
                 var updated = rows[i]
                 let keepsBandReps = gex.repBand != nil && updated.repBand == gex.repBand
                     && updated.name.lowercased() == gex.name.lowercased()
+                if updated.name.caseInsensitiveCompare(gex.name) != .orderedSame {
+                    let picked = CoachDatabase.shared.listExercises(search: gex.name)
+                        .first { $0.name.caseInsensitiveCompare(gex.name) == .orderedSame }
+                    updated.unit = picked.map {
+                        LoggedExercise.unit(for: LoggedExercise.equipmentCategory(forPicked: $0))
+                    } ?? "lbs"
+                    updated.type = picked?.modality
+                    updated.prevSets = previousSets(forExerciseNamed: gex.name)
+                    updated.lastNote = nil
+                }
                 updated.name = gex.name        // a swap changes the name; keep the logged sets
                 updated.targetSets = max(1, gex.sets)
                 if !keepsBandReps {
@@ -289,12 +299,14 @@ final class SessionStore: ObservableObject {
                     id: "gex-\(gex.id)",
                     name: gex.name,
                     type: nil,
-                    unit: "lbs",
+                    unit: CoachDatabase.shared.listExercises(search: gex.name)
+                        .first { $0.name.caseInsensitiveCompare(gex.name) == .orderedSame }
+                        .map { LoggedExercise.unit(for: LoggedExercise.equipmentCategory(forPicked: $0)) } ?? "lbs",
                     targetSets: target,
                     targetReps: Int(gex.reps.prefix(while: { $0.isNumber })) ?? 8,
                     rest: gex.restSeconds,
                     sets: (0..<target).map { LoggedSet(num: $0 + 1, weight: "", reps: "", rpe: "", done: false) },
-                    prevSets: [],
+                    prevSets: previousSets(forExerciseNamed: gex.name),
                     repBand: gex.repBand
                 )
                 if n == 0 {
@@ -435,7 +447,9 @@ final class SessionStore: ObservableObject {
     func lastLogged(for ex: ExerciseTemplate, templateId: String) -> LastLogged? {
         let key = LastLoggedKey(templateId: templateId, rowId: ex.id, name: ex.name.lowercased())
         if let hit = lastLoggedCache[key] { return hit }
-        let prevEx = templatePrevious(templateId)?.exercises.first(where: { $0.id == ex.id })
+        let prevEx = templatePrevious(templateId)?.exercises.first(where: {
+            $0.id == ex.id && $0.name.caseInsensitiveCompare(ex.name) == .orderedSame
+        })
             ?? userDB.mostRecentExerciseByName(ex.name)
         let found = prevEx.map {
             LastLogged(exercise: $0,

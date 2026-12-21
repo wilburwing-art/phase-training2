@@ -647,6 +647,33 @@ final class LoadRuleAgreementTests: XCTestCase {
     }
 
     /// The day preview reads `askedReps`; both library saves store it.
+    func test_pickedRowsUseReplacementIdentityAndUnits() throws {
+        let loaded = try exercise(Lift.bench.catalogId)
+        let bodyweight = try XCTUnwrap(CoachDatabase.shared.listExercises(search: "Plank").first {
+            LoggedExercise.equipmentCategory(forPicked: $0) == .repsOnly
+        })
+        let first = ExerciseTemplate.picked(loaded)
+        let replacement = ExerciseTemplate.picked(bodyweight, replacing: first)
+        XCTAssertNotEqual(first.id, replacement.id)
+        XCTAssertEqual(first.unit, "lbs")
+        XCTAssertEqual(replacement.unit, LoggedExercise.bodyweightUnit)
+        XCTAssertEqual(ExerciseTemplate.picked(bodyweight).unit, LoggedExercise.bodyweightUnit)
+    }
+
+    func test_libraryCopiesPreserveHoldLabelsAndSupersets() {
+        let store = tileStore()
+        let row = ExerciseTemplate(id: "hold", name: "Plank", type: nil, unit: "bw",
+                                   targetSets: 3, targetReps: 8, rest: 90,
+                                   supersetGroup: 2, repsLabel: "8s hold")
+        let template = WorkoutTemplate(id: "test", name: "Test", category: "Custom", exercises: [row])
+        for copy in [TodayScreen.libraryCopy(of: template, store: store),
+                     DayWorkoutPreviewSheet.libraryCopy(of: template, store: store)] {
+            XCTAssertEqual(copy.exercises.first?.supersetGroup, 2)
+            XCTAssertEqual(copy.exercises.first?.reps, "8s hold")
+            XCTAssertEqual(copy.toWorkoutTemplate().exercises.first?.repsLabel, "8s hold")
+        }
+    }
+
     func test_librarySave_bandRowKeepsAskedReps_writtenRowUnchanged() throws {
         let ex = try exercise(Lift.bench.catalogId)
         let store = tileStore()

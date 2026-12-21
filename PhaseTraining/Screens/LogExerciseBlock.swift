@@ -331,12 +331,19 @@ extension LogScreen {
     @ViewBuilder
     private func progressionPill(for ex: LoggedExercise) -> some View {
         if let suggestion = computeProgressionSuggestion(for: ex) {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.up.right.circle")
-                    .scaledSystemFont(11, weight: .medium)
-                Text(suggestion.text)
-                    .font(.monoXS)
-                Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up.right.circle")
+                        .scaledSystemFont(11, weight: .medium)
+                    Text(suggestion.text)
+                        .font(.monoXS)
+                    Spacer(minLength: 0)
+                }
+                if suggestion.showsRationale, let rationale = suggestion.rationale {
+                    Text(rationale)
+                        .font(.monoXS)
+                        .foregroundStyle(Color.ink2)
+                }
             }
             .foregroundStyle(suggestion.tint)
             .padding(.horizontal, 8)
@@ -350,6 +357,7 @@ extension LogScreen {
             .padding(.top, 4)
             .padding(.bottom, 4)
             .accessibilityIdentifier("log-progression-pill")
+            .accessibilityLabel([suggestion.text, suggestion.rationale].compactMap { $0 }.joined(separator: ". "))
         }
     }
 

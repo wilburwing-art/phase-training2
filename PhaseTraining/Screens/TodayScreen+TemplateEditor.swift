@@ -231,20 +231,7 @@ extension TodayScreen {
         guard let tmpl = editableTemplate, tmpl.exercises.indices.contains(idx) else { return }
         let old = tmpl.exercises[idx]
         var newExercises = tmpl.exercises
-        // The replacement gets its OWN identity and unit. Reusing `old.id` made
-        // SessionStore.buildSession match prev-session rows by id, so a
-        // Back Squat → Bulgarian Split Squat swap pre-filled every set with the
-        // squat's history under the new name; reusing `old.unit` carried the
-        // bodyweight sentinel across, collapsing the weight column on a barbell
-        // lift (and forcing a weight field onto a reps-only movement).
-        let category = LoggedExercise.equipmentCategory(forPicked: picked)
-        newExercises[idx] = ExerciseTemplate(
-            id: "gex-\(picked.id)", name: picked.name, type: picked.modality,
-            unit: LoggedExercise.unit(for: category),
-            targetSets: picked.defaultSets ?? old.targetSets,
-            targetReps: parseRepsLeading(picked.defaultReps) ?? old.targetReps,
-            rest: AuthoredRoutine.parseRest(picked.defaultRest) ?? old.rest
-        )
+        newExercises[idx] = .picked(picked, replacing: old)
         editableTemplate = WorkoutTemplate(id: tmpl.id, name: tmpl.name, category: tmpl.category, exercises: newExercises)
         didModify = true
         didSaveToLibrary = false
@@ -255,15 +242,7 @@ extension TodayScreen {
 
     func appendExercise(_ picked: Exercise) {
         guard let tmpl = editableTemplate else { return }
-        let newEx = ExerciseTemplate(
-            id: "added-\(UUID().uuidString)",
-            name: picked.name,
-            type: picked.modality,
-            unit: "lbs",
-            targetSets: picked.defaultSets ?? 3,
-            targetReps: parseRepsLeading(picked.defaultReps) ?? 8,
-            rest: AuthoredRoutine.parseRest(picked.defaultRest) ?? 90
-        )
+        let newEx = ExerciseTemplate.picked(picked)
         editableTemplate = WorkoutTemplate(id: tmpl.id, name: tmpl.name, category: tmpl.category, exercises: tmpl.exercises + [newEx])
         didModify = true
         didSaveToLibrary = false
@@ -282,25 +261,7 @@ extension TodayScreen {
     /// The saved-workout copy of `tmpl`. A rep-band row is stored at the reps
     /// this session asks for, with no band.
     static func libraryCopy(of tmpl: WorkoutTemplate, store: SessionStore) -> CustomRoutine {
-        CustomRoutine(
-            id: UUID().uuidString,
-            name: tmpl.name,
-            exercises: tmpl.exercises.enumerated().map { idx, ex in
-                CustomRoutineExercise(
-                    id: UUID().uuidString,
-                    exerciseId: CoachDatabase.shared
-                        .listExercises(search: ex.name)
-                        .first(where: { $0.name.caseInsensitiveCompare(ex.name) == .orderedSame })?.id ?? 0,
-                    name: ex.name,
-                    position: idx + 1,
-                    sets: ex.targetSets,
-                    reps: String(store.askedReps(for: ex, templateId: tmpl.id)),
-                    rest: "\(ex.rest)s",
-                    notes: nil
-                )
-            },
-            createdAt: Date()
-        )
+        CustomRoutine.copying(tmpl, store: store)
     }
 
     private func saveCurrentTemplateToLibrary() {

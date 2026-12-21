@@ -110,3 +110,16 @@ extension WorkoutTemplate {
         }
     }
 }
+
+extension ExerciseTemplate {
+    /// A picked movement owns its identity and logging unit.
+    static func picked(_ exercise: Exercise, replacing old: ExerciseTemplate? = nil) -> ExerciseTemplate {
+        ExerciseTemplate(
+            id: "picked-\(UUID().uuidString)", name: exercise.name, type: exercise.modality,
+            unit: LoggedExercise.unit(for: LoggedExercise.equipmentCategory(forPicked: exercise)),
+            targetSets: exercise.defaultSets ?? old?.targetSets ?? 3,
+            targetReps: exercise.defaultReps.flatMap { Int($0.prefix(while: \.isNumber)) } ?? old?.targetReps ?? 8,
+            rest: AuthoredRoutine.parseRest(exercise.defaultRest) ?? old?.rest ?? 90,
+            supersetGroup: old?.supersetGroup)
+    }
+}

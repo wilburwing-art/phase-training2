@@ -50,6 +50,7 @@ enum ProgressionSuggestion {
         /// What the number rests on, so a screen can word it: a lower load
         /// for more reps is not a "back off".
         var basis: Basis = .lastSession
+        var isSoftened: Bool = false
 
         /// Suggested weight as a tidy string ("190", "187.5"), formatted
         /// like the plan note.
@@ -194,7 +195,7 @@ enum ProgressionSuggestion {
                 rationale = "Reps fell below \(repBand.lowerBound) last time. Back off."
             }
             return Result(suggestedWeight: value, delta: delta, label: signedLabel(delta),
-                          rationale: softened ?? rationale, basis: .lastSession)
+                          rationale: softened ?? rationale, basis: .lastSession, isSoftened: softened != nil)
         }
         if abs(last.reps - targetReps) > repGapLimit {
             return Result(suggestedWeight: value, delta: delta, label: "for \(targetReps) reps",
@@ -208,7 +209,7 @@ enum ProgressionSuggestion {
         case .stepDown: rationale = "Missed reps by 2 or more last time. Back off."
         }
         return Result(suggestedWeight: value, delta: delta, label: signedLabel(delta),
-                      rationale: softened ?? rationale, basis: .lastSession)
+                      rationale: softened ?? rationale, basis: .lastSession, isSoftened: softened != nil)
     }
 
     /// The lifter's usual jump (`HistoryProfile.typicalStepLb`) in `unit`,

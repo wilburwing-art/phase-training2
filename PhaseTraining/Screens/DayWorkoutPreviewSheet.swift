@@ -445,15 +445,7 @@ struct DayWorkoutPreviewSheet: View {
     /// library path keeps working.
     private func appendExercise(_ picked: Exercise) {
         guard let tmpl = template else { return }
-        let newEx = ExerciseTemplate(
-            id: "added-\(UUID().uuidString)",
-            name: picked.name,
-            type: picked.modality,
-            unit: "lbs",
-            targetSets: picked.defaultSets ?? 3,
-            targetReps: Self.parseRepsLeading(picked.defaultReps) ?? 8,
-            rest: AuthoredRoutine.parseRest(picked.defaultRest) ?? 90
-        )
+        let newEx = ExerciseTemplate.picked(picked)
         template = WorkoutTemplate(
             id: tmpl.id,
             name: tmpl.name,
@@ -485,16 +477,7 @@ struct DayWorkoutPreviewSheet: View {
         guard let tmpl = template, tmpl.exercises.indices.contains(idx) else { return }
         let old = tmpl.exercises[idx]
         var newExercises = tmpl.exercises
-        newExercises[idx] = ExerciseTemplate(
-            id: old.id,
-            name: picked.name,
-            type: picked.modality,
-            unit: old.unit,
-            targetSets: picked.defaultSets ?? old.targetSets,
-            targetReps: Self.parseRepsLeading(picked.defaultReps) ?? old.targetReps,
-            rest: AuthoredRoutine.parseRest(picked.defaultRest) ?? old.rest,
-            supersetGroup: old.supersetGroup
-        )
+        newExercises[idx] = .picked(picked, replacing: old)
         template = WorkoutTemplate(
             id: tmpl.id,
             name: tmpl.name,
@@ -515,24 +498,7 @@ struct DayWorkoutPreviewSheet: View {
     /// The saved-workout copy of `template`. A rep-band row is stored at the
     /// reps its next session asks for, with no band.
     static func libraryCopy(of template: WorkoutTemplate, store: SessionStore) -> CustomRoutine {
-        CustomRoutine(
-            id: UUID().uuidString,
-            name: template.name,
-            exercises: template.exercises.enumerated().map { idx, ex in
-                CustomRoutineExercise(
-                    id: UUID().uuidString,
-                    exerciseId: ExerciseNameLookup.anyId(ex.name) ?? 0,
-                    name: ex.name,
-                    position: idx + 1,
-                    sets: ex.targetSets,
-                    reps: String(store.askedReps(for: ex, templateId: template.id)),
-                    rest: "\(ex.rest)s",
-                    notes: nil,
-                    supersetGroup: ex.supersetGroup
-                )
-            },
-            createdAt: Date()
-        )
+        CustomRoutine.copying(template, store: store)
     }
 
     /// Snapshot the current (possibly swap-mutated) template as a CustomRoutine

@@ -93,7 +93,8 @@ extension CustomRoutine {
                     targetSets: cex.sets ?? 3,
                     targetReps: Self.parseRepsLeading(cex.reps) ?? 8,
                     rest: AuthoredRoutine.parseRest(cex.rest) ?? 90,
-                    supersetGroup: cex.supersetGroup
+                    supersetGroup: cex.supersetGroup,
+                    repsLabel: cex.reps
                 )
             }
         )
@@ -102,5 +103,19 @@ extension CustomRoutine {
     private static func parseRepsLeading(_ s: String?) -> Int? {
         guard let s, let digits = s.prefix(while: { $0.isNumber }).description as String?, let n = Int(digits) else { return nil }
         return n
+    }
+}
+
+extension CustomRoutine {
+    static func copying(_ template: WorkoutTemplate, store: SessionStore) -> CustomRoutine {
+        CustomRoutine(
+            id: UUID().uuidString, name: template.name,
+            exercises: template.exercises.enumerated().map { index, row in
+                CustomRoutineExercise(
+                    id: UUID().uuidString, exerciseId: ExerciseNameLookup.anyId(row.name) ?? 0,
+                    name: row.name, position: index + 1, sets: row.targetSets,
+                    reps: row.repsLabel ?? String(store.askedReps(for: row, templateId: template.id)),
+                    rest: "\(row.rest)s", notes: nil, supersetGroup: row.supersetGroup)
+            }, createdAt: Date())
     }
 }
