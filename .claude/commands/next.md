@@ -236,6 +236,12 @@ Send the full log to a file and grep it as CLAUDE.md says.
 Before the commit, run `bash scripts/quality/verify_font_tokens.sh` and
 `bash scripts/db/verify_coachdb_sync.sh`, the guards CI runs before it
 builds (`.github/actions/ios-setup/action.yml`). A nonzero exit is red.
+When the diff adds, renames or removes a stored field on a Codable type, a
+UserDefaults key, or a user.db or coach.db table or column, also run
+`bash scripts/schema/gen_docs.sh --check`. On a nonzero exit run
+`bash scripts/schema/gen_docs.sh` (a few seconds) and commit the changed
+files under `docs/schema/` with the item. No CI step runs this check
+(2026-12 workout generator 4.14).
 - All named classes and both guards green: tick the item.
 - Unit classes always run locally. Never push a unit item unticked to
   wait for main CI. If the local runner hangs or the simulator will not
