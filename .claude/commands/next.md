@@ -215,6 +215,11 @@ a new unticked item in the backlog doc you picked from, in the phase it
 belongs to, with the evidence and the test classes that show it is done,
 in the same commit. Leave that code alone. The final post names the new
 item number.
+When the finding is the same defect on the same screen (text cut at large
+sizes, a missing label), check every remaining card on that screen before
+filing, and file one item that names them all. Items 4.15, 4.17, 4.18 and
+4.19 of the 2026-12 program quality backlog were one Progress pass, and
+each cost a build session, a UI run and a tick session.
 
 REVIEW
 Review the diff against its backlog item yourself: git diff --stat, then
