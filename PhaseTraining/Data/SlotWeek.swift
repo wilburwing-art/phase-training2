@@ -13,10 +13,10 @@ enum SlotWeek {
 
     enum Day {
         /// A day built from a template. The other two are what it changes to
-        /// when moving sets cannot settle a climber's week: `easing` when it
-        /// presses more than it pulls (`ComplementFocus.easingPressing`),
-        /// `pressing` when it presses under half (`addingPressing`). Leave both
-        /// nil in season, when the wall carries the pulling.
+        /// when moving sets cannot settle the week's press rule: `easing` when a
+        /// climber presses more than they pull (`ComplementFocus.easingPressing`),
+        /// `pressing` when the week presses too little (`addingPressing`). Leave
+        /// both nil for a climber in season, when the wall carries the pulling.
         case generated(SessionTemplate, easing: SessionTemplate? = nil, pressing: SessionTemplate? = nil)
         /// A day served as written. In a deload week pass its sets before the
         /// deload cut, so they compare with the generated days' uncut sets.
@@ -90,8 +90,8 @@ enum SlotWeek {
                             bands: bands(emphasis, for: athlete, liftDays: days.count))
             week.settlePressing()
             // One day changes at a time, and a changed day has no change left.
-            if press == .matchesPulling, week.shortfall > 0 {
-                let toEase = week.push > week.pull
+            if week.shortfall > 0 {
+                let toEase = press == .matchesPulling && week.push > week.pull
                 if let index = days.firstIndex(where: { $0.changed(toEase: toEase) != nil }),
                    let day = days[index].changed(toEase: toEase) {
                     days[index] = day

@@ -97,7 +97,7 @@ private struct Server {
         let season = memory.seasonForPlanner
         let family = SessionMix.family(forSport: slug)
         let objective = TemplateObjective(focus: memory.currentFocus)
-        let wallSeason = season == .inSeason || season == .maintenance
+        let wallSeason = family == .upperDominant && (season == .inSeason || season == .maintenance)
 
         func template(_ id: String) -> SessionTemplate? { CoachDatabase.shared.sessionTemplate(id: id) }
         /// Nil for a sport session.

@@ -369,6 +369,68 @@ final class SlotServingTests: XCTestCase {
         }
     }
 
+    /// Item 4.11: a pack sport has one complement day that presses, with one
+    /// press slot. Where the written sport days press too little for the floor,
+    /// that day changes to one with two.
+    func test_mountaineeringWeek_reachesThePushFloor() {
+        var weeks = 0, changed = 0, bad: [String] = []
+        for season in SeasonPhase.allCases {
+            for experience in ExperienceLevel.allCases {
+                for (kit, gear) in [("gym", [Equipment.fullGym]), ("home", [.dumbbells, .pullUpBar, .bands])] {
+                    for days in 2...6 {
+                        for minutes in [30, 45, 60, 75] {
+                            let served = week(memory("mountaineering", season: season, gear: gear, experience: experience,
+                                                     days: days, minutes: minutes))
+                            guard served.contains(where: isGenerated) || served.contains(where: { $0.fallbackChecks != nil })
+                            else { continue }
+                            weeks += 1
+                            if served.contains(where: { $0.title.hasPrefix("Upper body") }) { changed += 1 }
+                            for (index, workout) in served.enumerated() {
+                                guard let checks = workout.fallbackChecks else { continue }
+                                bad.append("\(season) \(experience) \(kit) \(days)d \(minutes)min \(index): \(checks)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        print("SLOT_SERVING mountaineering \(weeks) weeks, \(changed) with a changed day, \(bad.count) days written")
+        bad.forEach { print("SLOT_SERVING mountaineering written \($0)") }
+        XCTAssertGreaterThan(weeks, 400)
+        XCTAssertFalse(bad.contains { $0.contains("pushPull") }, "\(bad.count) days, first: \(bad.prefix(5))")
+    }
+
+    /// A day changed for the floor stays changed in the deload that repeats it,
+    /// and the planner shows it under the name it was built as.
+    func test_mountaineeringChangedDay_repeatsInTheDeload_andKeepsItsName() {
+        var changed = 0
+        for season in [SeasonPhase.preSeason, .inSeason] {
+            for experience in ExperienceLevel.allCases {
+                for days in 3...5 {
+                    for minutes in [30, 60] {
+                        let m = memory("mountaineering", season: season, experience: experience, days: days, minutes: minutes)
+                        let (last, deload) = deloadWeek(after: m)
+                        let cell = "\(season) \(experience) \(days)d \(minutes)min"
+                        XCTAssertEqual(deload.map(\.fallbackChecks), last.map { _ in nil }, cell)
+                        for (before, workout) in zip(last, deload) where before.title.hasPrefix("Upper body") {
+                            changed += 1
+                            XCTAssertEqual(workout.title, before.title, cell)
+                            XCTAssertEqual(ids(workout), ids(before), cell)
+                        }
+                    }
+                }
+            }
+        }
+        print("SLOT_SERVING mountaineering \(changed) changed days repeat in the deload")
+        XCTAssertGreaterThan(changed, 10)
+
+        let plan = Planner.generate(memory: memory("mountaineering", season: .preSeason),
+                                    routines: CoachDatabase.shared.listRoutines(), today: Self.monday)
+        let complement = plan.days.filter(\.isComplementSession)
+        XCTAssertEqual(complement.map(\.title), ["Upper body"])
+        XCTAssertEqual(complement.map { $0.generatedWorkout?.title }, ["Upper body"])
+    }
+
     /// The path the app takes: the week the planner builds serves templates, and
     /// a day rebuilt for a check-in that changes nothing is the same day.
     func test_plannerBuildAndRebuildAgree() {

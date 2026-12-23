@@ -203,12 +203,14 @@ enum ComplementFocus: String, CaseIterable, Equatable {
         self == .legsPush ? .legsCore : withPulling
     }
 
-    /// The focus it changes to when the week still presses under half of what
-    /// it pulls. One press slot cannot answer a short week of written pulling.
+    /// The focus it changes to when the week still presses too little: under
+    /// half of a climber's pulling, or under the push floor. One press slot
+    /// cannot answer a short week of written pulling, or carry the floor alone.
     var addingPressing: ComplementFocus? {
         switch self {
         case .legs, .legsCore: return .legsPush
         case .legsPush:        return .pushCore
+        case .backCore:        return .upperBody
         default:               return nil
         }
     }
