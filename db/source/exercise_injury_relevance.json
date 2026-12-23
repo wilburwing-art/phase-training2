@@ -21736,5 +21736,23 @@
     "injury_id": 16,
     "role": "contraindicated",
     "notes": "Long-head biceps tendinopathy: avoid heavy pulling, curls and overhead loading while symptomatic (StatPearls biceps tendon pathology). Sourced, unreviewed."
+  },
+  {
+    "exercise_id": 905,
+    "injury_id": 16,
+    "role": "contraindicated",
+    "notes": "Long-head biceps tendinopathy: avoid heavy pulling, curls and overhead loading while symptomatic (StatPearls biceps tendon pathology). Sourced, unreviewed."
+  },
+  {
+    "exercise_id": 905,
+    "injury_id": 70,
+    "role": "contraindicated",
+    "notes": "Pec strain: avoid heavy pressing, flies and dips, especially at end range, until cleared. Sourced (mechanism), unreviewed."
+  },
+  {
+    "exercise_id": 903,
+    "injury_id": 70,
+    "role": "contraindicated",
+    "notes": "Pec strain: avoid heavy pressing, flies and dips, especially at end range, until cleared. Sourced (mechanism), unreviewed."
   }
 ]
