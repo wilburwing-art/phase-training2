@@ -45,6 +45,19 @@ struct SessionTemplate: Equatable {
     }
 
     var requiredSlots: [Slot] { slots.filter(\.isRequired) }
+
+    /// The template for someone of `age`: at 60 and over, more rest and an
+    /// effort cap on every slot, as `SetScheme.adjusted` gives other sessions.
+    /// Set before a day is fitted to its minutes, so the longer rest is counted.
+    func adjusted(forAge age: Int?) -> SessionTemplate {
+        guard let age, age >= SetScheme.masterAge else { return self }
+        return SessionTemplate(id: id, name: name, objective: objective, slots: slots.map {
+            Slot(position: $0.position, kind: $0.kind, tier: $0.tier, sets: $0.sets, reps: $0.reps,
+                 restSeconds: $0.restSeconds + SetScheme.masterExtraRest,
+                 rpe: min($0.rpe, Double(SetScheme.masterRPECap)),
+                 isRequired: $0.isRequired, fallbackKinds: $0.fallbackKinds)
+        })
+    }
 }
 
 extension SlotTier {

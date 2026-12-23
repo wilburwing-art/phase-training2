@@ -71,10 +71,13 @@ enum SlotWeek {
 
     /// `days` in lift index order. `minutes` is the usual session length.
     /// `servedBefore` is what each day served last week, by index, which a
-    /// deload week repeats; empty reads the athlete's own.
+    /// deload week repeats; empty reads the athlete's own. A `strategy` that
+    /// pushes adds its sets here, where every limit of the week is known; one
+    /// that cuts is applied to the day (`SlotSessionDay`).
     static func build(_ days: [Day], for athlete: AthleteState, minutes: Int,
                       emphasis: WeeklySetBands.Emphasis, press: PressRule,
-                      servedBefore: [Int: [Int]] = [:]) -> [Outcome] {
+                      servedBefore: [Int: [Int]] = [:],
+                      strategy: GeneratorStrategy = .auto) -> [Outcome] {
         var rested = athlete
         rested.blockedBuckets = []
         rested.easedBuckets = []
@@ -100,6 +103,7 @@ enum SlotWeek {
             }
             week.trimToCeilings()
             week.topUpToFloors()
+            if strategy.intensityBias == .push { week.push(strategy) }
             guard SlotScore.isDeload(athlete) else { return week.outcomes }
             return week.outcomes.enumerated().map { index, outcome in
                 droppingNew(outcome, servedBefore: servedBefore[index] ?? athlete.weekBeforeMovementIDs)
@@ -339,6 +343,22 @@ enum SlotWeek {
                     stuck.insert(bucket)
                 }
             }
+        }
+
+        /// Raises each slot's sets toward what a pushed week asks, one set at a
+        /// time across the week, the lead slots first. A set that would pass a
+        /// ceiling, the day's minutes or the press rule is left out.
+        mutating func push(_ strategy: GeneratorStrategy) {
+            let goals = items.map {
+                min(SlotWeek.setCeiling($0.slot), SportSeasonGenerator.strategyScaledSets($0.sets, strategy))
+            }
+            let order = items.indices.sorted {
+                (-tierRank(items[$0].slot.tier), $0) < (-tierRank(items[$1].slot.tier), $1)
+            }
+            // A press can wait for the pull that makes room for it.
+            while let index = order.first(where: {
+                items[$0].sets < goals[$0] && canAdd($0) && shortfall(after: Move(item: $0, by: 1)) <= shortfall
+            }) { apply(Move(item: index, by: 1)) }
         }
 
         /// Adds sets to the accessory slots of a muscle under its floor while

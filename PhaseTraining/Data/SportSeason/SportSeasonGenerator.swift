@@ -1246,7 +1246,7 @@ enum SportSeasonGenerator {
 
     /// The coach's intensity bias on one row's sets, rounded away from 1 and
     /// floored at one set. A cited protocol's sets are the caller's to skip.
-    private static func strategyScaledSets(_ sets: Int, _ strategy: GeneratorStrategy) -> Int {
+    static func strategyScaledSets(_ sets: Int, _ strategy: GeneratorStrategy) -> Int {
         let mul = strategy.intensityBias.setsMultiplier
         guard mul != 1 else { return sets }
         return max(1, Int((Double(sets) * mul).rounded(mul > 1 ? .up : .down)))
@@ -1255,7 +1255,7 @@ enum SportSeasonGenerator {
     /// Readiness on one row's sets: lerp(0.6, 1.0), so a detrained athlete
     /// gets 60% of the sets and a fully ready one the full dose. nil means no
     /// data and no scaling; the neutral 0.5 sentinel never reaches here.
-    private static func readinessScaledSets(_ sets: Int, readiness: Double?) -> Int {
+    static func readinessScaledSets(_ sets: Int, readiness: Double?) -> Int {
         guard let readiness else { return sets }
         return max(1, Int((Double(sets) * lerp(0.6, 1.0, readiness)).rounded()))
     }

@@ -112,7 +112,8 @@ enum WorkoutGenerator {
         date: Date?,
         dayMinutes: Int?,
         balancePressing: Bool,
-        cutForDeload: Bool = true
+        /// Leaves the deload and low-readiness cuts out.
+        fullSets: Bool = false
     ) -> GeneratedWorkout {
         var recovery = date.map {
             MuscleRecovery.status(on: $0, exposures: context.muscleExposures,
@@ -133,21 +134,12 @@ enum WorkoutGenerator {
                 variant: memory.primaryVariant,
                 weekNumber: memory.weeksInCurrentPhase ?? 1,
                 recentMovementIDs: recentlyPicked,
-                readiness: context.hasReadinessData ? context.readinessScore : nil,
+                readiness: context.hasReadinessData && !fullSets ? context.readinessScore : nil,
                 recovery: recovery)
             state.weekBeforeMovementIDs = context.weekBeforeLiftIds[liftIndex] ?? []
             state.arc = context.arcPosition
-            state.keepsFullSets = !cutForDeload
+            state.keepsFullSets = fullSets
             return state
-        }
-        // A focus the user picked (a Week-tab chip, a coach request) builds a
-        // session of that focus from the general-fitness pool, in place of the
-        // day's place in the week's rotation (user model 2.21). Full body has
-        // no complement focus and keeps the sport's own session.
-        if memory.primarySport != nil, let picked = strategy.focus?.pickedComplement {
-            return SportSeasonGenerator.generateSession(
-                athlete(), sessionIndex: 0, strategy: strategy,
-                complement: ComplementSlot(focus: picked, repeatNumber: 1))
         }
         // A written day eases, and does not block, what only the program's own
         // earlier days loaded (11e 1.33).
@@ -162,18 +154,36 @@ enum WorkoutGenerator {
             written.eased = w.eased
             return written
         }
-        if SlotServing.isEnabled,
-           let served = SlotServing.workout(SlotServing.Request(
-               liftIndex: liftIndex, totalLifts: totalLifts, memory: memory, profile: profile,
-               context: context, recovery: recovery, writtenRecovery: writtenRecovery(), athlete: athlete(),
-               sportDay: {
-                   buildLift(liftIndex: $0, totalLifts: totalLifts, memory: memory, profile: profile,
-                             hashSeed: hashSeed, recentlyPicked: recentlyPicked, context: context,
-                             strategy: strategy, adjacentSportDay: false, date: nil, dayMinutes: nil,
-                             balancePressing: false, cutForDeload: false)
-               })) {
-            return served
+        /// The day from a session template, or nil where the engine builds it.
+        func slotServed(_ picked: ComplementFocus? = nil) -> GeneratedWorkout? {
+            guard SlotServing.isEnabled else { return nil }
+            // The sport days beside it are counted before any cut, as its own
+            // sets are: a cut one would leave it sets to add. The pick is this
+            // day's alone.
+            var beside = strategy
+            beside.focus = nil
+            if beside.intensityBias == .deload { beside.intensityBias = .normal }
+            return SlotServing.workout(SlotServing.Request(
+                liftIndex: liftIndex, totalLifts: totalLifts, memory: memory, profile: profile,
+                context: context, recovery: recovery, writtenRecovery: writtenRecovery(), athlete: athlete(),
+                strategy: strategy, picked: picked,
+                sportDay: {
+                    buildLift(liftIndex: $0, totalLifts: totalLifts, memory: memory, profile: profile,
+                              hashSeed: hashSeed, recentlyPicked: recentlyPicked, context: context,
+                              strategy: beside, adjacentSportDay: false, date: nil, dayMinutes: nil,
+                              balancePressing: false, fullSets: true)
+                }))
         }
+        // A focus the user picked (a Week-tab chip, a coach request) builds a
+        // session of that focus from the general-fitness pool, in place of the
+        // day's place in the week's rotation (user model 2.21). Full body has
+        // no complement focus and keeps the sport's own session.
+        if memory.primarySport != nil, let picked = strategy.focus?.pickedComplement {
+            return slotServed(picked) ?? SportSeasonGenerator.generateSession(
+                athlete(), sessionIndex: 0, strategy: strategy,
+                complement: ComplementSlot(focus: picked, repeatNumber: 1))
+        }
+        if let served = slotServed() { return served }
         // Sport session or complement session (SessionMix). Only the sport
         // sessions go to the authored routines and the sport's own engine
         // rules; they are numbered among themselves.
@@ -327,7 +337,7 @@ enum WorkoutGenerator {
                     focus: memory.currentFocus) != nil {
                 let focus = SessionMix.complementRotation(
                     family: SessionMix.family(forSport: sport.slug), count: 1)[0]
-                return SportSeasonGenerator.generateSession(
+                return slotServed(focus) ?? SportSeasonGenerator.generateSession(
                     athlete(), sessionIndex: 0, strategy: strategy,
                     complement: ComplementSlot(focus: focus, repeatNumber: 1))
             }

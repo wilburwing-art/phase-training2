@@ -44,7 +44,11 @@ enum SlotServing {
         let writtenRecovery: RecoveryStatus
         /// Carries `recovery`.
         let athlete: AthleteState
-        /// The sport session at a lift index: rested, before a deload cut.
+        /// The coach's changes and the week's tone.
+        let strategy: GeneratorStrategy
+        /// Builds the day for this focus, in place of its own part in the week.
+        var picked: ComplementFocus? = nil
+        /// The sport session at a lift index: rested, before any cut.
         let sportDay: (Int) -> GeneratedWorkout
     }
 
@@ -79,14 +83,14 @@ private struct Server {
     /// A sport's complement day, as opposed to a week with no sport.
     let isComplement: Bool
     let emphasis: WeeklySetBands.Emphasis
-    let press: SlotWeek.PressRule
+    var press: SlotWeek.PressRule
     /// What the validator holds the week to. In season and in maintenance the
     /// wall carries a climber's pulling, which lift sets do not count, so the
     /// week is still balanced toward the rule and not failed on it.
-    let judgedPress: SlotWeek.PressRule
+    var judgedPress: SlotWeek.PressRule
     let athlete: AthleteState
     let rested: AthleteState
-    let days: [Day]
+    var days: [Day]
 
     init?(_ request: SlotServing.Request) {
         let memory = request.memory
@@ -99,7 +103,7 @@ private struct Server {
         let objective = TemplateObjective(focus: memory.currentFocus)
         let wallSeason = family == .upperDominant && (season == .inSeason || season == .maintenance)
 
-        func template(_ id: String) -> SessionTemplate? { CoachDatabase.shared.sessionTemplate(id: id) }
+        func template(_ id: String) -> SessionTemplate? { Self.template(id, for: request) }
         /// Nil for a sport session.
         func plan(_ day: Int) -> Plan? {
             guard hasSport else {
@@ -115,7 +119,7 @@ private struct Server {
                         repeatNumber: slot.repeatNumber)
         }
 
-        guard plan(index) != nil else { return nil }
+        guard plan(index) != nil || request.picked != nil else { return nil }
         self.request = request
         self.index = index
         isComplement = hasSport
@@ -132,9 +136,34 @@ private struct Server {
         days = (0..<total).map { day in plan(day).map { .generated($0) } ?? .sport(request.sportDay(day)) }
     }
 
+    private static func template(_ id: String, for request: SlotServing.Request) -> SessionTemplate? {
+        CoachDatabase.shared.sessionTemplate(id: id)?.adjusted(forAge: request.athlete.age)
+    }
+
     // MARK: - The day asked for
 
     func serve() -> GeneratedWorkout {
+        request.picked.map { picking($0).serveDay() } ?? serveDay()
+    }
+
+    /// The week as it is served without the pick, with the day replaced by the
+    /// picked focus. The other days are fixed: nothing rebuilds them for it. A
+    /// pick outranks the week's push to pull balance.
+    private func picking(_ focus: ComplementFocus) -> Server {
+        let (settled, outcomes) = settledWeek()
+        var server = self
+        server.press = .none
+        server.judgedPress = .none
+        server.days = settled.indices.map { day in
+            if day == index { return .generated(Plan(template: Self.template(focus.templateId, for: request))) }
+            guard case .generated(let plan) = settled[day], case .built(let template, let rows) = outcomes[day]
+            else { return settled[day] }
+            return .sport(generated(rows, from: rows, template: template, plan: plan))
+        }
+        return server
+    }
+
+    private func serveDay() -> GeneratedWorkout {
         let (days, outcomes) = settledWeek()
         switch days[index] {
         case .sport(let workout):
@@ -148,7 +177,8 @@ private struct Server {
             let week = slotDays(days)
             let built = SlotSessionDay.build(
                 template, for: athlete, minutes: minutes, lowEnergy: request.recovery.lowEnergy, balanced: balanced,
-                room: SlotWeek.room(on: index, of: week, balanced: outcomes, for: rested, emphasis: emphasis))
+                room: SlotWeek.room(on: index, of: week, balanced: outcomes, for: rested, emphasis: emphasis),
+                strategy: request.strategy)
             guard case .built(let rows) = built else { return written(plan, [.requiredSlots], in: days) }
             let session = SessionValidator.Session(
                 template: template, rows: rows.map(SessionValidator.Row.init),
@@ -178,7 +208,8 @@ private struct Server {
         }
         while true {
             let outcomes = SlotWeek.build(slotDays(days), for: rested, minutes: usualMinutes, emphasis: emphasis,
-                                          press: press, servedBefore: request.context.weekBeforeLiftIds)
+                                          press: press, servedBefore: request.context.weekBeforeLiftIds,
+                                          strategy: request.strategy)
             func replace(_ day: Int, _ checks: [SessionValidator.Check]) {
                 guard case .generated(let plan) = days[day] else { return }
                 days[day] = .written(restedRoutine(plan, in: days, on: day), plan, checks)
@@ -247,15 +278,20 @@ private struct Server {
             let reps = band.reps(forCatalog: exercise.defaultReps)
             let isCounted = reps == band.repsString || reps.hasPrefix(band.repsString + " per ")
             let isLoaded = LoggedExercise.unit(for: categories[id]) != LoggedExercise.bodyweightUnit
+            let isEased = !loads(row, athlete.easedBuckets).isEmpty
+            let key = exercise.name.lowercased()
+            // The coach's effort replaces the slot's, and an easy day caps it.
+            var rpe = request.strategy.rpeOverrides[key] ?? String(row.rpe)
+            rpe = capRPE(rpe, to: isEased || request.recovery.lowEnergy ? SlotSessionDay.easedRPE : 10)
             var out = GeneratedExercise(
                 id: "slot-\(slot.position)-\(id)", exerciseId: id, name: exercise.name,
                 isCompound: exercise.isCompound, sets: row.sets, reps: reps, restSeconds: slot.restSeconds,
-                rpe: capRPE(String(row.rpe), to: 10),
+                rpe: rpe, tempo: request.strategy.tempoOverrides[key],
                 warmUpSets: slot.tier == .lead && exercise.isCompound && isLoaded
-                    && loads(row, athlete.easedBuckets).isEmpty ? WarmUpSet.standardRamp : nil,
+                    && !isEased ? WarmUpSet.standardRamp : nil,
                 repBand: isCounted ? slot.reps : nil, slotReason: SlotReason(row.result))
             out.notes = WorkoutGenerator.overloadHint(for: out, exercise: exercise, context: request.context,
-                                                      memory: request.memory)
+                                                      memory: request.memory, strategy: request.strategy)
             return out
         }
 

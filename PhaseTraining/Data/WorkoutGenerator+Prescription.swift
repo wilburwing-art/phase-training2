@@ -49,14 +49,15 @@ extension WorkoutGenerator {
     /// for (`LoadRule.bandReps`): the band's midpoint gives another load when
     /// last session sits outside the band.
     static func overloadHint(for row: GeneratedExercise, exercise: Exercise,
-                             context: GeneratorContext, memory: TrainingMemory) -> String? {
+                             context: GeneratorContext, memory: TrainingMemory,
+                             strategy: GeneratorStrategy = .auto) -> String? {
         let reps = row.repBand.map { band in
             String(LoadRule.bandReps(
                 last: ExerciseKey.lookup(context.lastAttempt, name: exercise.name), band: band,
                 adjustment: adjustment(for: exercise, context: context)))
         } ?? row.reps
         return progressiveOverloadHint(for: exercise, context: context, memory: memory,
-                                       prescribedReps: reps, repBand: row.repBand)
+                                       prescribedReps: reps, strategy: strategy, repBand: row.repBand)
     }
 
     private static func adjustment(for exercise: Exercise,

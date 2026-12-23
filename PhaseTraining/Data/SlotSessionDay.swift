@@ -24,13 +24,16 @@ enum SlotSessionDay {
     /// the usual length; without it the day is built on its own.
     /// `room` is what the week's other days leave this one per muscle
     /// (`SlotWeek.room`). Movements swapped in for soreness are kept inside it.
+    /// `strategy` takes sets off for an easier week. The sets of a harder one
+    /// are already in `balanced`.
     static func build(_ template: SessionTemplate, for athlete: AthleteState,
                       minutes: Int, lowEnergy: Bool = false,
                       balanced: [SlotSessionFit.Row]? = nil,
-                      room: [MuscleBucket: Double] = [:]) -> Outcome {
+                      room: [MuscleBucket: Double] = [:],
+                      strategy: GeneratorStrategy = .auto) -> Outcome {
         if let balanced {
             return change(SlotSessionFit.fit(balanced, toMinutes: minutes), in: template,
-                          for: athlete, lowEnergy: lowEnergy, room: room)
+                          for: athlete, lowEnergy: lowEnergy, room: room, strategy: strategy)
         }
         var rested = athlete
         rested.blockedBuckets = []
@@ -40,16 +43,17 @@ enum SlotSessionDay {
             return .failed(result)
         case .filled(let results):
             return change(SlotSessionFit.fit(results, toMinutes: minutes), in: template,
-                          for: athlete, lowEnergy: lowEnergy, room: room)
+                          for: athlete, lowEnergy: lowEnergy, room: room, strategy: strategy)
         }
     }
 
     private static func change(_ rows: [SlotSessionFit.Row], in template: SessionTemplate,
                                for athlete: AthleteState, lowEnergy: Bool,
-                               room: [MuscleBucket: Double]) -> Outcome {
+                               room: [MuscleBucket: Double], strategy: GeneratorStrategy) -> Outcome {
         let refilled = refillBlocked(rows, in: template, for: athlete, room: room)
         guard case .built(var rows) = refilled else { return refilled }
         if SlotScore.isDeload(athlete) { cutForDeload(&rows) }
+        scale(&rows, for: athlete, lowEnergy: lowEnergy, strategy: strategy)
         ease(&rows, for: athlete, lowEnergy: lowEnergy)
         return .built(rows)
     }
@@ -134,6 +138,19 @@ enum SlotSessionDay {
         for i in rows.indices {
             let scaled = Double(rows[i].sets) * SportSeasonGenerator.deloadSetsFactor
             rows[i].sets = max(1, Int(scaled.rounded()))
+        }
+    }
+
+    /// An easier week and low readiness each take a share of the sets, down to
+    /// the set floor on a normal day and to one in a deload or on low energy.
+    private static func scale(_ rows: inout [SlotSessionFit.Row], for athlete: AthleteState, lowEnergy: Bool,
+                              strategy: GeneratorStrategy) {
+        let floor = SlotScore.isDeload(athlete) || lowEnergy ? 1 : SlotSessionFit.setFloor
+        for i in rows.indices {
+            var sets = rows[i].sets
+            if strategy.intensityBias == .deload { sets = SportSeasonGenerator.strategyScaledSets(sets, strategy) }
+            sets = SportSeasonGenerator.readinessScaledSets(sets, readiness: athlete.readinessScore)
+            rows[i].sets = min(rows[i].sets, max(floor, sets))
         }
     }
 

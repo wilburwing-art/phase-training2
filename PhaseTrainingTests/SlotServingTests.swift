@@ -44,15 +44,17 @@ final class SlotServingTests: XCTestCase {
     }
 
     private func lift(_ m: TrainingMemory, _ index: Int, context: GeneratorContext = .empty, date: Date? = nil,
-                      dayMinutes: Int? = nil, recent: Set<Int> = []) -> GeneratedWorkout {
+                      dayMinutes: Int? = nil, recent: Set<Int> = [],
+                      strategy: GeneratorStrategy = .auto) -> GeneratedWorkout {
         WorkoutGenerator.generateLift(
             liftIndex: index, totalLifts: m.liftDaysPerWeek, memory: m, profile: DemographicProfile.from(m),
-            hashSeed: "slots", recentlyPicked: recent, context: context, date: date, dayMinutes: dayMinutes)
+            hashSeed: "slots", recentlyPicked: recent, context: context,
+            strategy: strategy, date: date, dayMinutes: dayMinutes)
     }
 
     private func week(_ m: TrainingMemory, context: GeneratorContext = .empty,
-                      recent: Set<Int> = []) -> [GeneratedWorkout] {
-        (0..<m.liftDaysPerWeek).map { lift(m, $0, context: context, recent: recent) }
+                      recent: Set<Int> = [], strategy: GeneratorStrategy = .auto) -> [GeneratedWorkout] {
+        (0..<m.liftDaysPerWeek).map { lift(m, $0, context: context, recent: recent, strategy: strategy) }
     }
 
     /// Hard check-in soreness on the day itself.
@@ -242,6 +244,226 @@ final class SlotServingTests: XCTestCase {
         XCTAssertLessThanOrEqual(short.estimatedMinutes, 35)
         XCTAssertEqual(short.timeBudgetMinutes == nil, true, "a shortened day is not a check-in chip")
         XCTAssertTrue(Set(ids(short)).isStrictSubset(of: Set(ids(usual))))
+    }
+
+    // MARK: - Tone, readiness, age and the coach (item 4.13)
+
+    private func toned(_ tone: WeekTone, _ m: TrainingMemory) -> GeneratorStrategy {
+        Planner.applyWeekTone(base: .auto, tone: tone, sessionMinutes: m.sessionMinutes)
+    }
+
+    private func sets(_ week: [GeneratedWorkout]) -> [[Int]] { week.map { $0.exercises.map(\.sets) } }
+
+    private static let mixedWeeks: [(sport: String?, days: Int, experience: ExperienceLevel)] = [
+        (nil, 3, .intermediate), (nil, 4, .advanced), ("climbing", 4, .intermediate), ("alpine-skiing", 5, .beginner),
+        ("mountaineering", 4, .advanced), ("running", 4, .intermediate),
+    ]
+
+    /// A recovery week takes sets off what the day would have had, down to two.
+    /// A beginner's sport days are cut by the engine and must not leave the
+    /// generated days sets to add.
+    func test_recoveryTone_cutsTheSameSession() {
+        var cut = 0
+        for (sport, days, experience) in Self.mixedWeeks {
+            let m = memory(sport, experience: experience, days: days)
+            let usual = week(m), easy = week(m, strategy: toned(.recovery, m))
+            for (before, after) in zip(usual, easy) where isGenerated(before) {
+                XCTAssertEqual(ids(after), ids(before), before.title)
+                XCTAssertEqual(after.exercises.map(\.sets), before.exercises.map { max(2, Int(Double($0.sets) * 0.7)) }, before.title)
+                cut += zip(before.exercises, after.exercises).filter { $0.sets > $1.sets }.count
+            }
+        }
+        XCTAssertGreaterThan(cut, 20)
+    }
+
+    /// A build week adds sets where the week has room: no day is written for
+    /// it, and a muscle over its ceiling gets no set it did not have. The
+    /// engine pushes a beginner's sport days too, which moves the ceilings and
+    /// can change one optional movement.
+    func test_buildTone_addsSetsInsideTheWeek() {
+        var added = 0, generated = 0
+        for (sport, days, experience) in Self.mixedWeeks {
+            for minutes in [45, 75] {
+                let m = memory(sport, experience: experience, days: days, minutes: minutes)
+                let usual = week(m), hard = week(m, strategy: toned(.build, m))
+                let cell = "\(sport ?? "none") \(days)d \(minutes)min"
+                XCTAssertEqual(hard.map(\.fallbackChecks), usual.map(\.fallbackChecks), cell)
+                for (before, after) in zip(usual, hard) where isGenerated(before) {
+                    generated += 1
+                    XCTAssertLessThanOrEqual(after.estimatedMinutes, minutes, cell)
+                    if experience == .beginner {
+                        XCTAssertLessThanOrEqual(Set(ids(after)).symmetricDifference(ids(before)).count, 1, cell)
+                        continue
+                    }
+                    XCTAssertEqual(ids(after), ids(before), cell)
+                    XCTAssertTrue(zip(before.exercises, after.exercises).allSatisfy { $0.sets <= $1.sets && $1.sets <= $0.sets + 1 }, cell)
+                    added += zip(before.exercises, after.exercises).reduce(0) { $0 + $1.1.sets - $1.0.sets }
+                }
+                let all = SetLedger.planned(rows: hard.flatMap(\.exercises))
+                func ownSets(_ week: [GeneratedWorkout], _ muscle: MuscleBucket) -> Double {
+                    SetLedger.planned(rows: week.filter(isGenerated).flatMap(\.exercises)).sets(muscle)
+                }
+                for muscle in MuscleBucket.allCases where experience != .beginner {
+                    let ceiling = WeeklySetBands.band(muscle, .general, experience: experience, liftDays: days).upperBound
+                    guard all.sets(muscle) > ceiling else { continue }
+                    XCTAssertLessThanOrEqual(ownSets(hard, muscle), ownSets(usual, muscle), "\(cell) \(muscle)")
+                }
+            }
+        }
+        print("SLOT_SERVING build tone: \(added) sets over \(generated) days")
+        XCTAssertGreaterThan(added, 20)
+    }
+
+    func test_lowReadiness_takesSets_andFullReadinessNone() {
+        var cut = 0
+        for (sport, days, experience) in Self.mixedWeeks {
+            let m = memory(sport, experience: experience, days: days)
+            var context = GeneratorContext.empty
+            context.hasReadinessData = true
+            context.readinessScore = 1
+            let usual = week(m)
+            XCTAssertEqual(sets(week(m, context: context)), sets(usual))
+            context.readinessScore = 0
+            for (before, after) in zip(usual, week(m, context: context)) where isGenerated(before) {
+                XCTAssertEqual(ids(after), ids(before), before.title)
+                XCTAssertEqual(after.exercises.map(\.sets),
+                               before.exercises.map { max(2, Int((Double($0.sets) * 0.6).rounded())) }, before.title)
+                cut += zip(before.exercises, after.exercises).filter { $0.sets > $1.sets }.count
+            }
+        }
+        XCTAssertGreaterThan(cut, 20)
+    }
+
+    /// 60 and over: 30 s more rest, effort no higher than 8, still on time.
+    func test_sixtyAndOver_restsLonger() throws {
+        var rows = 0, written: [String] = []
+        for focus in [TrainingGoal.sportPerformance, .strength, .size] {
+            for (sport, days, experience) in Self.mixedWeeks {
+                for minutes in [30, 45, 60] {
+                    var m = memory(sport, focus: focus, experience: experience, days: days, minutes: minutes)
+                    m.age = 59
+                    let younger = week(m)
+                    m.age = 60
+                    for (before, after) in zip(younger, week(m)) where isGenerated(before) {
+                        guard isGenerated(after) else {
+                            written.append("\(focus) \(sport ?? "none") \(minutes)min \(before.title) \(after.fallbackChecks ?? [])")
+                            continue
+                        }
+                        let id = try XCTUnwrap(after.provenance.components(separatedBy: " · template ").last)
+                        let slots = try XCTUnwrap(CoachDatabase.shared.sessionTemplate(id: id)).slots
+                        XCTAssertLessThanOrEqual(after.estimatedMinutes, minutes)
+                        for row in after.exercises {
+                            rows += 1
+                            let slot = try XCTUnwrap(slots.first { row.id.hasPrefix("slot-\($0.position)-") })
+                            XCTAssertEqual(row.restSeconds, slot.restSeconds + 30, row.name)
+                            XCTAssertLessThanOrEqual(try XCTUnwrap(Double(row.rpe ?? "")), 8, row.name)
+                        }
+                    }
+                }
+            }
+        }
+        print("SLOT_SERVING 60+: \(rows) rows, \(written.count) days written")
+        written.forEach { print("SLOT_SERVING 60+ written \($0)") }
+        XCTAssertGreaterThan(rows, 500)
+        XCTAssertTrue(written.isEmpty, "\(written.count) days, first: \(written.prefix(3))")
+    }
+
+    func test_coachOverrides_reachTheRow_andAnEasyDayCapsThem() throws {
+        var m = memory("climbing", days: 4)
+        let index = try XCTUnwrap(week(m).firstIndex(where: isGenerated))
+        let lead = lift(m, index).exercises[0]
+        var strategy = GeneratorStrategy.auto
+        strategy.rpeOverrides[lead.name.lowercased()] = "9"
+        strategy.tempoOverrides[lead.name.lowercased()] = "3-1-1-0"
+        strategy.targetWeightOverrides[lead.name.lowercased()] = 185
+        let asked = lift(m, index, strategy: strategy)
+        XCTAssertEqual(asked.exercises[0].exerciseId, lead.exerciseId)
+        XCTAssertEqual(asked.exercises[0].rpe, "9")
+        XCTAssertEqual(asked.exercises[0].tempo, "3-1-1-0")
+        XCTAssertEqual(asked.exercises[0].notes, "target: 185 lb")
+        XCTAssertEqual(Array(asked.exercises.dropFirst()), Array(lift(m, index).exercises.dropFirst()))
+        let today = Date()
+        m.soreness = [SorenessEntry(date: today, energy: "low", soreness: "none")]
+        XCTAssertEqual(lift(m, index, date: today, strategy: strategy).exercises[0].rpe, "7")
+    }
+
+    // MARK: - A focus outside the week's rotation (item 4.13)
+
+    /// A focus picked on Week is built from its template on any lift day, a
+    /// sport day included, and stays inside the week's ceilings.
+    func test_pickedFocus_isBuiltFromItsTemplate() throws {
+        var served = 0, written: [String] = []
+        for sport in ["climbing", "alpine-skiing", "mountaineering", "running"] {
+            for goal in [TrainingGoal.sportPerformance, .endurance] {
+                let m = memory(sport, focus: goal, days: 4)
+                for focus in [WorkoutFocus.push, .pull, .legs, .upper, .lower] {
+                    var strategy = GeneratorStrategy.auto
+                    strategy.focus = focus
+                    let complement = try XCTUnwrap(focus.pickedComplement)
+                    for index in 0..<4 {
+                        let workout = lift(m, index, strategy: strategy)
+                        guard isGenerated(workout) else {
+                            written.append("\(sport) \(goal) \(focus) \(index) \(workout.fallbackChecks ?? [])")
+                            continue
+                        }
+                        served += 1
+                        XCTAssertEqual(workout.provenance, "complement · template \(complement.templateId)")
+                        XCTAssertEqual(workout.title, complement.title)
+                        XCTAssertEqual(workout.focus, complement.workoutFocus)
+                    }
+                }
+            }
+        }
+        print("SLOT_SERVING picked: \(served) generated, \(written.count) written")
+        written.forEach { print("SLOT_SERVING picked written \($0)") }
+        XCTAssertGreaterThan(served, 100)
+        XCTAssertLessThanOrEqual(written.count * 20, served, "\(written)")
+        // Full body has no focus of its own and keeps the day's session.
+        var full = GeneratorStrategy.auto
+        full.focus = .fullBodyA
+        let m = memory("climbing", days: 4)
+        XCTAssertEqual(week(m, strategy: full), week(m))
+    }
+
+    /// The focus chip reaches the day the way the planner rebuilds it.
+    func test_pickedFocus_throughThePlanner() throws {
+        let m = memory("climbing", days: 4)
+        let plan = Planner.generate(memory: m, routines: CoachDatabase.shared.listRoutines(), today: Self.monday)
+        let day = try XCTUnwrap(plan.days.first { $0.kind == .lift && !$0.isComplementSession })
+        var strategy = GeneratorStrategy.auto
+        strategy.focus = .push
+        let rebuilt = try XCTUnwrap(Planner.rebuildLift(day, in: plan, minutes: nil, memory: m, tone: nil, deloadWeek: false,
+                                                        recentlyPicked: [], context: .empty, base: strategy))
+        XCTAssertEqual(rebuilt.provenance, "complement · template \(ComplementFocus.upperPush.templateId)")
+    }
+
+    /// A sport with only written days, sore where they train: the day trains
+    /// what the sport leaves out, from a template.
+    func test_blockedAuthoredOnlySport_isServedATemplate() {
+        let today = Date()
+        var generated = 0
+        for sport in Sport.catalog.map(\.slug) where !SportSeasonGenerator.supports(sport)
+            && AuthoredRoutineSelector.shouldServeAuthored(sportSlug: sport) {
+            let family = SessionMix.family(forSport: sport)
+            let areas: [MuscleBucket] = family == .upperDominant ? [.back, .biceps, .forearms] : [.quads, .hamstrings, .glutes]
+            let m = sore(memory(sport, days: 3), areas, on: today)
+            for index in 0..<3 {
+                guard case .sport = SessionMix.role(liftIndex: index, totalLifts: 3, phase: .offSeason, family: family)
+                else { continue }
+                let workout = lift(m, index, date: today)
+                // A routine that trains nothing sore is still served.
+                guard !isWritten(workout) else { continue }
+                XCTAssertTrue(isGenerated(workout), "\(sport): \(workout.provenance)")
+                generated += 1
+                let focus = SessionMix.complementRotation(family: family, count: 1)[0]
+                XCTAssertEqual(workout.provenance, "complement · template \(focus.templateId)")
+                XCTAssertFalse(workout.exercises.contains {
+                    !WorkoutGenerator.primaryMuscleBuckets(exerciseId: $0.exerciseId).isDisjoint(with: areas.map(\.rawValue))
+                }, workout.title)
+            }
+        }
+        print("SLOT_SERVING blocked: \(generated) generated")
+        XCTAssertGreaterThan(generated, 0)
     }
 
     // MARK: - Soreness

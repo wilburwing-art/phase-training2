@@ -229,6 +229,8 @@ struct SetScheme: Codable, Hashable {
 
     /// Age at which rest lengthens and explosive work shrinks.
     static let masterAge = 60
+    static let masterExtraRest = 30
+    static let masterRPECap = 8
 
     /// Scale a phase-modulated scheme to the person doing it.
     ///
@@ -263,8 +265,8 @@ struct SetScheme: Codable, Hashable {
             break
         }
         if let age, age >= Self.masterAge {
-            s.restSeconds += 30
-            s.capRPE(at: 8)
+            s.restSeconds += Self.masterExtraRest
+            s.capRPE(at: Self.masterRPECap)
             if explosiveConcentric {
                 s.setsHigh = max(2, s.setsHigh - 1)
                 s.setsLow = min(s.setsLow, s.setsHigh)
