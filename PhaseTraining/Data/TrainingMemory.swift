@@ -506,17 +506,20 @@ extension TrainingMemory {
         return start
     }
 
-    /// Weeks elapsed since `currentPhaseStart()`, rounded to a 1-indexed
-    /// week counter (week 1 = first 7 days). Returns nil only when no start
-    /// is known: pre-onboarding state with no season months.
+    /// 1-indexed training week of the current phase: whole days from
+    /// `currentPhaseStart()` to the first day of the training week, by sevens.
+    /// Every day of a week gives one answer, so a day rebuilt on its own clock
+    /// reads the number the week was built with (generator backlog 4.8). A
+    /// phase begun mid-week is in week 1 through the end of the next week.
+    /// Returns nil only when no start is known: pre-onboarding state with no
+    /// season months.
     var weeksInCurrentPhase: Int? {
-        // The phase run is read at the week start, so the counter and
-        // `seasonForPlanner` hold the same phase through a mid-week flip.
-        let now = planClock ?? Date()
-        guard let start = currentPhaseStart(on: now.startOfTrainingWeek()) else { return nil }
+        let weekStart = (planClock ?? Date()).startOfTrainingWeek()
+        guard let start = currentPhaseStart(on: weekStart) else { return nil }
         let cal = Calendar.current
-        let days = cal.dateComponents([.day], from: start, to: now).day ?? 0
-        // 1-indexed: days 0-6 → "Week 1", 7-13 → "Week 2", ...
+        // The start's own time of day is dropped: a phase stamped on a Monday
+        // afternoon is a full week old the next Monday.
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: start), to: weekStart).day ?? 0
         return max(1, (days / 7) + 1)
     }
 

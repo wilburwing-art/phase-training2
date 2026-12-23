@@ -15,42 +15,63 @@ final class SeasonPhaseTimelineTests: XCTestCase {
         XCTAssertNil(mem.weeksInCurrentPhase)
     }
 
+    /// Monday 2026-11-09 00:00 local, `days` later.
+    private func day(_ days: Int, hour: Int = 0) -> Date {
+        let cal = Calendar.current
+        let monday = cal.date(from: DateComponents(year: 2026, month: 11, day: 9, hour: hour))!
+        return cal.date(byAdding: .day, value: days, to: monday)!
+    }
+
     func test_weeksInCurrentPhase_fallsBackToOnboardedAt() {
-        // Build-103 fallback — existing installs that haven't re-picked a
+        // Build-103 fallback: existing installs that haven't re-picked a
         // phase since updating still get a counter, anchored to onboarding.
         var mem = TrainingMemory()
+        mem.planClock = day(0)
         mem.phaseStartedAt = nil
-        mem.onboardedAt = Calendar.current.date(byAdding: .day, value: -14, to: Date())
+        mem.onboardedAt = day(-14)
         XCTAssertEqual(mem.weeksInCurrentPhase, 3)
     }
 
     func test_weeksInCurrentPhase_prefersPhaseStartedAtOverOnboardedAt() {
-        // When both are set, phaseStartedAt wins — the user has re-picked
+        // When both are set, phaseStartedAt wins: the user has re-picked
         // their phase after onboarding, and the counter should reflect the
         // current block, not their lifetime in the app.
         var mem = TrainingMemory()
-        let cal = Calendar.current
-        mem.onboardedAt = cal.date(byAdding: .day, value: -90, to: Date())
-        mem.phaseStartedAt = cal.date(byAdding: .day, value: -7, to: Date())
+        mem.planClock = day(0)
+        mem.onboardedAt = day(-90)
+        mem.phaseStartedAt = day(-7)
         XCTAssertEqual(mem.weeksInCurrentPhase, 2)
     }
 
-    func test_weeksInCurrentPhase_firstSevenDaysIsWeekOne() {
+    /// Whole training weeks count: a phase begun mid-week is in week 1 for
+    /// the rest of that week and all of the next one.
+    func test_weeksInCurrentPhase_countsFromTheWeekStart() {
         var mem = TrainingMemory()
-        let cal = Calendar.current
-        // Stamp today → week 1. Stamp 6 days ago → still week 1.
-        mem.phaseStartedAt = Date()
-        XCTAssertEqual(mem.weeksInCurrentPhase, 1)
-        mem.phaseStartedAt = cal.date(byAdding: .day, value: -6, to: Date())
-        XCTAssertEqual(mem.weeksInCurrentPhase, 1)
+        mem.planClock = day(0)
+        for (start, week) in [(3, 1), (0, 1), (-1, 1), (-6, 1), (-7, 2), (-13, 2), (-14, 3), (-21, 4)] {
+            mem.phaseStartedAt = day(start)
+            XCTAssertEqual(mem.weeksInCurrentPhase, week, "phase began \(start) days from Monday")
+        }
     }
 
-    func test_weeksInCurrentPhase_advancesOnDaySeven() {
+    func test_weeksInCurrentPhase_isTheSameEveryDayOfTheWeek() {
         var mem = TrainingMemory()
-        let cal = Calendar.current
-        mem.phaseStartedAt = cal.date(byAdding: .day, value: -7, to: Date())
-        XCTAssertEqual(mem.weeksInCurrentPhase, 2)
-        mem.phaseStartedAt = cal.date(byAdding: .day, value: -21, to: Date())
+        for start in -13 ... -7 {
+            // An afternoon stamp counts as its whole day.
+            mem.phaseStartedAt = day(start, hour: 15)
+            for offset in 0..<7 {
+                for hour in [0, 20] {
+                    mem.planClock = day(offset, hour: hour)
+                    XCTAssertEqual(mem.weeksInCurrentPhase, 2, "start \(start), day \(offset), hour \(hour)")
+                }
+            }
+        }
+    }
+
+    /// Without a plan clock the counter reads the week holding now.
+    func test_weeksInCurrentPhase_withoutAClock_readsThisWeek() {
+        var mem = TrainingMemory()
+        mem.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -21, to: Date().startOfTrainingWeek())
         XCTAssertEqual(mem.weeksInCurrentPhase, 4)
     }
 
@@ -89,7 +110,7 @@ final class SeasonPhaseTimelineTests: XCTestCase {
         mem.weightKg = 79.1
         // Calendar days, not 21 x 86,400 s: across a DST change that lands on
         // day 20 and reads as week 3 (failed on 2026-11-01).
-        mem.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -21, to: now)
+        mem.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -21, to: now.startOfTrainingWeek())
         mem.defaultSeason = .preSeason
 
         let encoder = JSONEncoder()

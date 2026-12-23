@@ -478,7 +478,8 @@ final class ArcDeloadWeekTests: XCTestCase {
     /// the arc on build week 2 carries no cut.
     func test_phaseWeekFour_withArcOnBuild_hasNoCut() throws {
         var m = memory(liftDays: 2, sport: "alpine-skiing")
-        m.phaseStartedAt = Calendar.current.date(byAdding: .hour, value: -(21 * 24 + 12), to: Date())
+        m.phaseStartedAt = monday(-3)
+        m.planClock = monday(0)
         XCTAssertEqual(m.weeksInCurrentPhase, 4)
         let store = makeStore(pastWeeks: [-1])
         let plan = store.generate(from: m, today: monday(0))
@@ -573,6 +574,41 @@ final class ArcDeloadWeekTests: XCTestCase {
             }
         }
         XCTAssertGreaterThan(compared, 0, "no engine lift day in any deload week")
+    }
+
+    /// Generator backlog 4.8: a phase that began on a Wednesday has one week
+    /// number for the whole training week, so a day rebuilt on its own clock
+    /// serves the exercises the week was built with.
+    func test_midWeekPhaseStart_rebuiltDaysKeepTheirExercises() throws {
+        let routines = CoachDatabase.shared.listRoutines()
+        var context = GeneratorContext.empty
+        context.arcPosition = .build(week: 2, deloadNext: false)
+        var compared = 0
+        for sport in ["climbing", "alpine-skiing", "swimming"] {
+            for startWeek in [-3, -2, -1] {
+                var m = memory(liftDays: 3, sport: sport)
+                // Afternoon stamp, as the phase editor writes it.
+                m.phaseStartedAt = cal.date(byAdding: .hour, value: 2 * 24 + 15, to: monday(startWeek))
+                let plan = Planner.generate(memory: m, routines: routines, today: monday(0), context: context)
+
+                var dated = m
+                dated.planClock = monday(0)
+                let week = try XCTUnwrap(dated.weeksInCurrentPhase)
+                for day in plan.days {
+                    dated.planClock = day.date.addingTimeInterval(20 * 3_600)
+                    XCTAssertEqual(dated.weeksInCurrentPhase, week, "\(sport) \(day.date)")
+                }
+                for day in engineDays(plan) {
+                    let rebuilt = Planner.rebuildLift(day, in: plan, minutes: nil, memory: m, tone: nil,
+                                                      deloadWeek: false, recentlyPicked: [], context: context)
+                    XCTAssertEqual(rebuilt?.exercises.map(\.exerciseId),
+                                   day.generatedWorkout?.exercises.map(\.exerciseId),
+                                   "\(sport), phase began week \(startWeek), \(day.date)")
+                    compared += 1
+                }
+            }
+        }
+        XCTAssertGreaterThan(compared, 0, "no engine lift day in any week")
     }
 
     func test_scaleForDeload_twiceEqualsOnce() {
