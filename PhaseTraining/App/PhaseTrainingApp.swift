@@ -726,7 +726,9 @@ struct PhaseTrainingApp: App {
 
     /// --seed-past-weeks-demo: the last eight weeks as plan snapshots (one all
     /// rest) and five check-ins. The newest check-in has every row part, the
-    /// second only a rating, the third only its week.
+    /// second only a rating, the third only its week. Check-in dates are set:
+    /// at the largest text size "WEEK OF DEC 7" fits one line and "WEEK OF
+    /// DEC 14" takes two, so the four rows the card lists all have two digits.
     private static func seedPastWeeksDemo() {
         let cal = Calendar.current
         let thisWeek = seedProgressClock.startOfTrainingWeek(calendar: cal)
@@ -750,12 +752,15 @@ struct PhaseTrainingApp: App {
         }
 
         var memory = seededMemory()
+        func monday(_ day: Int) -> Date {
+            cal.date(from: DateComponents(year: 2026, month: 11, day: day)) ?? thisWeek
+        }
         memory.weeklyCheckIns = [
-            WeeklyCheckIn(weekStart: week(4), intent: "Deload", lastWeekRating: "too_hard"),
-            WeeklyCheckIn(weekStart: week(3), intent: "More volume", lastWeekRating: "right"),
-            WeeklyCheckIn(weekStart: week(2)),
-            WeeklyCheckIn(weekStart: week(1), lastWeekRating: "too_hard"),
-            WeeklyCheckIn(weekStart: thisWeek, intent: "Less volume before the climbing trip",
+            WeeklyCheckIn(weekStart: monday(2), intent: "Deload", lastWeekRating: "too_hard"),
+            WeeklyCheckIn(weekStart: monday(9), intent: "More volume", lastWeekRating: "right"),
+            WeeklyCheckIn(weekStart: monday(16)),
+            WeeklyCheckIn(weekStart: monday(23), lastWeekRating: "too_hard"),
+            WeeklyCheckIn(weekStart: monday(30), intent: "Less volume before the climbing trip",
                           lastWeekRating: "too_easy",
                           notes: "Squats moved well. Pressing after climbing did not."),
         ]

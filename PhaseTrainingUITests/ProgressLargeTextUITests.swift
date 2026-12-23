@@ -228,7 +228,8 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         attach(app, name: "progress-check-ins-\(size)")
         // Each row is one element. The second has a rating and its week, the
         // third only its week. A rating or a week broken inside a word would
-        // make the second a line taller.
+        // make the second a line taller. The seeded weeks all have two-digit
+        // days, so both weeks wrap the same way.
         let rows = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Week of '"))
         XCTAssertEqual(rows.count, 4, "four check-ins should list" + elementDump(app))
