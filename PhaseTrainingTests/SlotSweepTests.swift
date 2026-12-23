@@ -92,11 +92,15 @@ final class SlotSweepTests: XCTestCase {
 
     private func ids(_ w: GeneratedWorkout) -> Set<Int> { Set(w.exercises.map(\.exerciseId)) }
 
-    /// A deload day has last week's movements in last week's order. It can lose
-    /// one to a ceiling and never gains one (backlog 4.12).
-    private func repeats(_ deload: GeneratedWorkout, _ last: GeneratedWorkout) -> Bool {
-        let now = deload.exercises.map(\.exerciseId)
-        return last.exercises.map(\.exerciseId).filter(now.contains) == now
+    /// A deload day is last week's: the same movements in the same order, with
+    /// 0.7 of each one's sets (backlog 4.12 and 4.19).
+    private func isTheCut(_ deload: GeneratedWorkout, of last: GeneratedWorkout) -> Bool {
+        deload.exercises.map(\.exerciseId) == last.exercises.map(\.exerciseId)
+            && deload.exercises.map(\.sets) == last.exercises.map { max(1, Int((Double($0.sets) * 0.7).rounded())) }
+    }
+
+    private func rows(_ w: GeneratedWorkout) -> String {
+        w.exercises.map { "\($0.name) x\($0.sets)" }.joined(separator: ", ")
     }
 
     private func isGenerated(_ w: GeneratedWorkout) -> Bool { w.provenance.contains(" · template ") }
@@ -110,6 +114,7 @@ final class SlotSweepTests: XCTestCase {
             var context = GeneratorContext.empty
             context.arcPosition = week == 4 ? .deload : .build(week: week, deloadNext: week == 3)
             context.weekBeforeLiftIds = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, $0.element.exercises.map(\.exerciseId)) })
+            context.weekBeforeLiftSets = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, GeneratorContext.uncutSets(of: $0.element)) })
             let served = (0..<cell.days).map {
                 WorkoutGenerator.generateLift(
                     liftIndex: $0, totalLifts: cell.days, memory: memory, profile: profile, hashSeed: "sweep",
@@ -119,9 +124,9 @@ final class SlotSweepTests: XCTestCase {
                 let label = "\(cell.label) week \(week) day \(index + 1)"
                 if isGenerated(workout) {
                     share.generated += 1
-                    if week == 4, workout.provenance == last[index].provenance, !repeats(workout, last[index]) {
-                        tally.failures["deload repeats", default: []].append(
-                            "\(label): \(last[index].exercises.map(\.name)) then \(workout.exercises.map(\.name))")
+                    if week == 4, workout.provenance == last[index].provenance, !isTheCut(workout, of: last[index]) {
+                        tally.failures["deload cut", default: []].append(
+                            "\(label) \(workout.title): \(rows(last[index])) then \(rows(workout))")
                     }
                     for (check, detail) in problems(index, in: served, memory, profile, context) {
                         tally.failures[check, default: []].append("\(label): \(detail)")

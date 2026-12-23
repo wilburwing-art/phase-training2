@@ -278,11 +278,15 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
     /// Why the generator picked this movement for its slot. Nil on written
     /// and custom rows. A row given another movement must drop it.
     var slotReason: SlotReason? = nil
+    /// The sets a generated row had before the day took some away (soreness,
+    /// low energy, readiness, a time chip, a deload). The next deload is cut
+    /// from these. Nil when nothing did, and on written and custom rows.
+    var uncutSets: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, exerciseId, name, pattern, isCompound, sets, reps
         case restSeconds, notes, rpe, tempo, source, warmUpSets, supersetGroup
-        case repBand, slotReason
+        case repBand, slotReason, uncutSets
     }
 
     init(id: String, exerciseId: Int, name: String, pattern: String? = nil,
@@ -292,7 +296,8 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
          warmUpSets: [WarmUpSet]? = nil,
          supersetGroup: Int? = nil,
          repBand: ClosedRange<Int>? = nil,
-         slotReason: SlotReason? = nil) {
+         slotReason: SlotReason? = nil,
+         uncutSets: Int? = nil) {
         self.id = id; self.exerciseId = exerciseId; self.name = name
         self.pattern = pattern; self.isCompound = isCompound
         self.sets = sets; self.reps = reps; self.restSeconds = restSeconds
@@ -302,6 +307,7 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
         self.supersetGroup = supersetGroup
         self.repBand = repBand
         self.slotReason = slotReason
+        self.uncutSets = uncutSets
     }
 
     init(from decoder: Decoder) throws {
@@ -322,6 +328,7 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
         self.supersetGroup = (try? c.decodeIfPresent(Int.self, forKey: .supersetGroup)) ?? nil
         self.repBand = (try? c.decodeIfPresent(ClosedRange<Int>.self, forKey: .repBand)) ?? nil
         self.slotReason = (try? c.decodeIfPresent(SlotReason.self, forKey: .slotReason)) ?? nil
+        self.uncutSets = (try? c.decodeIfPresent(Int.self, forKey: .uncutSets)) ?? nil
     }
 }
 

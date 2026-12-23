@@ -408,6 +408,9 @@ final class PlanHistoryTests: XCTestCase {
         XCTAssertFalse(ids.isEmpty, "last week planned no lift sessions")
 
         XCTAssertEqual(store.makeGeneratorContext(memory: m, today: thisMonday).weekBeforeLiftIds, ids)
+        let sets = store.makeGeneratorContext(memory: m, today: thisMonday).weekBeforeLiftSets
+        XCTAssertEqual(sets, GeneratorContext.liftSets(of: lastWeek))
+        XCTAssertEqual(sets.mapValues { Set($0.keys) }, ids.mapValues(Set.init), "every movement served has its sets")
         let inTwoWeeks = Calendar.current.date(byAdding: .day, value: 7, to: thisMonday)!
         XCTAssertEqual(store.makeGeneratorContext(memory: m, today: inTwoWeeks).weekBeforeLiftIds, [:],
                        "only the calendar week right before counts")

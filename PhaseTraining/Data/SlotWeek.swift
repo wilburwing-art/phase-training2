@@ -71,31 +71,41 @@ enum SlotWeek {
 
     /// `days` in lift index order. `minutes` is the usual session length.
     /// `servedBefore` is what each day served last week, by index, which a
-    /// deload week repeats; empty reads the athlete's own. A `strategy` that
+    /// deload week repeats; empty reads the athlete's own. `setsBefore` is the
+    /// sets of those movements before any cut: a deload day that repeats last
+    /// week's session has them, and the rest of the week is balanced around it.
+    /// Balancing it again could settle on other sets. A `strategy` that
     /// pushes adds its sets here, where every limit of the week is known; one
     /// that cuts is applied to the day (`SlotSessionDay`).
     static func build(_ days: [Day], for athlete: AthleteState, minutes: Int,
                       emphasis: WeeklySetBands.Emphasis, press: PressRule,
-                      servedBefore: [Int: [Int]] = [:],
+                      servedBefore: [Int: [Int]] = [:], setsBefore: [Int: [Int: Int]] = [:],
                       strategy: GeneratorStrategy = .auto) -> [Outcome] {
         var rested = athlete
         rested.blockedBuckets = []
         rested.easedBuckets = []
         var days = days
         while true {
+            var fixed: Set<Int> = []
             let filled = days.enumerated().map { index, day -> Outcome in
                 var athlete = rested
                 if !servedBefore.isEmpty { athlete.weekBeforeMovementIDs = servedBefore[index] ?? [] }
-                return fill(day, for: athlete, minutes: minutes)
+                let outcome = fill(day, for: athlete, minutes: minutes)
+                guard SlotScore.isDeload(athlete), let sets = setsBefore[index],
+                      let repeated = repeating(outcome, sets, minutes: minutes) else { return outcome }
+                fixed.insert(index)
+                return repeated
             }
-            var week = Week(filled, written: days,
+            var week = Week(filled, written: days, fixed: fixed,
                             minutes: minutes, press: press,
                             bands: bands(emphasis, for: athlete, liftDays: days.count))
             week.settlePressing()
             // One day changes at a time, and a changed day has no change left.
             if week.shortfall > 0 {
                 let toEase = press == .matchesPulling && week.push > week.pull
-                if let index = days.firstIndex(where: { $0.changed(toEase: toEase) != nil }),
+                if let index = days.indices.first(where: {
+                    !fixed.contains($0) && days[$0].changed(toEase: toEase) != nil
+                }),
                    let day = days[index].changed(toEase: toEase) {
                     days[index] = day
                     continue
@@ -123,6 +133,26 @@ enum SlotWeek {
         guard case .built(let template, let rows) = outcome,
               rows.allSatisfy({ !$0.result.slot.isRequired || isRepeat($0) }) else { return outcome }
         return .built(template, rows.filter { $0.result.slot.isRequired || isRepeat($0) })
+    }
+
+    /// The day with last week's sets, or nil when it is not last week's session:
+    /// a movement of either one is missing from the other, or the sets no longer
+    /// fit the minutes. An optional row last week did not have is left out.
+    private static func repeating(_ outcome: Outcome, _ sets: [Int: Int], minutes: Int) -> Outcome? {
+        guard case .built(let template, let rows) = outcome else { return nil }
+        var repeated: [SlotSessionFit.Row] = []
+        for var row in rows {
+            guard let last = row.result.movement.flatMap({ sets[$0.exerciseId] }) else {
+                if row.result.slot.isRequired { return nil }
+                continue
+            }
+            // The athlete can have asked for more than a slot takes.
+            row.sets = min(last, setCeiling(row.result.slot))
+            repeated.append(row)
+        }
+        guard repeated.count == sets.count,
+              SlotSessionFit.estimatedMinutes(repeated) <= Double(minutes) else { return nil }
+        return .built(template, repeated)
     }
 
     /// Hard sets each muscle has left for `day` once the week's other days are
@@ -165,6 +195,8 @@ enum SlotWeek {
         let day: Int, slot: SessionTemplate.Slot
         let credit: [MuscleBucket: Double]
         let isPush: Bool, isPull: Bool
+        /// On a day that repeats last week's sets, which no step moves.
+        let isFixed: Bool
         var sets: Int
     }
 
@@ -184,7 +216,7 @@ enum SlotWeek {
         private(set) var push: Int
         private(set) var pull: Int
 
-        init(_ outcomes: [Outcome], written days: [Day], minutes: Int, press: PressRule,
+        init(_ outcomes: [Outcome], written days: [Day], fixed: Set<Int>, minutes: Int, press: PressRule,
              bands: [MuscleBucket: ClosedRange<Double>]) {
             (start, self.minutes, self.press, self.bands) = (outcomes, minutes, press, bands)
             let written = days.flatMap { day -> [GeneratedExercise] in
@@ -207,7 +239,7 @@ enum SlotWeek {
                         credit: SetLedger.credit(of: movement, rpe: row.rpe),
                         isPush: !movement.patterns.isDisjoint(with: SetLedger.PatternGroup.push.patterns),
                         isPull: !movement.patterns.isDisjoint(with: SetLedger.PatternGroup.pull.patterns),
-                        sets: 0))
+                        isFixed: fixed.contains(day), sets: 0))
                     apply(Move(item: items.count - 1, by: row.sets))
                 }
             }
@@ -262,7 +294,7 @@ enum SlotWeek {
         /// One more set fits the slot, the day's minutes and every ceiling.
         private func canAdd(_ index: Int) -> Bool {
             let item = items[index]
-            guard item.sets > 0, item.sets < SlotWeek.setCeiling(item.slot) else { return false }
+            guard !item.isFixed, item.sets > 0, item.sets < SlotWeek.setCeiling(item.slot) else { return false }
             let seconds = items.filter { $0.day == item.day }
                 .reduce(item.slot.estimatedSeconds(sets: 1)) { $0 + $1.slot.estimatedSeconds(sets: $1.sets) }
             return seconds <= minutes * 60 && item.credit.keys.allSatisfy {
@@ -278,7 +310,7 @@ enum SlotWeek {
         mutating func settlePressing() {
             while shortfall > 0 {
                 let tooMuch = press == .matchesPulling && push > pull
-                let moves = items.indices.flatMap { index -> [Move] in
+                let moves = items.indices.filter { !items[$0].isFixed }.flatMap { index -> [Move] in
                     var out: [Move] = []
                     let item = items[index]
                     if item.sets > SlotSessionFit.setFloor {
@@ -325,7 +357,7 @@ enum SlotWeek {
                 .max(by: { excess($0) < excess($1) }) {
                 let moves = items.indices.compactMap { index -> Move? in
                     let item = items[index]
-                    guard item.slot.tier != .lead, let credit = item.credit[bucket], item.sets > 0 else { return nil }
+                    guard !item.isFixed, item.slot.tier != .lead, let credit = item.credit[bucket], item.sets > 0 else { return nil }
                     let isAccessory = item.slot.tier == .accessory
                     if outOfReach.contains(bucket), !isAccessory { return nil }
                     if item.sets > SlotSessionFit.setFloor { return Move(item: index, by: -1) }

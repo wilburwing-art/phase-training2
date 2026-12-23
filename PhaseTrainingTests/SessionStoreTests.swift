@@ -404,6 +404,7 @@ final class SessionStoreTests: XCTestCase {
         """
         let d = JSONDecoder()
         XCTAssertNil(try d.decode(GeneratedExercise.self, from: Data(generated.utf8)).repBand)
+        XCTAssertNil(try d.decode(GeneratedExercise.self, from: Data(generated.utf8)).uncutSets)
         XCTAssertNil(try d.decode(ExerciseTemplate.self, from: Data(template.utf8)).repBand)
         XCTAssertNil(try d.decode(LoggedExercise.self, from: Data(logged.utf8)).repBand)
     }

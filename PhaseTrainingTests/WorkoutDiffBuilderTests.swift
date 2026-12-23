@@ -160,6 +160,7 @@ final class WorkoutDiffBuilderTests: XCTestCase {
     private func bandedWorkout() -> GeneratedWorkout {
         var w = fixtureWorkout()
         w.exercises[2].repBand = 8...10
+        w.exercises[2].uncutSets = 4
         return w
     }
 
@@ -168,11 +169,13 @@ final class WorkoutDiffBuilderTests: XCTestCase {
             for: proposal([WorkoutChange(op: "adjust", exerciseName: "Dips", sets: 5)]), workout: bandedWorkout())
         XCTAssertEqual(setsOnly.after.exercises[2].sets, 5)
         XCTAssertEqual(setsOnly.after.exercises[2].repBand, 8...10)
+        XCTAssertNil(setsOnly.after.exercises[2].uncutSets, "the user's sets are what the next deload is cut from")
 
         let reps = WorkoutDiffBuilder.diff(
             for: proposal([WorkoutChange(op: "adjust", exerciseName: "Dips", reps: "5")]), workout: bandedWorkout())
         XCTAssertEqual(reps.after.exercises[2].reps, "5")
         XCTAssertNil(reps.after.exercises[2].repBand)
+        XCTAssertEqual(reps.after.exercises[2].uncutSets, 4)
     }
 
     func testSwapKeepsTheBand() {

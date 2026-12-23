@@ -192,6 +192,43 @@ final class SlotServingTests: XCTestCase {
         XCTAssertGreaterThan(checked, 20)
     }
 
+    /// Backlog 4.19: last week's own cut (low energy, readiness, less time) is
+    /// not cut again.
+    func test_deload_afterADayAlreadyCut_isCutFromItsFullSets() {
+        let m = memory(focus: .size, days: 4)
+        var building = GeneratorContext.empty
+        building.arcPosition = .build(week: 3, deloadNext: true)
+        var unready = building
+        (unready.readinessScore, unready.hasReadinessData) = (0.2, true)
+        var tired = m
+        tired.soreness = [SorenessEntry(date: Self.monday, energy: "low", soreness: "none")]
+        let full = week(m, context: building)
+        let cutWeeks = [
+            "readiness": week(m, context: unready),
+            "low energy": (0..<4).map { lift(tired, $0, context: building, date: Self.monday) },
+        ]
+        func deload(after last: [GeneratedWorkout]) -> [GeneratedWorkout] {
+            var next = m
+            next.planClock = Calendar.current.date(byAdding: .day, value: 7, to: Self.monday)
+            var context = GeneratorContext.empty
+            context.arcPosition = .deload
+            context.weekBeforeLiftIds = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, ids($0.element)) })
+            context.weekBeforeLiftSets = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, GeneratorContext.uncutSets(of: $0.element)) })
+            return week(next, context: context, recent: Set(last.flatMap(ids)))
+        }
+        XCTAssertTrue(full.allSatisfy { $0.exercises.allSatisfy { $0.uncutSets == nil } }, "nothing was cut")
+        for (why, last) in cutWeeks {
+            XCTAssertEqual(last.map(ids), full.map(ids), "fixture: \(why)")
+            XCTAssertNotEqual(last.map { $0.exercises.map(\.sets) }, full.map { $0.exercises.map(\.sets) }, "fixture: \(why) cut nothing")
+            for (day, workout) in deload(after: last).enumerated() {
+                XCTAssertEqual(ids(workout), ids(full[day]), "\(why) \(workout.title)")
+                XCTAssertEqual(workout.exercises.map(\.sets), full[day].exercises.map { Self.cut($0.sets) }, "\(why) \(workout.title)")
+                XCTAssertEqual(workout.exercises.map { $0.uncutSets ?? $0.sets }, full[day].exercises.map(\.sets),
+                               "\(why): a second deload would start from the full sets too")
+            }
+        }
+    }
+
     private static func cut(_ sets: Int) -> Int { max(1, Int((Double(sets) * 0.7).rounded())) }
 
     /// Week 3 of a block, rotated by the picks of the weeks before, and the
@@ -207,6 +244,7 @@ final class SlotServingTests: XCTestCase {
         var context = GeneratorContext.empty
         context.arcPosition = .deload
         context.weekBeforeLiftIds = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, ids($0.element)) })
+        context.weekBeforeLiftSets = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, GeneratorContext.uncutSets(of: $0.element)) })
         return (last, week(next, context: context, recent: recent.union(last.flatMap(ids))))
     }
 

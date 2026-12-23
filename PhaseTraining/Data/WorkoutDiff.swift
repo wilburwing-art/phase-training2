@@ -128,7 +128,10 @@ enum WorkoutDiffBuilder {
         case "adjust":
             guard let name = change.exerciseName,
                   let idx = workout.exercises.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { return }
-            if let s = change.sets         { workout.exercises[idx].sets = max(1, min(20, s)) }
+            if let s = change.sets {
+                workout.exercises[idx].sets = max(1, min(20, s))
+                workout.exercises[idx].uncutSets = nil   // the user's own sets
+            }
             if let r = change.reps {
                 workout.exercises[idx].reps = r
                 workout.exercises[idx].repBand = nil   // the user's own reps

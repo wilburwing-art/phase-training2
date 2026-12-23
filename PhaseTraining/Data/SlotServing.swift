@@ -217,8 +217,12 @@ private struct Server {
     /// A day that still fails is served written, and the week is balanced again
     /// around it: all unfillable days at once, then one failed check at a time,
     /// since moving one day can settle another.
+    ///
+    /// A deload keeps last week's sets where it repeats a session. When this
+    /// week's written days leave no room for them, the week is balanced afresh.
     private func settledWeek() -> ([Day], [SlotWeek.Outcome]) {
         var days = days
+        var setsBefore = request.context.weekBeforeLiftSets
         for day in days.indices {
             if case .generated(let plan) = days[day], plan.template == nil {
                 days[day] = .written(restedRoutine(plan, in: days, on: day), plan, [])
@@ -226,7 +230,7 @@ private struct Server {
         }
         while true {
             let outcomes = SlotWeek.build(slotDays(days), for: rested, minutes: usualMinutes, emphasis: emphasis,
-                                          press: press, servedBefore: request.context.weekBeforeLiftIds,
+                                          press: press, servedBefore: request.context.weekBeforeLiftIds, setsBefore: setsBefore,
                                           strategy: request.strategy)
             func replace(_ day: Int, _ checks: [SessionValidator.Check], isInjury: Bool) {
                 guard case .generated(var plan) = days[day] else { return }
@@ -250,6 +254,11 @@ private struct Server {
                 return failed.isEmpty ? nil : (day, failed)
             }.first
             guard let failing else { return (days, outcomes) }
+            if !setsBefore.isEmpty, SlotScore.isDeload(rested),
+               !Set(failing.1).isDisjoint(with: [.weeklySets, .pushPull]) {
+                setsBefore = [:]
+                continue
+            }
             // The rows are vetted and only an injury drops a required one, so the
             // day failed because balancing left it under three movements.
             replace(failing.0, failing.1, isInjury: failing.1.contains(.requiredSlots))
@@ -304,6 +313,7 @@ private struct Server {
         let exercises = rows.compactMap { row -> GeneratedExercise? in
             guard let id = row.result.movement?.exerciseId, let exercise = db.exercise(id: id) else { return nil }
             let slot = row.result.slot
+            let uncut = balanced.first { $0.result.slot.position == slot.position }?.sets
             // The slot says how many reps, the catalog what a rep is: a plank
             // or a carry keeps its own time or distance and takes no rep band.
             let band = SetScheme(setsLow: row.sets, setsHigh: row.sets, repsLow: slot.reps.lowerBound,
@@ -322,7 +332,8 @@ private struct Server {
                 rpe: rpe, tempo: request.strategy.tempoOverrides[key],
                 warmUpSets: slot.tier == .lead && exercise.isCompound && isLoaded
                     && !isEased ? WarmUpSet.standardRamp : nil,
-                repBand: isCounted ? slot.reps : nil, slotReason: SlotReason(row.result))
+                repBand: isCounted ? slot.reps : nil, slotReason: SlotReason(row.result),
+                uncutSets: uncut == row.sets ? nil : uncut)
             out.notes = WorkoutGenerator.overloadHint(for: out, exercise: exercise, context: request.context,
                                                       memory: request.memory, strategy: request.strategy)
             return out

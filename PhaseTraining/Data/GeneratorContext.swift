@@ -100,6 +100,9 @@ struct GeneratorContext: Equatable {
     /// session the athlete was served after rotation (11e 1.14). Empty when
     /// no snapshot of the week before exists.
     var weekBeforeLiftIds: [Int: [Int]] = [:]
+    /// The sets of those movements before any cut, by lift index and exercise
+    /// id. A generated deload day is cut from these (`SlotWeek`).
+    var weekBeforeLiftSets: [Int: [Int: Int]] = [:]
 
     /// This week's place in the planner's arc (`PlanStore.arcPosition`).
     /// The season engine's deload, ramp week and anchor seeds read it. nil
@@ -119,12 +122,23 @@ struct GeneratorContext: Equatable {
     /// The lift sessions of `plan`, keyed by lift index (date order when a
     /// day carries none), each with its movements in the order served.
     static func liftIds(of plan: WeekPlan) -> [Int: [Int]] {
+        lifts(of: plan).mapValues { $0.exercises.map(\.exerciseId) }
+    }
+
+    /// The same sessions, each movement with its sets before any cut.
+    static func liftSets(of plan: WeekPlan) -> [Int: [Int: Int]] {
+        lifts(of: plan).mapValues(uncutSets)
+    }
+
+    static func uncutSets(of workout: GeneratedWorkout) -> [Int: Int] {
+        Dictionary(workout.exercises.map { ($0.exerciseId, $0.uncutSets ?? $0.sets) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private static func lifts(of plan: WeekPlan) -> [Int: GeneratedWorkout] {
         let lifts = plan.days.filter { $0.kind == .lift && $0.generatedWorkout != nil }
             .sorted { $0.date < $1.date }
-        var out: [Int: [Int]] = [:]
-        for (i, d) in lifts.enumerated() {
-            out[d.liftIndex ?? i] = d.generatedWorkout?.exercises.map(\.exerciseId) ?? []
-        }
+        var out: [Int: GeneratedWorkout] = [:]
+        for (i, d) in lifts.enumerated() { out[d.liftIndex ?? i] = d.generatedWorkout }
         return out
     }
 

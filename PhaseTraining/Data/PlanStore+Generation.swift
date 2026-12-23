@@ -367,6 +367,7 @@ extension PlanStore {
         if let lastWeek = Calendar.current.date(byAdding: .day, value: -7, to: thisWeek),
            let snap = pastPlans.first(where: { Calendar.current.isDate($0.weekStart, inSameDayAs: lastWeek) }) {
             context.weekBeforeLiftIds = GeneratorContext.liftIds(of: snap.plan)
+            context.weekBeforeLiftSets = GeneratorContext.liftSets(of: snap.plan)
             context.writtenTemplateIds = GeneratorContext.writtenTemplateIds(of: snap.plan)
         }
         if let plan {

@@ -116,7 +116,10 @@ final class GeneratorWeekInvariantTests: XCTestCase {
         var context = GeneratorContext.empty
         // Every week of a sweep is kept: build 1 to 3, then the arc deload.
         context.arcPosition = .sweep(week: c.week)
-        if let weekBefore { context.weekBeforeLiftIds = GeneratorContext.liftIds(of: weekBefore.plan) }
+        if let weekBefore {
+            context.weekBeforeLiftIds = GeneratorContext.liftIds(of: weekBefore.plan)
+            context.weekBeforeLiftSets = GeneratorContext.liftSets(of: weekBefore.plan)
+        }
         return Week(cell: c, plan: Planner.generate(memory: m, routines: routines,
                                                     recentlyPicked: recentlyPicked, today: Self.monday,
                                                     context: context))

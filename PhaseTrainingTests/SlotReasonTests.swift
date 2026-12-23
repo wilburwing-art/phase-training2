@@ -135,6 +135,9 @@ final class SlotReasonTests: XCTestCase {
         let reason = SlotReason(kind: .hinge, factor: .experience, isLead: true, isHeld: true)
         let saved = try JSONEncoder().encode(row(1, "Deadlift", reason: reason))
         XCTAssertEqual(try JSONDecoder().decode(GeneratedExercise.self, from: saved).slotReason, reason)
+        var cut = row(1, "Deadlift", reason: reason)
+        cut.uncutSets = 5
+        XCTAssertEqual(try JSONDecoder().decode(GeneratedExercise.self, from: JSONEncoder().encode(cut)).uncutSets, 5)
 
         let old = try JSONEncoder().encode(row(1, "Deadlift", reason: nil))
         XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("slotReason"))
