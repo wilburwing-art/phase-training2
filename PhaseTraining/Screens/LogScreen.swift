@@ -43,6 +43,7 @@ struct LogScreen: View {
     @EnvironmentObject var store: SessionStore
     @EnvironmentObject private var memoryStore: MemoryStore
     @EnvironmentObject private var conv: CoachConversationStore
+    @EnvironmentObject private var planStore: PlanStore
     @ObservedObject var workout: ActiveWorkoutController
     @StateObject private var voice: VoiceLogModel
     let onFinish: () -> Void
@@ -238,7 +239,10 @@ struct LogScreen: View {
             )
         }
         .sheet(item: $detailExercise) { ex in
-            ExerciseDetailSheet(exercise: ex)
+            ExerciseDetailSheet(
+                exercise: ex,
+                reason: planStore.plan?.today(now: session.loggedFor?.start ?? session.startTime)?
+                    .generatedWorkout?.slotReason(forExerciseId: ex.id))
         }
         .sheet(item: $plateTarget) { target in
             PlateCalculatorSheet(initialTarget: target.weight, initialImperial: target.imperial)

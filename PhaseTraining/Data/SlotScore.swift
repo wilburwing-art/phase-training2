@@ -11,7 +11,7 @@ enum SlotScore {
 
     /// What a movement is scored on, with the spec's starting weights. They
     /// add up to 100.
-    enum Factor: String, CaseIterable {
+    enum Factor: String, Codable, CaseIterable {
         case objective, experience, recovery, preference, variety
 
         var weight: Double {
@@ -35,8 +35,8 @@ enum SlotScore {
     struct Pick: Equatable {
         let movement: SlotMovement
         /// The factor that put the movement furthest ahead of the average
-        /// candidate. The raw points would name the objective nearly every
-        /// time, since it weighs the most.
+        /// candidate, or the objective when it is ahead on none. The raw points
+        /// would name the objective nearly every time, since it weighs the most.
         let topFactor: Factor
     }
 
@@ -71,8 +71,10 @@ enum SlotScore {
             let mean = ranked.reduce(0) { $0 + ($1.points[factor] ?? 0) } / Double(ranked.count)
             return (chosen.points[factor] ?? 0) - mean
         }
-        // The first factor in table order wins a tie.
-        let top = Factor.allCases.reduce(Factor.objective) { lead($1) > lead($0) + 1e-9 ? $1 : $0 }
+        // The first factor in table order wins a tie. One the pick is not ahead
+        // on is no reason for it: with nothing sore, recovery leads by 0.
+        let top = Factor.allCases.filter { lead($0) > 1e-9 }
+            .reduce(Factor.objective) { lead($1) > lead($0) + 1e-9 ? $1 : $0 }
         return Pick(movement: chosen.movement, topFactor: top)
     }
 

@@ -116,7 +116,8 @@ struct DayWorkoutPreviewSheet: View {
                 )
             }
             .sheet(item: $detailExercise) { ex in
-                ExerciseDetailSheet(exercise: ex)
+                ExerciseDetailSheet(
+                    exercise: ex, reason: day.generatedWorkout?.slotReason(forExerciseId: ex.id))
             }
             .sheet(item: $actionSheetExIdx.exerciseSheetItem) { wrapped in
                 let exercises = template?.exercises ?? []

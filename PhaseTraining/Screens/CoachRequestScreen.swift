@@ -122,7 +122,7 @@ struct CoachRequestScreen: View {
             )
         }
         .sheet(item: $detailExercise) { ex in
-            ExerciseDetailSheet(exercise: ex)
+            ExerciseDetailSheet(exercise: ex, reason: preview?.slotReason(forExerciseId: ex.id))
         }
         .sheet(item: $actionSheetExIdx.exerciseSheetItem) { wrapped in
             let exerciseName = preview?.exercises[wrapped.index].name ?? "Exercise"
@@ -510,6 +510,7 @@ struct CoachRequestScreen: View {
         slot.exerciseId = picked.id
         slot.name = picked.name
         slot.isCompound = picked.isCompound
+        slot.slotReason = nil
         if let s = picked.defaultSets { slot.sets = s }
         if let r = picked.defaultReps, !r.isEmpty {
             slot.reps = r

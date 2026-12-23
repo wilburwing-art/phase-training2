@@ -18,13 +18,15 @@ import SwiftUI
 
 struct ExerciseDetailSheet: View {
     let exercise: Exercise
+    /// Why the plan has this movement, when it was opened from a generated row.
+    var reason: SlotReason? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.bg.ignoresSafeArea()
-                ExerciseDetailContent(exercise: exercise)
+                ExerciseDetailContent(exercise: exercise, reason: reason)
             }
             .navigationTitle("Exercise")
             .navigationBarTitleDisplayMode(.inline)
@@ -43,6 +45,8 @@ struct ExerciseDetailSheet: View {
 /// push a new copy of the same UI without nesting NavigationStacks.
 private struct ExerciseDetailContent: View {
     let exercise: Exercise
+    /// Nil on pages pushed from this one: the reason is about the plan's row.
+    var reason: SlotReason? = nil
 
     /// Pre-curated substitutes from `exercise_substitutions`, loaded once
     /// per pushed instance. Ranked by similarity score. The DB query takes
@@ -86,6 +90,14 @@ private struct ExerciseDetailContent: View {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 metaBadges
+                if let reason {
+                    section(title: "Why this exercise") {
+                        Text(reason.text)
+                            .styled(.body)
+                            .foregroundStyle(Color.ink2)
+                    }
+                    .accessibilityIdentifier("detail-slot-reason")
+                }
                 heroImage
                 muscleChips
                 if let strength {

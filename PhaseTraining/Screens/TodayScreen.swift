@@ -247,7 +247,8 @@ struct TodayScreen: View {
             )
         }
         .sheet(item: $inlineDetailExercise) { ex in
-            ExerciseDetailSheet(exercise: ex)
+            ExerciseDetailSheet(
+                exercise: ex, reason: todayPlan?.generatedWorkout?.slotReason(forExerciseId: ex.id))
         }
         .sheet(item: $actionSheetExIdx.exerciseSheetItem) { wrapped in
             let exerciseName = editableTemplate?.exercises[wrapped.index].name ?? "Exercise"

@@ -255,11 +255,14 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
     /// progression in `LoadRule`. Nil on written and custom rows, whatever
     /// their `reps` text says.
     var repBand: ClosedRange<Int>? = nil
+    /// Why the generator picked this movement for its slot. Nil on written
+    /// and custom rows. A row given another movement must drop it.
+    var slotReason: SlotReason? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, exerciseId, name, pattern, isCompound, sets, reps
         case restSeconds, notes, rpe, tempo, source, warmUpSets, supersetGroup
-        case repBand
+        case repBand, slotReason
     }
 
     init(id: String, exerciseId: Int, name: String, pattern: String? = nil,
@@ -268,7 +271,8 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
          source: ExercisePickSource = .recipe,
          warmUpSets: [WarmUpSet]? = nil,
          supersetGroup: Int? = nil,
-         repBand: ClosedRange<Int>? = nil) {
+         repBand: ClosedRange<Int>? = nil,
+         slotReason: SlotReason? = nil) {
         self.id = id; self.exerciseId = exerciseId; self.name = name
         self.pattern = pattern; self.isCompound = isCompound
         self.sets = sets; self.reps = reps; self.restSeconds = restSeconds
@@ -277,6 +281,7 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
         self.warmUpSets = warmUpSets
         self.supersetGroup = supersetGroup
         self.repBand = repBand
+        self.slotReason = slotReason
     }
 
     init(from decoder: Decoder) throws {
@@ -296,6 +301,7 @@ struct GeneratedExercise: Codable, Hashable, Identifiable {
         self.warmUpSets = (try? c.decodeIfPresent([WarmUpSet].self, forKey: .warmUpSets)) ?? nil
         self.supersetGroup = (try? c.decodeIfPresent(Int.self, forKey: .supersetGroup)) ?? nil
         self.repBand = (try? c.decodeIfPresent(ClosedRange<Int>.self, forKey: .repBand)) ?? nil
+        self.slotReason = (try? c.decodeIfPresent(SlotReason.self, forKey: .slotReason)) ?? nil
     }
 }
 
