@@ -1,8 +1,9 @@
 import XCTest
 
 /// End to end: a mild soreness check-in on Progress reshapes today's lift day and
-/// Today says why. Seeds a ski athlete whose whole week is lift days, so today
-/// is a lift day on any weekday.
+/// Today says why. Seeds a ski athlete whose only lift day is today. That day
+/// trains quads on any date, which the caption needs
+/// (`SorenessSelectionTests.test_easedCaption_onTheSeededSkiDay_namesQuadsAllYear`).
 final class SorenessEasesTodayUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -12,7 +13,7 @@ final class SorenessEasesTodayUITests: XCTestCase {
     func test_soreQuadsCheckIn_easesToday() {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset",
-                                "--seed-ski-primary", "--seed-plan-demo"]
+                                "--seed-ski-primary", "--seed-one-lift-day"]
         app.launch()
 
         let progress = app.tabBars.buttons["Progress"]

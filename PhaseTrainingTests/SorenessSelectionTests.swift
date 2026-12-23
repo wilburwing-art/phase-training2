@@ -388,6 +388,75 @@ final class SorenessSelectionTests: XCTestCase {
         XCTAssertEqual(soreCount(rebuilt, "quads"), 0, rebuilt.exercises.map(\.name).joined(separator: ", "))
     }
 
+    // MARK: - Today's eased caption (workout generator 4.16)
+
+    /// Every day of the week is built with sore quads. The stamp holds quads
+    /// on all of them; the caption names quads on the days that train them.
+    private func assertCaptionFollowsTheRows(_ week: [GeneratedWorkout], _ source: String,
+                                             file: StaticString = #filePath, line: UInt = #line) {
+        for w in week {
+            let rows = "\(source) \(w.title): \(w.exercises.map(\.name).joined(separator: ", "))"
+            XCTAssertEqual(w.soreAreas, ["quads"], rows, file: file, line: line)
+            XCTAssertEqual(w.easedCaption, soreCount(w, "quads") > 0 ? "Eased for sore quads." : nil,
+                           rows, file: file, line: line)
+        }
+        XCTAssertTrue(week.contains { $0.easedCaption == nil }, "\(source): no day without quads", file: file, line: line)
+        XCTAssertTrue(week.contains { $0.easedCaption != nil }, "\(source): no day with quads", file: file, line: line)
+    }
+
+    func test_easedCaption_onGeneratedDays() {
+        SlotServing.override = true
+        defer { SlotServing.override = nil }
+        var m = TrainingMemory()
+        m.equipment = [.fullGym]
+        m.experience = .intermediate
+        m.sessionMinutes = 60
+        m.liftDaysPerWeek = 4
+        m.focusByPhase[m.seasonForPlanner] = .size
+        m.soreness = [entry(monday(), "mild", ["quads"])]
+        let week = (0..<4).map { lift(m, on: monday(), index: $0, lifts: 4) }
+        XCTAssertTrue(week.allSatisfy { $0.exercises.allSatisfy { $0.slotReason != nil } }, "fixture: not generated")
+        XCTAssertNil(week[0].easedCaption, "Upper A")
+        XCTAssertEqual(week[1].easedCaption, "Eased for sore quads.", "Lower A")
+        assertCaptionFollowsTheRows(week, "generated")
+    }
+
+    func test_easedCaption_onWrittenDays() throws {
+        var week: [GeneratedWorkout] = []
+        for (slug, season) in [("alpine-skiing", SeasonPhase.offSeason), ("climbing", .preSeason), ("climbing", .inSeason)] {
+            var m = try memory(sport: slug, season: season)
+            m.soreness = [entry(monday(), "mild", ["quads"])]
+            week += (0..<3).map { lift(m, on: monday(), index: $0) }.filter { $0.authoredRoutineId != nil }
+        }
+        assertCaptionFollowsTheRows(week, "written")
+    }
+
+    func test_easedCaption_onEngineDays() throws {
+        var week: [GeneratedWorkout] = []
+        for slug in ["alpine-skiing", "climbing"] {
+            let m = try memory(sport: slug, season: .offSeason)
+            week += (0..<3).map { session(m, index: $0, lifts: 3, recovery: RecoveryStatus(eased: ["quads"])) }
+        }
+        assertCaptionFollowsTheRows(week, "engine")
+    }
+
+    /// `SorenessEasesTodayUITests` checks in with sore quads on this day: the
+    /// only lift day of the week `--seed-ski-primary --seed-one-lift-day`
+    /// writes. It has to train quads whatever date the test runs on.
+    func test_easedCaption_onTheSeededSkiDay_namesQuadsAllYear() throws {
+        for week in 0..<52 {
+            var m = try memory(sport: "alpine-skiing", season: .offSeason)
+            m.onboardedAt = nil
+            m.sessionMinutes = TrainingMemory().sessionMinutes
+            m.age = 33
+            let date = day(week * 7 + week % 7)
+            m.soreness = [entry(date, "mild", ["quads"])]
+            let w = lift(m, on: date, index: 0, lifts: 1)
+            XCTAssertEqual(w.easedCaption, "Eased for sore quads.",
+                           "\(date) \(w.title): \(w.exercises.map(\.name).joined(separator: ", "))")
+        }
+    }
+
     // MARK: - Check-in energy and time chip (P4 item 3)
 
     private func lift(_ m: TrainingMemory, on date: Date, index: Int = 0, lifts: Int = 3) -> GeneratedWorkout {

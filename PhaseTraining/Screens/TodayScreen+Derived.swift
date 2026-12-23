@@ -125,9 +125,8 @@ extension TodayScreen {
                 let names = areas.compactMap { MuscleBucket(rawValue: $0)?.label.lowercased() }
                 return "Skipped \(ListFormatter.localizedString(byJoining: names)), still recovering."
             }
-            if let areas = day.generatedWorkout?.soreAreas, !areas.isEmpty {
-                let names = areas.compactMap { MuscleBucket(rawValue: $0)?.label.lowercased() }
-                return "Eased for sore \(ListFormatter.localizedString(byJoining: names))."
+            if let caption = day.generatedWorkout?.easedCaption {
+                return caption
             }
             if day.protected {
                 return "Today is protected. I won't shuffle it without asking."

@@ -91,6 +91,12 @@ struct PhaseTrainingApp: App {
         if ProcessInfo.processInfo.arguments.contains("--seed-plan-demo") {
             Self.seedPlanDemo()
         }
+        //   --seed-one-lift-day → the plan-demo workout today and rest for the
+        //     six days after, so a rebuild makes today the first of one lift.
+        //     With --seed-ski-primary that is a ski day, which trains quads.
+        if ProcessInfo.processInfo.arguments.contains("--seed-one-lift-day") {
+            Self.seedPlanDemo(liftDays: 1)
+        }
         if ProcessInfo.processInfo.arguments.contains("--seed-sport-demo") {
             Self.seedSportDemo()
         }
@@ -424,7 +430,7 @@ struct PhaseTrainingApp: App {
         }
     }
 
-    private static func seedPlanDemo() {
+    private static func seedPlanDemo(liftDays: Int = 7) {
         let workout = GeneratedWorkout(
             title: "Push day",
             summary: "5 movements · ~50 min",
@@ -448,9 +454,13 @@ struct PhaseTrainingApp: App {
             estimatedMinutes: 50,
             provenance: "UITest seed · push/pull/legs day 1"
         )
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
         seedWeekPlan { date in
-            DayPlan(date: date, kind: .lift, title: "Push day",
-                    generatedWorkout: workout, generatedReason: "UITest seed")
+            let offset = cal.dateComponents([.day], from: today, to: date).day ?? 0
+            guard offset < liftDays else { return DayPlan(date: date, kind: .rest, title: "Rest") }
+            return DayPlan(date: date, kind: .lift, title: "Push day",
+                           generatedWorkout: workout, generatedReason: "UITest seed")
         }
     }
 

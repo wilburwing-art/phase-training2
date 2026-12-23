@@ -177,6 +177,23 @@ struct GeneratedWorkout: Codable, Hashable {
     var fallbackChecks: [String]? = nil
 }
 
+extension GeneratedWorkout {
+    /// Today's line for a day eased around sore muscles. Names only those a
+    /// row here has as a primary muscle: `soreAreas` holds every sore area on
+    /// the date, including ones this workout does not train. Nil when no row
+    /// trains one.
+    var easedCaption: String? {
+        guard let soreAreas, !soreAreas.isEmpty else { return nil }
+        let trained = exercises.reduce(into: Set<String>()) {
+            $0.formUnion(WorkoutGenerator.primaryMuscleBuckets(exerciseId: $1.exerciseId))
+        }
+        let names = soreAreas.filter(trained.contains)
+            .compactMap { MuscleBucket(rawValue: $0)?.label.lowercased() }
+        guard !names.isEmpty else { return nil }
+        return "Eased for sore \(ListFormatter.localizedString(byJoining: names))."
+    }
+}
+
 /// Why this exercise ended up in the workout. Default is `.recipe` — the
 /// pattern-slot recipe placed it. `.prehab` means the generator pulled it
 /// from `exercise_injury_relevance` for the named injury. Coach context
