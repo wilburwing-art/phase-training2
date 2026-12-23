@@ -662,7 +662,7 @@ final class GeneratorWeekInvariantTests: XCTestCase {
         return Self.weekGrid.filter { $0.sport == sport }.map { plan($0, routines: routines) }
     }
 
-    private struct SlotSportWeek { var push = 0, pull = 0, liftDays = 0, over: [String] = [], changed = false }
+    private struct SlotSportWeek { var push = 0, pull = 0, liftDays = 0, over: [String] = [], changed = false, failures: [String] = [] }
 
     /// `w` with its complement days built from templates and balanced around
     /// the sport days it already has. Nil when it has no complement day, or
@@ -685,9 +685,8 @@ final class GeneratorWeekInvariantTests: XCTestCase {
                               pressing: inSeason ? nil : try slot.focus.addingPressing.map(template))
         }
         guard days.contains(where: { if case .generated = $0 { return true } else { return false } }) else { return nil }
-        let outcomes = SlotWeek.build(
-            days, for: athlete, minutes: w.cell.minutes, emphasis: .general,
-            press: .init(family: family, liftDays: lifts.count, equipment: athlete.availableEquipmentSlugs))
+        let press = SlotWeek.PressRule(family: family, liftDays: lifts.count, equipment: athlete.availableEquipmentSlugs)
+        let outcomes = SlotWeek.build(days, for: athlete, minutes: w.cell.minutes, emphasis: .general, press: press)
         var out = SlotSportWeek(liftDays: lifts.count)
         var rows: [GeneratedExercise] = []
         for (day, outcome) in zip(days, outcomes) {
@@ -703,6 +702,21 @@ final class GeneratorWeekInvariantTests: XCTestCase {
             case (_, .failed): return nil
             default: XCTFail("[\(w.cell)] a day changed its kind")
             }
+        }
+        // Item 4.1: the validator agrees that every generated day may be shown.
+        let around = zip(days, outcomes).map { day, outcome -> SessionValidator.Week.Day in
+            if case .built(_, let rows) = outcome { return .generated(rows.map(SessionValidator.Row.init)) }
+            if case .written(let rows) = day { return .written(rows) }
+            return .generated([])
+        }
+        for (index, outcome) in outcomes.enumerated() {
+            guard case .built(let used, _) = outcome, case .generated(let mine) = around[index] else { continue }
+            var others = around
+            others.remove(at: index)
+            out.failures += SessionValidator.failures(
+                .init(template: used, rows: mine, minutes: w.cell.minutes), for: athlete,
+                in: .init(otherDays: others, emphasis: .general, press: press))
+                .map { "[\(w.cell)] \(used.id): \($0.check) \($0.detail)" }
         }
         out.push = WorkoutGenerator.patternSets(rows, SetLedger.PatternGroup.push.patterns)
         out.pull = WorkoutGenerator.patternSets(rows, SetLedger.PatternGroup.pull.patterns)
@@ -727,26 +741,29 @@ final class GeneratorWeekInvariantTests: XCTestCase {
     }
 
     func test_slotPath_skiWeeksKeepThePushFloor() throws {
-        var checked = 0, skipped = 0, bad: [String] = [], over: [String: Int] = [:]
+        var checked = 0, skipped = 0, bad: [String] = [], invalid: [String] = [], over: [String: Int] = [:]
         for w in weeks(of: "alpine-skiing") where w.cell.equipName != "bw" {
             guard let week = try slotWeek(w), week.liftDays >= 2 else { skipped += 1; continue }
             checked += 1
             week.over.forEach { over[$0, default: 0] += 1 }
+            invalid += week.failures
             if week.push < SessionMix.weeklyPushFloor { bad.append("[\(w.cell)] push \(week.push)") }
         }
         report("ski", over, checked: checked, skipped: skipped, changed: 0)
         XCTAssertGreaterThan(checked, 200, "only \(checked) ski weeks checked")
         XCTAssertTrue(bad.isEmpty, "\(bad.count) of \(checked) ski weeks under the push floor, first: \(bad.prefix(5))")
+        XCTAssertTrue(invalid.isEmpty, "\(invalid.count) validator failures, first: \(invalid.prefix(8))")
     }
 
     /// The same scope as `test_climbingPushPullRatioIsBalanced`.
     func test_slotPath_climbingPushPullRatioIsBalanced() throws {
-        var checked = 0, skipped = 0, changed = 0, bad: [String] = [], over: [String: Int] = [:]
+        var checked = 0, skipped = 0, changed = 0, bad: [String] = [], invalid: [String] = [], over: [String: Int] = [:]
         for w in weeks(of: "climbing") where w.cell.equipName != "bw"
             && w.cell.season != .inSeason && w.cell.season != .maintenance {
             guard let week = try slotWeek(w), week.liftDays >= 3, week.pull > 0 else { skipped += 1; continue }
             checked += 1
             if week.changed { changed += 1 }
+            invalid += week.failures
             week.over.forEach { over[$0, default: 0] += 1 }
             let r = Double(week.push) / Double(week.pull)
             if r < 0.5 || r > 1 { bad.append("[\(w.cell)] push \(week.push) : pull \(week.pull)") }
@@ -754,6 +771,7 @@ final class GeneratorWeekInvariantTests: XCTestCase {
         report("climbing", over, checked: checked, skipped: skipped, changed: changed)
         XCTAssertGreaterThan(checked, 180, "only \(checked) climbing weeks checked")
         XCTAssertTrue(bad.isEmpty, "\(bad.count) of \(checked) weeks outside 1:2 to 1:1, first: \(bad.prefix(20))")
+        XCTAssertTrue(invalid.isEmpty, "\(invalid.count) validator failures, first: \(invalid.prefix(8))")
     }
 
     // MARK: - Custom exercises stay out of generated weeks
