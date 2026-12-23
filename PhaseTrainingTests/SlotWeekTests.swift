@@ -194,6 +194,83 @@ final class SlotWeekTests: XCTestCase {
         XCTAssertGreaterThan(moved, 0)
     }
 
+    /// One sore muscle on one day of a balanced week. The refilled rows stay
+    /// inside what the other days leave; every other row is served as it was. A
+    /// week can stay over only when its required refills pass the ceiling at the
+    /// fewest sets they can take: a lead keeps its own, any other goes to 2.
+    func test_soreDay_keepsTheWeekInsideTheCeilings() throws {
+        var cells = 0, failed = 0, overBefore = 0, overAfter = 0, trimmed = 0, dropped = 0, over: [String] = [], unexplained: [String] = []
+        for experience in ExperienceLevel.allCases {
+            for days in 3...6 {
+                for focus in [TrainingGoal.strength, .size, .sportPerformance] {
+                    let state = athlete(experience: experience)
+                    let templates = try split(days, focus)
+                    let week = templates.map { SlotWeek.Day.generated($0) }
+                    let emphasis = WeeklySetBands.Emphasis(templates[0].objective)
+                    let outcomes = SlotWeek.build(week, for: state, minutes: 60, emphasis: emphasis, press: .none)
+                    let rested = try outcomes.map { outcome -> [SlotSessionFit.Row] in
+                        guard case .built(_, let rows) = outcome else { return try XCTUnwrap(nil, "did not build") }
+                        return rows
+                    }
+                    for day in 0..<days {
+                        let room = SlotWeek.room(on: day, of: week, balanced: outcomes, for: state, emphasis: emphasis)
+                        for sore in MuscleBucket.allCases where rested[day].contains(where: { loads($0, sore) }) {
+                            let label = "\(experience) \(days)d \(focus) day \(day + 1) sore \(sore.rawValue)"
+                            var blocked = state
+                            blocked.blockedBuckets = [sore.rawValue]
+                            func build(_ room: [MuscleBucket: Double]) -> [SlotSessionFit.Row]? {
+                                guard case .built(let rows) = SlotSessionDay.build(
+                                    templates[day], for: blocked, minutes: 60, balanced: rested[day], room: room)
+                                else { return nil }
+                                return rows
+                            }
+                            cells += 1
+                            guard let free = build([:]), let kept = build(room) else { failed += 1; continue }
+                            func overs(_ rows: [SlotSessionFit.Row]) -> [(line: String, isForced: Bool)] {
+                                var served = rested
+                                served[day] = rows
+                                let sets = ledger(served)
+                                let same = rows.filter { rested[day].contains($0) }
+                                let forced = rows.filter { !rested[day].contains($0) && $0.result.slot.isRequired }
+                                served[day] = same + forced.map { row in
+                                    var row = row
+                                    if row.result.slot.tier != .lead { row.sets = 2 }
+                                    return row
+                                }
+                                let least = ledger(served)
+                                return MuscleBucket.allCases.compactMap { bucket -> (line: String, isForced: Bool)? in
+                                    let ceiling = WeeklySetBands.band(bucket, emphasis, experience: experience,
+                                                                      liftDays: days).upperBound
+                                    guard sets.sets(bucket) > ceiling else { return nil }
+                                    let line = "\(label): \(bucket.rawValue) \(sets.sets(bucket))/\(ceiling)"
+                                    return (line + " \(forced.map { "\($0.result.slot.kind) \($0.result.slot.tier)" })",
+                                            least.sets(bucket) > ceiling)
+                                }
+                            }
+                            if !overs(free).isEmpty { overBefore += 1 }
+                            let left = overs(kept)
+                            if !left.isEmpty { overAfter += 1 }
+                            over += left.map(\.line)
+                            unexplained += left.filter { !$0.isForced }.map(\.line)
+                            for row in free {
+                                let now = kept.first { $0.result == row.result }?.sets ?? 0
+                                if rested[day].contains(row) { XCTAssertEqual(now, row.sets, label); continue }
+                                XCTAssertLessThanOrEqual(now, row.sets, label)
+                                if now == 0 { XCTAssertFalse(row.result.slot.isRequired, label); dropped += 1 }
+                                else { XCTAssertGreaterThanOrEqual(now, 2, label); trimmed += row.sets - now }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        print("SORE_WEEK \(cells) cells, \(failed) failed, \(overBefore) over before, \(overAfter) over after, \(trimmed) sets trimmed, \(dropped) dropped")
+        over.forEach { print("SORE_WEEK over \($0)") }
+        XCTAssertGreaterThan(cells, 900)
+        XCTAssertGreaterThan(overBefore, 4 * overAfter)
+        XCTAssertTrue(unexplained.isEmpty, "\(unexplained.count) over: \(unexplained.prefix(5))")
+    }
+
     // MARK: - Soreness
 
     func test_blockedMuscle_refillsOnlyTheSlotsThatLoadIt() throws {

@@ -129,6 +129,11 @@ struct SetLedger: Equatable {
         return credit
     }
 
+    /// `credit(of:)` for a planned set at `rpe`, empty when it is not a hard set.
+    static func credit(of movement: Movement, rpe: Double) -> [MuscleBucket: Double] {
+        rpe >= minimumRPE && isCounted(movement) ? credit(of: movement) : [:]
+    }
+
     // MARK: - Hard set rules
 
     /// The top of the range decides: "6-7" reaches 7 and counts. A row with no

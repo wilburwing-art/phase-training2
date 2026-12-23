@@ -80,10 +80,7 @@ enum SlotWeek {
         while true {
             var week = Week(days.map { fill($0, for: rested, minutes: minutes) }, written: days,
                             minutes: minutes, press: press,
-                            bands: Dictionary(uniqueKeysWithValues: MuscleBucket.allCases.map {
-                                ($0, WeeklySetBands.band($0, emphasis, experience: athlete.experience,
-                                                         liftDays: days.count))
-                            }))
+                            bands: bands(emphasis, for: athlete, liftDays: days.count))
             week.settlePressing()
             // One day changes at a time, and a changed day has no change left.
             if press == .matchesPulling, week.shortfall > 0 {
@@ -98,6 +95,31 @@ enum SlotWeek {
             week.topUpToFloors()
             return week.outcomes
         }
+    }
+
+    /// Hard sets each muscle has left for `day` once the week's other days are
+    /// counted, below 0 where those days alone pass the ceiling. `outcomes` is
+    /// what `build` returned for `days`.
+    static func room(on day: Int, of days: [Day], balanced outcomes: [Outcome], for athlete: AthleteState,
+                     emphasis: WeeklySetBands.Emphasis) -> [MuscleBucket: Double] {
+        var room = bands(emphasis, for: athlete, liftDays: days.count).mapValues(\.upperBound)
+        for index in days.indices where index != day {
+            if case .written(let rows) = days[index] {
+                for (bucket, sets) in SetLedger.planned(rows: rows).muscleSets { room[bucket, default: 0] -= sets }
+            } else if case .built(_, let rows) = outcomes[index] {
+                for row in rows {
+                    for (bucket, value) in row.credit { room[bucket, default: 0] -= value * Double(row.sets) }
+                }
+            }
+        }
+        return room
+    }
+
+    private static func bands(_ emphasis: WeeklySetBands.Emphasis, for athlete: AthleteState,
+                              liftDays: Int) -> [MuscleBucket: ClosedRange<Double>] {
+        Dictionary(uniqueKeysWithValues: MuscleBucket.allCases.map {
+            ($0, WeeklySetBands.band($0, emphasis, experience: athlete.experience, liftDays: liftDays))
+        })
     }
 
     private static func fill(_ day: Day, for athlete: AthleteState, minutes: Int) -> Outcome {
@@ -152,10 +174,9 @@ enum SlotWeek {
                 for row in rows {
                     guard let id = row.result.movement?.exerciseId,
                           let movement = SetLedger.movement(id: id) else { continue }
-                    let isHard = row.rpe >= SetLedger.minimumRPE && SetLedger.isCounted(movement)
                     items.append(Item(
                         day: day, slot: row.result.slot,
-                        credit: isHard ? SetLedger.credit(of: movement) : [:],
+                        credit: SetLedger.credit(of: movement, rpe: row.rpe),
                         isPush: !movement.patterns.isDisjoint(with: SetLedger.PatternGroup.push.patterns),
                         isPull: !movement.patterns.isDisjoint(with: SetLedger.PatternGroup.pull.patterns),
                         sets: 0))

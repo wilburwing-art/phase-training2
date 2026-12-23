@@ -18,6 +18,12 @@ enum SlotSessionFit {
         let result: SlotFiller.SlotResult
         var sets: Int
         var rpe: Double
+
+        /// What each of its sets adds to the week, per muscle.
+        var credit: [MuscleBucket: Double] {
+            guard let id = result.movement?.exerciseId, let movement = SetLedger.movement(id: id) else { return [:] }
+            return SetLedger.credit(of: movement, rpe: rpe)
+        }
     }
 
     /// The filled slots that fit in `minutes`, in template order, with the sets
