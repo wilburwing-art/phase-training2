@@ -196,8 +196,9 @@ enum ComplementFocus: String, CaseIterable, Equatable {
         }
     }
 
-    /// The focus a generated complement day changes to when an injury leaves it
-    /// too few movements: the same side of the body with core work to fill it.
+    /// The focus a generated complement day changes to when equipment or an
+    /// injury leaves it too few movements: the same side of the body with core
+    /// work to fill it.
     var withCore: ComplementFocus? {
         switch self {
         case .upperPush:            return .pushCore

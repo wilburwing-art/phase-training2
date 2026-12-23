@@ -712,6 +712,28 @@ final class SlotServingTests: XCTestCase {
         }
     }
 
+    /// Item 4.22: no biceps movement works without equipment, so a pull day that
+    /// requires one changes to Pull + core.
+    func test_bodyweightSkier_pullDayChangesToPullAndCore() {
+        var changed = 0
+        for season in SeasonPhase.allCases {
+            for days in 2...6 {
+                let m = memory("alpine-skiing", season: season, gear: [.bodyweight], days: days)
+                let allowed = DemographicProfile.from(m).allowedEquipmentSlugs
+                for workout in week(m) {
+                    let label = "\(season) \(days)d \(workout.title)"
+                    XCTAssertNil(workout.fallbackChecks, label)
+                    guard workout.provenance.hasSuffix(ComplementFocus.pullCore.templateId) else { continue }
+                    changed += 1
+                    XCTAssertGreaterThanOrEqual(workout.exercises.count, 3, label)
+                    let required = CoachDatabase.shared.requiredEquipmentSlugs(forExerciseIds: Set(ids(workout)))
+                    XCTAssertTrue(required.values.allSatisfy { $0.isSubset(of: allowed) }, label)
+                }
+            }
+        }
+        XCTAssertGreaterThan(changed, 0)
+    }
+
     /// Item 4.11: a pack sport has one complement day that presses, with one
     /// press slot. Where the written sport days press too little for the floor,
     /// that day changes to one with two.
