@@ -46,16 +46,31 @@ struct SessionTemplate: Equatable {
 
     var requiredSlots: [Slot] { slots.filter(\.isRequired) }
 
-    /// The template for someone of `age`: at 60 and over, more rest and an
-    /// effort cap on every slot, as `SetScheme.adjusted` gives other sessions.
-    /// Set before a day is fitted to its minutes, so the longer rest is counted.
-    func adjusted(forAge age: Int?) -> SessionTemplate {
-        guard let age, age >= SetScheme.masterAge else { return self }
-        return SessionTemplate(id: id, name: name, objective: objective, slots: slots.map {
-            Slot(position: $0.position, kind: $0.kind, tier: $0.tier, sets: $0.sets, reps: $0.reps,
-                 restSeconds: $0.restSeconds + SetScheme.masterExtraRest,
-                 rpe: min($0.rpe, Double(SetScheme.masterRPECap)),
-                 isRequired: $0.isRequired, fallbackKinds: $0.fallbackKinds)
+    /// The template for one person, with the limits `SetScheme.adjusted` gives
+    /// other sessions: a beginner's sets, effort and rep floor, and at 60 and
+    /// over more rest and an effort cap. An advanced athlete's extra sets come
+    /// from the week's balance (`SlotWeek`).
+    /// Set before a day is fitted to its minutes, so the time is counted right.
+    func adjusted(experience: ExperienceLevel, age: Int?) -> SessionTemplate {
+        let isBeginner = experience == .beginner
+        let isMaster = age.map { $0 >= SetScheme.masterAge } ?? false
+        guard isBeginner || isMaster else { return self }
+        return SessionTemplate(id: id, name: name, objective: objective, slots: slots.map { slot in
+            var (sets, reps, rest, rpe) = (slot.sets, slot.reps, slot.restSeconds, slot.rpe)
+            if isBeginner {
+                sets = min(sets, SetScheme.beginnerSetCap)
+                rpe = min(rpe, Double(SetScheme.beginnerRPECap))
+                let floor = SetScheme.beginnerRepFloor
+                if reps.lowerBound < floor.lowerBound {
+                    reps = floor.lowerBound...max(reps.upperBound, floor.upperBound)
+                }
+            }
+            if isMaster {
+                rest += SetScheme.masterExtraRest
+                rpe = min(rpe, Double(SetScheme.masterRPECap))
+            }
+            return Slot(position: slot.position, kind: slot.kind, tier: slot.tier, sets: sets, reps: reps,
+                        restSeconds: rest, rpe: rpe, isRequired: slot.isRequired, fallbackKinds: slot.fallbackKinds)
         })
     }
 }

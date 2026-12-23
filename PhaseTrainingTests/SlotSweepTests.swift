@@ -167,7 +167,7 @@ final class SlotSweepTests: XCTestCase {
     private func problems(_ index: Int, in week: [GeneratedWorkout], _ memory: TrainingMemory,
                           _ profile: DemographicProfile, _ context: GeneratorContext) -> [(String, String)] {
         let workout = week[index]
-        guard let template = template(of: workout) else { return [("template", workout.provenance)] }
+        guard let template = template(of: workout, memory) else { return [("template", workout.provenance)] }
         let rows = workout.exercises.compactMap { row($0, template) }
         guard rows.count == workout.exercises.count, !rows.isEmpty else { return [("rows", "\(workout.exercises.map(\.id))")] }
         var athlete = AthleteState.from(memory)
@@ -181,7 +181,7 @@ final class SlotSweepTests: XCTestCase {
         let press: SlotWeek.PressRule = !hasSport || wall || isDeload || cannotPress(profile) ? .none
             : .init(family: family, liftDays: week.count, equipment: profile.allowedEquipmentSlugs)
         let others = week.enumerated().filter { $0.offset != index }.map { _, other -> SessionValidator.Week.Day in
-            guard isGenerated(other), let template = self.template(of: other) else { return .written(other.exercises) }
+            guard isGenerated(other), let template = self.template(of: other, memory) else { return .written(other.exercises) }
             return .generated(other.exercises.compactMap { row($0, template) })
         }
         let emphasis: WeeklySetBands.Emphasis = hasSport ? .general
@@ -205,8 +205,10 @@ final class SlotSweepTests: XCTestCase {
         return out
     }
 
-    private func template(of workout: GeneratedWorkout) -> SessionTemplate? {
-        workout.provenance.components(separatedBy: " · template ").last.flatMap(CoachDatabase.shared.sessionTemplate(id:))
+    /// With the athlete's own limits, so a beginner's rows are held to them.
+    private func template(of workout: GeneratedWorkout, _ memory: TrainingMemory) -> SessionTemplate? {
+        workout.provenance.components(separatedBy: " · template ").last.flatMap(CoachDatabase.shared.sessionTemplate(id:))?
+            .adjusted(experience: memory.experience, age: memory.age)
     }
 
     /// Row ids read "slot-<position>-<exercise>".

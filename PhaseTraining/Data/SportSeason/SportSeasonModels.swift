@@ -232,6 +232,11 @@ struct SetScheme: Codable, Hashable {
     static let masterExtraRest = 30
     static let masterRPECap = 8
 
+    static let beginnerSetCap = 3
+    static let beginnerRPECap = 7
+    /// The band low-rep strength work is raised to.
+    static let beginnerRepFloor = 6...8
+
     /// Scale a phase-modulated scheme to the person doing it.
     ///
     /// The deleted legacy generator clamped beginners and the season engine
@@ -248,13 +253,13 @@ struct SetScheme: Codable, Hashable {
         var s = self
         switch experience {
         case .beginner:
-            s.setsHigh = min(s.setsHigh, 3)
+            s.setsHigh = min(s.setsHigh, Self.beginnerSetCap)
             s.setsLow = min(s.setsLow, s.setsHigh)
-            s.capRPE(at: 7)
+            s.capRPE(at: Self.beginnerRPECap)
             if !explosiveConcentric, holdSeconds == nil, eccentricTempoSeconds == nil,
-               let lo = s.repsLow, lo < 6 {
-                s.repsLow = 6
-                s.repsHigh = max(s.repsHigh ?? 6, 8)
+               let lo = s.repsLow, lo < Self.beginnerRepFloor.lowerBound {
+                s.repsLow = Self.beginnerRepFloor.lowerBound
+                s.repsHigh = max(s.repsHigh ?? 0, Self.beginnerRepFloor.upperBound)
             }
         case .advanced:
             if mainLift {

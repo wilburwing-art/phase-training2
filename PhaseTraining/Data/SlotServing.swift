@@ -154,7 +154,8 @@ private struct Server {
     }
 
     private static func template(_ id: String, for request: SlotServing.Request) -> SessionTemplate? {
-        CoachDatabase.shared.sessionTemplate(id: id)?.adjusted(forAge: request.athlete.age)
+        CoachDatabase.shared.sessionTemplate(id: id)?
+            .adjusted(experience: request.athlete.experience, age: request.athlete.age)
     }
 
     // MARK: - The day asked for

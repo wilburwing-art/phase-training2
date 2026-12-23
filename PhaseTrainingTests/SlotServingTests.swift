@@ -406,6 +406,68 @@ final class SlotServingTests: XCTestCase {
         XCTAssertTrue(written.isEmpty, "\(written.count) days, first: \(written.prefix(3))")
     }
 
+    /// Backlog 4.20: a beginner's generated rows keep the limits their other
+    /// sessions have. The week's balance can still add a set past the template's.
+    func test_beginner_keepsTheirLimits() throws {
+        var rows = 0, raised = 0, overThree = 0, written: [String] = []
+        for focus in [TrainingGoal.sportPerformance, .strength, .size] {
+            for (sport, days, _) in Self.mixedWeeks {
+                for minutes in [30, 45, 60, 75] {
+                    let m = memory(sport, focus: focus, experience: .beginner, days: days, minutes: minutes)
+                    for workout in week(m) {
+                        if let checks = workout.fallbackChecks {
+                            written.append("\(focus) \(sport ?? "none") \(days)d \(minutes)min \(workout.title) \(checks)")
+                        }
+                        guard isGenerated(workout) else { continue }
+                        XCTAssertLessThanOrEqual(workout.estimatedMinutes, minutes)
+                        let id = try XCTUnwrap(workout.provenance.components(separatedBy: " · template ").last)
+                        let stored = try XCTUnwrap(CoachDatabase.shared.sessionTemplate(id: id))
+                        let slots = stored.adjusted(experience: .beginner, age: nil).slots
+                        XCTAssertTrue(slots.allSatisfy { $0.sets <= 3 && $0.rpe <= 7 && $0.reps.lowerBound >= 6 }, id)
+                        for row in workout.exercises {
+                            rows += 1
+                            let slot = try XCTUnwrap(slots.first { row.id.hasPrefix("slot-\($0.position)-") })
+                            XCTAssertLessThanOrEqual(try XCTUnwrap(Double(row.rpe ?? "")), 7, row.name)
+                            if row.sets > 3 { overThree += 1 }
+                            // A timed movement shows its own time.
+                            guard let band = row.repBand else { continue }
+                            XCTAssertEqual(band, slot.reps, row.name)
+                            XCTAssertGreaterThanOrEqual(band.lowerBound, 6, row.name)
+                            if stored.slots[slot.position - 1].reps != band { raised += 1 }
+                        }
+                    }
+                }
+            }
+        }
+        print("SLOT_SERVING beginner: \(rows) rows, \(raised) with raised reps, \(overThree) over 3 sets, \(written.count) days written")
+        written.forEach { print("SLOT_SERVING beginner written \($0)") }
+        XCTAssertGreaterThan(rows, 500)
+        XCTAssertGreaterThan(raised, 20, "no low-rep slot was served, so the rep floor was not checked")
+        XCTAssertTrue(written.isEmpty, "\(written.count) days, first: \(written.prefix(3))")
+    }
+
+    /// Only a beginner's template changes: an advanced athlete's extra sets are
+    /// the week's to give, and age 60 stacks on a beginner's limits.
+    func test_adjustedTemplate_byExperienceAndAge() throws {
+        let stored = try XCTUnwrap(CoachDatabase.shared.sessionTemplate(id: "full-body-a-strength"))
+        XCTAssertEqual(stored.slots[0].reps, 3...5)
+        XCTAssertEqual(stored.adjusted(experience: .intermediate, age: 59), stored)
+        XCTAssertEqual(stored.adjusted(experience: .advanced, age: nil), stored)
+        let lead = stored.adjusted(experience: .beginner, age: 60).slots[0]
+        XCTAssertEqual(lead.reps, 6...8)
+        XCTAssertEqual(lead.rpe, 7)
+        XCTAssertEqual(lead.restSeconds, stored.slots[0].restSeconds + 30)
+        for template in CoachDatabase.shared.sessionTemplates() {
+            let beginner = template.adjusted(experience: .beginner, age: nil)
+            for (slot, own) in zip(template.slots, beginner.slots) {
+                XCTAssertEqual(own.sets, min(slot.sets, 3), template.id)
+                XCTAssertEqual(own.rpe, min(slot.rpe, 7), template.id)
+                XCTAssertEqual(own.restSeconds, slot.restSeconds, template.id)
+                XCTAssertEqual(own.reps, slot.reps.lowerBound < 6 ? 6...8 : slot.reps, template.id)
+            }
+        }
+    }
+
     func test_coachOverrides_reachTheRow_andAnEasyDayCapsThem() throws {
         var m = memory("climbing", days: 4)
         let index = try XCTUnwrap(week(m).firstIndex(where: isGenerated))
