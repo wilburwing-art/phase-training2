@@ -265,8 +265,12 @@ final class SportProfileTests: XCTestCase {
         let lifts = plan.days.filter { $0.kind == .lift }
         let profile = DemographicProfile.from(m)
         for (n, d) in lifts.enumerated() where d.generatedWorkout != nil && d.routineId == nil {
+            // The day's own clock, as `Planner` sets it before a rebuild, so
+            // the phase week counter reads the plan's week and not today's.
+            var dm = m
+            dm.planClock = d.date
             let rebuilt = WorkoutGenerator.generateLift(
-                liftIndex: d.liftIndex ?? n, totalLifts: lifts.count, memory: m, profile: profile,
+                liftIndex: d.liftIndex ?? n, totalLifts: lifts.count, memory: dm, profile: profile,
                 hashSeed: m.planInputsHash, date: d.date)
             XCTAssertEqual(rebuilt.title, d.title, "\(label): lift \(n) of \(lifts.count)", file: file, line: line)
             XCTAssertEqual(rebuilt.provenance.hasPrefix("complement"), d.isComplementSession,
