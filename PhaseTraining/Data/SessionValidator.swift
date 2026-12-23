@@ -76,6 +76,8 @@ private struct Facts {
     /// The vetted list entries of each exercise in the session.
     let vetted: [Int: [SlotMovement]]
     let movements: [Int: SetLedger.Movement]
+    /// What one hard set of each movement adds per muscle.
+    let credits: [Int: [MuscleBucket: Double]]
 
     init(_ session: SessionValidator.Session, _ athlete: AthleteState, _ week: SessionValidator.Week) {
         (self.session, self.athlete, self.week) = (session, athlete, week)
@@ -85,6 +87,7 @@ private struct Facts {
                             by: \.exerciseId)
         for case .generated(let rows) in week.otherDays { ids.formUnion(rows.map(\.exerciseId)) }
         movements = ids.reduce(into: [:]) { $0[$1] = SetLedger.movement(id: $1) }
+        credits = movements.filter { SetLedger.isCounted($0.value) }.mapValues(SetLedger.credit(of:))
     }
 
     func problems(_ check: SessionValidator.Check) -> [String] {
@@ -237,7 +240,7 @@ private struct Facts {
 
     /// What each set of a row adds to the week.
     private func credit(_ row: Row, _ bucket: MuscleBucket) -> Double {
-        movements[row.exerciseId].map { SetLedger.credit(of: $0, rpe: row.rpe)[bucket] ?? 0 } ?? 0
+        row.rpe >= SetLedger.minimumRPE ? credits[row.exerciseId]?[bucket] ?? 0 : 0
     }
 
     private func total(_ rows: [Row], _ bucket: MuscleBucket) -> Double {
@@ -295,13 +298,21 @@ private struct Facts {
 
     /// Read on the rested week. A sore chest or a deload may cost the day its
     /// presses, and a written routine could not put them back.
+    ///
+    /// Written days alone can press more than they pull. No generated day can
+    /// take those presses back, so a session fails there only when it presses
+    /// more than it pulls itself.
     private func pushPull() -> [String] {
-        let rows = (session.rested ?? session.rows) + otherGenerated
-        func sets(_ group: SetLedger.PatternGroup) -> Int {
-            rows.filter { !(movements[$0.exerciseId]?.patterns ?? []).isDisjoint(with: group.patterns) }
-                .reduce(WorkoutGenerator.patternSets(otherWritten, group.patterns)) { $0 + $1.sets }
+        let own = session.rested ?? session.rows
+        func written(_ group: SetLedger.PatternGroup) -> Int {
+            WorkoutGenerator.patternSets(otherWritten, group.patterns)
         }
-        let push = sets(.push), pull = sets(.pull)
+        func sets(_ rows: [Row], _ group: SetLedger.PatternGroup) -> Int {
+            rows.filter { !(movements[$0.exerciseId]?.patterns ?? []).isDisjoint(with: group.patterns) }
+                .reduce(0) { $0 + $1.sets }
+        }
+        let push = sets(own + otherGenerated, .push) + written(.push)
+        let pull = sets(own + otherGenerated, .pull) + written(.pull)
         switch week.press {
         case .none:
             return []
@@ -309,6 +320,7 @@ private struct Facts {
             return push < floor ? ["\(push) push sets, floor \(floor)"] : []
         case .matchesPulling:
             guard pull > 0, push > pull || 2 * push < pull else { return [] }
+            if push > pull, written(.push) > written(.pull), sets(own, .push) <= sets(own, .pull) { return [] }
             return ["\(push) push sets to \(pull) pull, allowed half to all"]
         }
     }

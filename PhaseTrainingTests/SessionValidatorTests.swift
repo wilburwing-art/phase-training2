@@ -235,6 +235,23 @@ final class SessionValidatorTests: XCTestCase {
             XCTAssertEqual(checks(session, nil, week([day(push, pull), day(0, 0)], press: .matchesPulling)),
                            holds ? [] : [.pushPull], "\(push) to \(pull)")
         }
+        // Written days that press too much on their own are not this session's
+        // failure, unless it presses more than it pulls as well.
+        func writtenDay(_ push: Int, _ pull: Int) -> Validator.Week.Day {
+            .written([(press, push), (row, pull)].map {
+                GeneratedExercise(id: "w\($0.0)", exerciseId: $0.0, name: "", isCompound: true, sets: $0.1,
+                                  reps: "8-10", restSeconds: 60, rpe: "6")
+            })
+        }
+        var pressing = session
+        var added = session.rows[0]
+        (added.exerciseId, added.sets) = (press, 3)
+        pressing.rested = [added]
+        let over = week([writtenDay(9, 6), day(0, 0)], press: .matchesPulling)
+        XCTAssertEqual(checks(session, nil, over), [])
+        XCTAssertEqual(checks(pressing, nil, over), [.pushPull])
+        // A balanced written day leaves the session to answer for its presses.
+        XCTAssertEqual(checks(pressing, nil, week([writtenDay(6, 6), day(0, 0)], press: .matchesPulling)), [.pushPull])
         // Presses lost to a sore day are not the week's failure.
         var sore = session
         var lost = session.rows[0]

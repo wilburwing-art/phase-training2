@@ -79,11 +79,18 @@ enum SlotFiller {
         for kind in kindsToTry(slot) {
             let pool = pool(kind, for: athlete, excluding: used)
             pools.append(pool)
-            if let pick = SlotScore.pick(from: pool.candidates, in: context, for: athlete) {
+            if let pick = SlotScore.pick(from: pool.candidates.filter { fits($0, slot) }, in: context, for: athlete) {
                 return SlotResult(slot: slot, pools: pools, movement: pick.movement, topFactor: pick.topFactor)
             }
         }
         return SlotResult(slot: slot, pools: pools, movement: nil, topFactor: nil)
+    }
+
+    /// An accessory slot does not fall back to a lead squat or hinge: it would
+    /// be the day's second heavy one. The next fallback kind is tried instead.
+    private static func fits(_ movement: SlotMovement, _ slot: SessionTemplate.Slot) -> Bool {
+        !(slot.tier == .accessory && movement.kind != slot.kind && movement.tier == .lead
+            && [.squat, .hinge].contains(movement.kind))
     }
 
     private static func context(_ slot: SessionTemplate.Slot, _ template: SessionTemplate) -> SlotScore.Context {
@@ -113,7 +120,7 @@ enum SlotFiller {
         guard !served.isEmpty, SlotScore.isDeload(athlete) else { return [:] }
         let options = template.slots.map { slot in
             kindsToTry(slot).flatMap { pool($0, for: athlete).candidates }
-                .filter { served.contains($0.exerciseId) }
+                .filter { served.contains($0.exerciseId) && fits($0, slot) }
         }
         let reachable = Set(options.joined().map(\.exerciseId)).count
         var best: [Int: SlotMovement] = [:]

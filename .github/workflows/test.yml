@@ -125,6 +125,9 @@ jobs:
       - name: Build and run unit tests
         # No retries here: the retry flags exist for the XCUITest cold-boot
         # tap flake, and a unit test that needs a retry is a real bug.
+        env:
+          # One cell in 7 of SlotSweepTests. slow-grids runs them all.
+          TEST_RUNNER_SLOT_SWEEP_STRIDE: "7"
         run: |
           set -o pipefail
           mkdir -p build
@@ -176,6 +179,7 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.setup.outputs.udid }}" \
             -only-testing:PhaseTrainingTests/FilterCompositionTests/test_everyPlannableSportSurvivesInjuryAndEquipmentTogether \
             -only-testing:PhaseTrainingTests/SportProfileTests/test_noComplementDayServesDeloadDoseOutsideADeloadWeek \
+            -only-testing:PhaseTrainingTests/SlotSweepTests \
             -resultBundlePath build/UnitTestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee build/raw-unit-test.log \

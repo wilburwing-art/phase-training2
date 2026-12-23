@@ -94,12 +94,11 @@ enum MuscleBucket: String, CaseIterable, Identifiable, Hashable {
     /// Reverse map: given a muscle_groups.slug, which bucket does it fall in?
     /// Returns nil for slugs we don't surface (full-body, neck, etc.) — those
     /// exercises simply won't match any bucket filter, which is intended.
-    static func bucket(forSlug slug: String) -> MuscleBucket? {
-        for bucket in MuscleBucket.allCases where bucket.memberSlugs.contains(slug) {
-            return bucket
-        }
-        return nil
-    }
+    static func bucket(forSlug slug: String) -> MuscleBucket? { bucketBySlug[slug] }
+
+    /// A slug in two buckets belongs to the first.
+    private static let bucketBySlug = Dictionary(
+        allCases.flatMap { bucket in bucket.memberSlugs.map { ($0, bucket) } }, uniquingKeysWith: { first, _ in first })
 
     /// Canonical muscle_groups.slug to feed BodyAnatomyView when this bucket
     /// is the primary muscle. Picks the most visually-recognizable region per

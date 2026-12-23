@@ -98,7 +98,8 @@ workout.
 8. Weekly hard sets per muscle at or under the band's ceiling, scaled by lift
    days / 3 past three lift days (owner, 2026-12-22).
 9. Weekly push to pull balance kept, with the existing climber and push
-   floor rules.
+   floor rules. Where a climber's written days alone press more than they
+   pull, a generated day fails only if it presses more than it pulls too.
 
 A weekly muscle total under its band is reported and topped up where time
 allows. It does not block: a 30-minute, two-day user cannot reach every band.

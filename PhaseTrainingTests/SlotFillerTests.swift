@@ -151,6 +151,19 @@ final class SlotFillerTests: XCTestCase {
         XCTAssertEqual(results.map { $0.movement?.kind }, [.squat, nil, .core])
     }
 
+    /// A lumbar strain leaves no hamstring curl, and the slot's fallback had
+    /// one hinge left: a sumo deadlift after the day's stiff-leg deadlift.
+    func test_accessorySlot_fallsBackPastALeadHinge() throws {
+        var memory = TrainingMemory()
+        (memory.experience, memory.equipment) = (.intermediate, [.barbell, .dumbbells, .bench, .pullUpBar])
+        memory.userInjuries = [UserInjury(slug: "lumbar-strain")]
+        let lowerA = try XCTUnwrap(CoachDatabase.shared.sessionTemplate(id: "lower-a-strength"))
+        let results = try results(lowerA, AthleteState.from(memory))
+        XCTAssertEqual(results[1].movement?.kind, .hinge)
+        XCTAssertEqual(results[3].slot.kind, .hamstringIsolation)
+        XCTAssertEqual(results[3].movement?.kind, .glute)
+    }
+
     func test_emptyRequiredSlot_failsTheSessionAndSaysWhy() {
         let slots = [slot(.squat, .lead), slot(.calf, .accessory, position: 2), slot(.core, .accessory, position: 3)]
         guard case .failed(let result) = SlotFiller.fill(template(slots), for: athlete(injured: ids(.calf)))
