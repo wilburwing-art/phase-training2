@@ -495,24 +495,84 @@ final class ArcDeloadWeekTests: XCTestCase {
         }
     }
 
-    /// Days to the peak count from the plan's clock (generator backlog 4.6):
-    /// with the peak 16 days out this week takes the arc's deload, and a plan
-    /// staged for next week is 9 days out, where the peak overrides the arc.
-    func test_cycleStatus_countsDaysToThePeakFromThePlanClock() throws {
-        let now = Date()
+    /// Days to the peak count from the first day of the plan clock's training
+    /// week (generator backlog 4.6 and 4.7), so the answer is the same on
+    /// every weekday: with the peak 16 days after this week's Monday the arc's
+    /// deload stands, and a plan staged for next week is 9 days out, where the
+    /// peak overrides the arc.
+    func test_cycleStatus_countsDaysToThePeakFromThePlanClocksWeek() throws {
         var m = memory()
         m.seasonsBySport = [try XCTUnwrap(m.primarySport): .eventPrep]
-        // An hour past 16 days, so the time the test takes cannot drop a day.
-        m.peakDate = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 16, to: now)).addingTimeInterval(3_600)
 
         func state() -> MesocycleProgression.DeloadState {
             var athlete = AthleteState.from(m, variant: m.primaryVariant)
             athlete.arc = .deload
             return SportSeasonGenerator.cycleStatus(athlete).state
         }
+        // No clock: the week holding now.
+        m.peakDate = cal.date(byAdding: .day, value: 16, to: Date().startOfTrainingWeek())
         XCTAssertEqual(state(), .deload)
-        m.planClock = Calendar.current.date(byAdding: .day, value: 7, to: now)
-        XCTAssertEqual(state(), .deloadNextWeek)
+
+        m.peakDate = cal.date(byAdding: .day, value: 16, to: monday(0))
+        for i in 0..<7 {
+            let day = try XCTUnwrap(cal.date(byAdding: .day, value: i, to: monday(0)))
+            // An evening clock counts the same days as a midnight one.
+            for clock in [day, day.addingTimeInterval(20 * 3_600)] {
+                m.planClock = clock
+                XCTAssertEqual(state(), .deload, "\(clock)")
+                m.planClock = cal.date(byAdding: .day, value: 7, to: clock)
+                XCTAssertEqual(state(), .deloadNextWeek, "a week after \(clock)")
+            }
+        }
+    }
+
+    /// Generator backlog 4.7: with the peak 18 days after Monday, the week is
+    /// built on Monday's clock and a later day is rebuilt on its own. Both
+    /// read one `cycleStatus`, and the rebuild serves what it serves with the
+    /// peak too far out to override the arc.
+    func test_deloadWeek_rebuiltDaysKeepTheWeeksPeakCountdown() throws {
+        let routines = CoachDatabase.shared.listRoutines()
+        var compared = 0
+        for sport in ["climbing", "alpine-skiing", "swimming", "trail-running"] {
+            var m = memory(liftDays: 3, sport: sport)
+            let primary = try XCTUnwrap(m.primarySport, sport)
+            m.seasonsBySport = [primary: .eventPrep]
+            m.phaseStartedAt = monday(-3)
+            m.peakDate = cal.date(byAdding: .day, value: 18, to: monday(0))
+
+            var context = GeneratorContext.empty
+            context.arcPosition = .build(week: 3, deloadNext: true)
+            let before = Planner.generate(memory: m, routines: routines, today: monday(-1), context: context)
+            context.weekBeforeLiftIds = GeneratorContext.liftIds(of: before)
+            context.arcPosition = .deload
+            let recent = context.weekBeforeLiftIds.values.reduce(into: Set<Int>()) { $0.formUnion($1) }
+            let plan = Planner.generate(memory: m, routines: routines, recentlyPicked: recent,
+                                        today: monday(0), context: context, deloadWeek: true)
+
+            func state(on clock: Date) -> MesocycleProgression.DeloadState {
+                var dated = m
+                dated.planClock = clock
+                var athlete = AthleteState.from(dated, variant: m.primaryVariant)
+                athlete.arc = .deload
+                return SportSeasonGenerator.cycleStatus(athlete).state
+            }
+            XCTAssertEqual(state(on: monday(0)), .deload, sport)
+            for day in plan.days where day.kind == .lift {
+                XCTAssertEqual(state(on: day.date), .deload, "\(sport) \(day.date)")
+            }
+            for day in engineDays(plan) {
+                func rebuilt(_ m: TrainingMemory) -> [Int]? {
+                    Planner.rebuildLift(day, in: plan, minutes: nil, memory: m, tone: nil, deloadWeek: true,
+                                        recentlyPicked: recent, context: context)?.exercises.map(\.exerciseId)
+                }
+                var far = m
+                far.peakDate = cal.date(byAdding: .day, value: 40, to: monday(0))
+                XCTAssertNotNil(rebuilt(m))
+                XCTAssertEqual(rebuilt(m), rebuilt(far), "\(sport) \(day.date): the countdown changed the session")
+                compared += 1
+            }
+        }
+        XCTAssertGreaterThan(compared, 0, "no engine lift day in any deload week")
     }
 
     func test_scaleForDeload_twiceEqualsOnce() {

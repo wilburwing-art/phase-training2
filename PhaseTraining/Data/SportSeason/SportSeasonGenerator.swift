@@ -800,10 +800,12 @@ enum SportSeasonGenerator {
 
     /// Where this week sits in the planner's arc (T1-8, program quality
     /// 1.4): `athlete.arc`, the position the badge reads too. Days to the peak
-    /// count from the plan's clock, as the phase and week number do.
+    /// count from the first day of the plan clock's training week, so a day
+    /// rebuilt later in its week reads the answer the week was built on.
     static func cycleStatus(_ athlete: AthleteState) -> MesocycleProgression.Status {
+        let weekStart = (athlete.planClock ?? Date()).startOfTrainingWeek()
         let daysUntilPeak = athlete.targetObjectiveDate.map {
-            Calendar.current.dateComponents([.day], from: athlete.planClock ?? Date(), to: $0).day ?? 0
+            Calendar.current.dateComponents([.day], from: weekStart, to: $0).day ?? 0
         }
         return MesocycleProgression.status(phase: athlete.season,
                                            arc: athlete.arc,

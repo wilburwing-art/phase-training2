@@ -68,8 +68,8 @@ struct AthleteState: Equatable {
     /// Set for `.eventPrep` (a trip / objective); drives the taper countdown
     /// via `MesocycleProgression.status`. nil ⇒ no peak.
     let targetObjectiveDate: Date?
-    /// The date the countdown to `targetObjectiveDate` is read on
-    /// (`TrainingMemory.planClock`), nil for now.
+    /// A date in the training week the countdown to `targetObjectiveDate` is
+    /// read for (`TrainingMemory.planClock`), nil for this week.
     var planClock: Date? = nil
     /// 1-indexed week inside the current phase. Seeds only; the deload
     /// comes from `arc`.
