@@ -95,7 +95,8 @@ workout.
 5. No prime mover that recovery has blocked.
 6. Sets, reps and rest inside the template's band after all adjustments.
 7. Estimated minutes within the user's session length.
-8. Weekly hard sets per muscle at or under the band's ceiling.
+8. Weekly hard sets per muscle at or under the band's ceiling, scaled by lift
+   days / 3 past three lift days (owner, 2026-12-22).
 9. Weekly push to pull balance kept, with the existing climber and push
    floor rules.
 
