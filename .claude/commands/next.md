@@ -119,6 +119,11 @@ does not name them:
 - Backup, restore or iCloud (`Backup*.swift`, `CloudBackup.swift`, any
   field added to a backed-up payload): BackupManagerTests,
   BackupCoordinatorTests, CloudBackupTests.
+- what the planner or generator picks (routine selection, training focus,
+  `planInputsHash`, fatigue or lift caps, routine rows in coach.db):
+  GeneratorCompositionTests, RecoveryWeekProbeTests, SeasonTimelineTests.
+  Three items each skipped the one that failed and turned main red:
+  c5e9f7ed, 1342f11a, be655cc5.
 - coach.db routine sets or injury tags (`routine_sports.json`,
   `tag_family_children.py`, `exercise_injury_relevance.json`): after
   build_db, run `python3 scripts/db/audit_inherited_injury_fit.py`. Each
