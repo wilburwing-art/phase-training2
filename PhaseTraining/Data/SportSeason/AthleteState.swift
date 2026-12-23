@@ -68,6 +68,9 @@ struct AthleteState: Equatable {
     /// Set for `.eventPrep` (a trip / objective); drives the taper countdown
     /// via `MesocycleProgression.status`. nil ⇒ no peak.
     let targetObjectiveDate: Date?
+    /// The date the countdown to `targetObjectiveDate` is read on
+    /// (`TrainingMemory.planClock`), nil for now.
+    var planClock: Date? = nil
     /// 1-indexed week inside the current phase. Seeds only; the deload
     /// comes from `arc`.
     let weekNumber: Int
@@ -182,6 +185,7 @@ struct AthleteState: Equatable {
             $0.formUnion($1.template.liftNames)
         }
         state.age = memory.age
+        state.planClock = memory.planClock
         state.easedBuckets = recovery.eased
         state.blockedBuckets = recovery.blocked
         return state

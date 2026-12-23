@@ -495,6 +495,26 @@ final class ArcDeloadWeekTests: XCTestCase {
         }
     }
 
+    /// Days to the peak count from the plan's clock (generator backlog 4.6):
+    /// with the peak 16 days out this week takes the arc's deload, and a plan
+    /// staged for next week is 9 days out, where the peak overrides the arc.
+    func test_cycleStatus_countsDaysToThePeakFromThePlanClock() throws {
+        let now = Date()
+        var m = memory()
+        m.seasonsBySport = [try XCTUnwrap(m.primarySport): .eventPrep]
+        // An hour past 16 days, so the time the test takes cannot drop a day.
+        m.peakDate = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 16, to: now)).addingTimeInterval(3_600)
+
+        func state() -> MesocycleProgression.DeloadState {
+            var athlete = AthleteState.from(m, variant: m.primaryVariant)
+            athlete.arc = .deload
+            return SportSeasonGenerator.cycleStatus(athlete).state
+        }
+        XCTAssertEqual(state(), .deload)
+        m.planClock = Calendar.current.date(byAdding: .day, value: 7, to: now)
+        XCTAssertEqual(state(), .deloadNextWeek)
+    }
+
     func test_scaleForDeload_twiceEqualsOnce() {
         let rows = (0..<4).map { i in
             GeneratedExercise(id: "r\(i)", exerciseId: 100 + i, name: "Row \(i)", isCompound: i == 0,

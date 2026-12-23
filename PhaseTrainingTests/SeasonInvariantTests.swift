@@ -339,9 +339,8 @@ final class SeasonInvariantTests: XCTestCase {
                     m.equipment = eq.1
                     m.liftDaysPerWeek = days
                     m.sessionMinutes = 45
-                    // Every date is an offset from one `now`. It stays the wall clock
-                    // because `cycleStatus` counts days to the peak from `Date()`.
-                    let now = Date()
+                    // Every date is an offset from one fixed `now`.
+                    let now = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 9))!
                     m.planClock = now
                     m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (w - 1), to: now)
                     if p == .eventPrep { m.peakDate = Calendar.current.date(byAdding: .day, value: 40, to: now) }
