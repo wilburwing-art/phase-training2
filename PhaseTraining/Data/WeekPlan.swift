@@ -172,6 +172,9 @@ struct GeneratedWorkout: Codable, Hashable {
     /// or by `Planner.scaleForDeload`, so the cut lands once. Nil on uncut
     /// workouts and on older plans.
     var deloadScaled: Bool? = nil
+    /// The checks (`SessionValidator.Check`) a generated session failed when
+    /// this written one was served in its place. Nil on every other workout.
+    var fallbackChecks: [String]? = nil
 }
 
 /// Why this exercise ended up in the workout. Default is `.recipe` — the
@@ -426,9 +429,11 @@ struct WeekPlan: Codable, Hashable {
 
 extension DayPlan {
     /// A complement session (SessionMix): a lift day that trains what the
-    /// sport sessions leave out, built from the general-fitness pool.
+    /// sport sessions leave out, built from the general-fitness pool or served
+    /// written in its place.
     var isComplementSession: Bool {
-        generatedWorkout?.provenance.hasPrefix("complement") ?? false
+        guard let provenance = generatedWorkout?.provenance else { return false }
+        return provenance.hasPrefix("complement") || provenance == SlotServing.writtenComplementProvenance
     }
 }
 

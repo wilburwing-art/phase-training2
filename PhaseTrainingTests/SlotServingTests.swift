@@ -1,0 +1,418 @@
+import XCTest
+@testable import PhaseTraining
+
+/// `generateLift` with the slot generator switched on: complement days and
+/// no-sport days come from a template, pass every check, or are served written.
+final class SlotServingTests: XCTestCase {
+
+    private static let monday: Date = {
+        var cal = Calendar.current; cal.firstWeekday = 2
+        return cal.date(from: DateComponents(year: 2026, month: 11, day: 9))!
+    }()
+
+    override func setUp() {
+        super.setUp()
+        SlotServing.override = true
+    }
+
+    override func tearDown() {
+        SlotServing.override = nil
+        super.tearDown()
+    }
+
+    // MARK: - Fixtures
+
+    private func memory(_ sport: String? = nil, season: SeasonPhase = .offSeason, focus: TrainingGoal = .sportPerformance,
+                        gear: [Equipment] = [.fullGym], experience: ExperienceLevel = .intermediate,
+                        days: Int = 3, minutes: Int = 60) -> TrainingMemory {
+        var m = TrainingMemory()
+        if let sport {
+            let resolved = Sport.resolve(slug: sport)
+            m.primarySport = resolved
+            m.sports = [resolved]
+            m.seasonsBySport = [resolved: season]
+        }
+        m.defaultSeason = season
+        if focus != .sportPerformance { m.focusByPhase[m.seasonForPlanner] = focus }
+        m.experience = experience
+        m.equipment = gear
+        m.liftDaysPerWeek = days
+        m.sessionMinutes = minutes
+        m.phaseStartedAt = Self.monday
+        m.planClock = Self.monday
+        return m
+    }
+
+    private func lift(_ m: TrainingMemory, _ index: Int, context: GeneratorContext = .empty, date: Date? = nil,
+                      dayMinutes: Int? = nil, recent: Set<Int> = []) -> GeneratedWorkout {
+        WorkoutGenerator.generateLift(
+            liftIndex: index, totalLifts: m.liftDaysPerWeek, memory: m, profile: DemographicProfile.from(m),
+            hashSeed: "slots", recentlyPicked: recent, context: context, date: date, dayMinutes: dayMinutes)
+    }
+
+    private func week(_ m: TrainingMemory, context: GeneratorContext = .empty,
+                      recent: Set<Int> = []) -> [GeneratedWorkout] {
+        (0..<m.liftDaysPerWeek).map { lift(m, $0, context: context, recent: recent) }
+    }
+
+    /// Hard check-in soreness on the day itself.
+    private func sore(_ m: TrainingMemory, _ buckets: [MuscleBucket], on date: Date) -> TrainingMemory {
+        var m = m
+        m.soreness = [SorenessEntry(date: date, soreness: "high", areas: buckets.map(\.rawValue))]
+        return m
+    }
+
+    private func isGenerated(_ w: GeneratedWorkout) -> Bool { !w.exercises.isEmpty && w.exercises.allSatisfy { $0.slotReason != nil } }
+    private func isWritten(_ w: GeneratedWorkout) -> Bool { w.authoredRoutineId != nil }
+    private func ids(_ w: GeneratedWorkout) -> [Int] { w.exercises.map(\.exerciseId) }
+
+    // MARK: - The switch
+
+    func test_offByDefault_andNothingChanges() {
+        SlotServing.override = nil
+        XCTAssertFalse(SlotServing.isEnabled)
+        let climber = week(memory("climbing", days: 4))
+        XCTAssertTrue(climber.allSatisfy { $0.exercises.allSatisfy { $0.slotReason == nil && $0.repBand == nil } })
+        XCTAssertEqual(lift(memory(), 0).provenance, "no-supported-sport")
+    }
+
+    // MARK: - What is served
+
+    func test_noSportWeek_followsTheSplit() {
+        for (focus, days, titles) in [
+            (TrainingGoal.strength, 3, ["Full body A", "Full body B", "Full body C"]),
+            (.size, 4, ["Upper A", "Lower A", "Upper B", "Lower B"]),
+            (.sportPerformance, 2, ["Full body A", "Full body B"]),
+        ] {
+            let served = week(memory(focus: focus, days: days))
+            XCTAssertEqual(served.map(\.title), titles)
+            XCTAssertTrue(served.allSatisfy(isGenerated), "\(focus)")
+            XCTAssertTrue(served.allSatisfy { $0.fallbackChecks == nil && $0.estimatedMinutes <= 60 })
+        }
+        let named = lift(memory("general-fitness"), 0)
+        XCTAssertEqual(ids(named), ids(lift(memory(), 0)), "General Fitness as the sport is the same week")
+    }
+
+    /// Item 4.4: every served generated row says why it is there, and a plank
+    /// or a carry keeps its time or distance.
+    func test_everyGeneratedRowHasAReasonAndReadableReps() throws {
+        var rows = 0, timed = 0
+        for m in [memory(), memory(focus: .size, days: 6), memory("climbing", days: 6), memory("alpine-skiing", days: 6)] {
+            for workout in week(m) where workout.fallbackChecks == nil && !isWritten(workout) {
+                guard workout.provenance.contains("template") else { continue }
+                for row in workout.exercises {
+                    rows += 1
+                    XCTAssertNotNil(row.slotReason, row.name)
+                    let catalog = try XCTUnwrap(CoachDatabase.shared.exercise(id: row.exerciseId)?.defaultReps)
+                    if catalog.contains("sec") || catalog.contains("ft") {
+                        timed += 1
+                        XCTAssertEqual(row.reps, catalog)
+                        XCTAssertNil(row.repBand, row.name)
+                    } else {
+                        let band = try XCTUnwrap(row.repBand, "\(row.name) \(row.reps)")
+                        XCTAssertTrue(row.reps.hasPrefix("\(band.lowerBound)"), "\(row.name) \(row.reps)")
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(rows, 60)
+        XCTAssertGreaterThan(timed, 0, "no timed row was served, so its reps were not checked")
+    }
+
+    func test_sportDaysAreUntouched_andComplementDaysComeFromTemplates() {
+        for sport in ["climbing", "alpine-skiing", "mountaineering"] {
+            let m = memory(sport, days: 4)
+            let on = week(m)
+            SlotServing.override = false
+            let off = week(m)
+            SlotServing.override = true
+            let family = SessionMix.family(forSport: sport)
+            for index in 0..<4 {
+                if case .complement = SessionMix.role(liftIndex: index, totalLifts: 4, phase: .offSeason, family: family) {
+                    XCTAssertTrue(isGenerated(on[index]), "\(sport) \(index): \(on[index].provenance) \(on[index].fallbackChecks ?? [])")
+                    XCTAssertTrue(on[index].provenance.hasPrefix("complement"))
+                } else {
+                    XCTAssertEqual(on[index], off[index], "\(sport) \(index)")
+                }
+            }
+        }
+    }
+
+    func test_enduranceFocus_isServedTheCircuits() {
+        for sport in [nil, "climbing"] {
+            let served = week(memory(sport, focus: .endurance, days: 4))
+            for workout in served where sport == nil || workout.provenance.contains("complement") {
+                XCTAssertEqual(CoachDatabase.shared.routineGoal(id: workout.authoredRoutineId ?? 0), "endurance", workout.title)
+                XCTAssertNil(workout.fallbackChecks)
+            }
+        }
+    }
+
+    // MARK: - One cut per change
+
+    /// The day is cut by `SlotSessionDay`; the planner and the check-in must
+    /// not cut it again. Each day repeats its own movements from last week,
+    /// which rotation had moved off the week's own seed.
+    func test_deload_isCutOnce_andRepeatsLastWeek() {
+        for m in [memory(focus: .size, days: 4), memory("climbing", days: 6)] {
+            let (last, deload) = deloadWeek(after: m)
+            var checked = 0
+            for (before, workout) in zip(last, deload) where isGenerated(workout) {
+                checked += 1
+                XCTAssertEqual(workout.deloadScaled, true)
+                XCTAssertEqual(ids(workout), ids(before), workout.title)
+                XCTAssertEqual(workout.exercises.map(\.sets), before.exercises.map { Self.cut($0.sets) }, workout.title)
+                let day = DayPlan(date: Self.monday, kind: .lift, title: workout.title, generatedWorkout: workout)
+                let plan = WeekPlan(days: [day], generatedAt: Self.monday, inputsHash: "")
+                XCTAssertEqual(Planner.scaleForDeload(plan: plan).days[0].generatedWorkout, workout)
+            }
+            XCTAssertGreaterThan(checked, 0)
+        }
+    }
+
+    /// Beginners' sport days come from the engine, which cuts its own deload.
+    /// Counting them cut would leave the generated days sets to add. A day that
+    /// does not repeat last week's movements (backlog 4.12) has no sets to compare.
+    func test_deload_besideEngineSportDays_isTheSameCut() {
+        var checked = 0, other = 0
+        for sport in ["alpine-skiing", "climbing"] {
+            for season in [SeasonPhase.offSeason, .preSeason] {
+                for days in 4...6 {
+                    let (last, deload) = deloadWeek(after: memory(sport, season: season, experience: .beginner, days: days))
+                    for (before, workout) in zip(last, deload) where isGenerated(workout) {
+                        guard ids(workout) == ids(before) else { other += 1; continue }
+                        checked += 1
+                        XCTAssertEqual(workout.exercises.map(\.sets), before.exercises.map { Self.cut($0.sets) },
+                                       "\(sport) \(season) \(days)d \(workout.title)")
+                    }
+                }
+            }
+        }
+        print("SLOT_SERVING deload \(checked) days repeat last week, \(other) do not")
+        XCTAssertGreaterThan(checked, 20)
+        // Five when the sport days are counted after their own cut.
+        XCTAssertLessThanOrEqual(other, 3)
+    }
+
+    private static func cut(_ sets: Int) -> Int { max(1, Int((Double(sets) * 0.7).rounded())) }
+
+    /// Week 3 of a block, rotated by the picks of the weeks before, and the
+    /// deload after it.
+    private func deloadWeek(after m: TrainingMemory) -> (last: [GeneratedWorkout], deload: [GeneratedWorkout]) {
+        var building = GeneratorContext.empty
+        building.arcPosition = .build(week: 3, deloadNext: true)
+        let recent = Set(week(m, context: building).flatMap(ids))
+        let last = week(m, context: building, recent: recent)
+        XCTAssertNotEqual(recent, Set(last.flatMap(ids)), "fixture: rotation changed nothing")
+        var next = m
+        next.planClock = Calendar.current.date(byAdding: .day, value: 7, to: Self.monday)
+        var context = GeneratorContext.empty
+        context.arcPosition = .deload
+        context.weekBeforeLiftIds = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, Set(ids($0.element))) })
+        return (last, week(next, context: context, recent: recent.union(last.flatMap(ids))))
+    }
+
+    /// A generated day's sets are uncut while the week is balanced, so an
+    /// engine sport day beside it is counted uncut too.
+    func test_engineSportDay_canKeepItsFullSets() {
+        var state = AthleteState.from(memory("alpine-skiing", experience: .beginner))
+        state.arc = .deload
+        let cut = SportSeasonGenerator.generateSession(state, sessionIndex: 0)
+        state.keepsFullSets = true
+        let full = SportSeasonGenerator.generateSession(state, sessionIndex: 0)
+        XCTAssertEqual(ids(cut), ids(full))
+        XCTAssertEqual(cut.deloadScaled, true)
+        XCTAssertNil(full.deloadScaled)
+        XCTAssertLessThan(cut.exercises.reduce(0) { $0 + $1.sets }, full.exercises.reduce(0) { $0 + $1.sets })
+    }
+
+    func test_lowEnergy_isCutOnce() {
+        var m = memory(focus: .size, days: 4)
+        let today = Date()
+        let normal = lift(m, 0, date: today)
+        m.soreness = [SorenessEntry(date: today, energy: "low", soreness: "none")]
+        let easy = lift(m, 0, date: today)
+        XCTAssertNil(normal.easedForLowEnergy)
+        XCTAssertEqual(easy.easedForLowEnergy, true)
+        XCTAssertEqual(ids(easy), ids(normal))
+        XCTAssertEqual(easy.exercises.map(\.sets), normal.exercises.enumerated().map { $0.offset == 0 ? $0.element.sets : max(1, $0.element.sets - 1) })
+        XCTAssertTrue(easy.exercises.allSatisfy { Double($0.rpe ?? "") ?? 9 <= 7 })
+    }
+
+    func test_shorterDay_fitsAndKeepsTheRest() {
+        let m = memory(days: 3)
+        let usual = lift(m, 0, date: Self.monday), short = lift(m, 0, date: Self.monday, dayMinutes: 35)
+        XCTAssertTrue(isGenerated(short))
+        XCTAssertLessThanOrEqual(short.estimatedMinutes, 35)
+        XCTAssertEqual(short.timeBudgetMinutes == nil, true, "a shortened day is not a check-in chip")
+        XCTAssertTrue(Set(ids(short)).isStrictSubset(of: Set(ids(usual))))
+    }
+
+    // MARK: - Soreness
+
+    /// Item 3.18: a refill is held to what the week's other days leave. On this
+    /// day the swap put a beginner's triceps over their ceiling without it.
+    func test_soreRefill_staysInsideTheWeek() {
+        let today = Date()
+        let beginner = sore(memory(focus: .size, experience: .beginner), [.shoulders], on: today)
+        let cell = lift(beginner, 0, date: today)
+        XCTAssertTrue(isGenerated(cell), "served written for \(cell.fallbackChecks ?? [])")
+        var refilled = 0, over: [String] = []
+        for focus in [TrainingGoal.size, .strength, .sportPerformance] {
+            for experience in ExperienceLevel.allCases {
+                let m = memory(focus: focus, experience: experience, days: 3)
+                let rested = week(m)
+                guard let objective = TemplateObjective(focus: focus) else { continue }
+                for index in 0..<3 {
+                    for bucket in MuscleBucket.allCases {
+                        let served = lift(sore(m, [bucket], on: today), index, date: today)
+                        guard isGenerated(served), Set(ids(served)) != Set(ids(rested[index])) else { continue }
+                        refilled += 1
+                        XCTAssertFalse(served.exercises.contains {
+                            WorkoutGenerator.primaryMuscleBuckets(exerciseId: $0.exerciseId).contains(bucket.rawValue)
+                        }, "\(served.title) trains sore \(bucket)")
+                        var days = rested
+                        days[index] = served
+                        let ledger = SetLedger.planned(rows: days.flatMap(\.exercises))
+                        for muscle in MuscleBucket.allCases {
+                            let ceiling = WeeklySetBands.band(muscle, .init(objective), experience: experience).upperBound
+                            if ledger.sets(muscle) > ceiling {
+                                over.append("\(focus) \(experience) day \(index + 1) sore \(bucket): \(muscle) \(ledger.sets(muscle))/\(ceiling)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        print("SLOT_SERVING \(refilled) refilled days, \(over.count) over")
+        over.forEach { print("SLOT_SERVING over \($0)") }
+        XCTAssertGreaterThan(refilled, 30)
+        XCTAssertFalse(over.contains { $0.contains("triceps") }, "\(over)")
+        // The rest are held over by a required lead (3.18 lists them).
+        XCTAssertLessThanOrEqual(over.count, 4, "\(over)")
+    }
+
+    // MARK: - The written fallback
+
+    func test_soreDayNothingFits_isServedWritten() throws {
+        let today = Date()
+        var written = 0
+        for m in [memory(focus: .size, days: 4), memory("climbing", days: 4)] {
+            for index in 0..<4 {
+                for bucket in MuscleBucket.allCases {
+                    let served = lift(sore(m, [bucket], on: today), index, date: today)
+                    guard let checks = served.fallbackChecks else { continue }
+                    XCTAssertFalse(checks.isEmpty)
+                    XCTAssertTrue(checks.allSatisfy { SessionValidator.Check(rawValue: $0) != nil }, "\(checks)")
+                    guard isWritten(served) else { XCTFail("nothing served for \(bucket)"); continue }
+                    written += 1
+                    XCTAssertGreaterThanOrEqual(served.exercises.count, 3)
+                    XCTAssertNotEqual(CoachDatabase.shared.routineGoal(id: served.authoredRoutineId ?? 0), "endurance")
+                    XCTAssertFalse(served.exercises.contains {
+                        WorkoutGenerator.primaryMuscleBuckets(exerciseId: $0.exerciseId).contains(bucket.rawValue)
+                    }, "\(served.title) trains sore \(bucket)")
+                }
+            }
+        }
+        XCTAssertGreaterThan(written, 5)
+    }
+
+    /// Ten minutes fit no template, so every day fails the minutes check.
+    func test_tooLittleTime_isServedWritten_withTheFailedCheck() {
+        for m in [memory(minutes: 10), memory("climbing", days: 3, minutes: 10)] {
+            let failed = week(m).filter { $0.fallbackChecks != nil }
+            XCTAssertFalse(failed.isEmpty)
+            for workout in failed {
+                XCTAssertTrue(isWritten(workout))
+                XCTAssertTrue(workout.fallbackChecks?.contains("minutes") ?? false, "\(workout.fallbackChecks ?? [])")
+            }
+        }
+        let complement = week(memory("climbing", days: 3, minutes: 10)).first { $0.fallbackChecks != nil }
+        XCTAssertTrue(DayPlan(date: Self.monday, kind: .lift, title: "", generatedWorkout: complement).isComplementSession)
+    }
+
+    func test_fallback_keepsToEquipmentAndInjuries() {
+        var checked = 0
+        for gear in [[Equipment.bodyweight], [.bands], [.dumbbells]] {
+            var m = memory(gear: gear, minutes: 10)
+            m.userInjuries = CoachDatabase.shared.listInjuries().prefix(3).map { UserInjury(slug: $0.slug) }
+            let profile = DemographicProfile.from(m)
+            for workout in week(m) where isWritten(workout) {
+                checked += 1
+                let required = CoachDatabase.shared.requiredEquipmentSlugs(forExerciseIds: Set(ids(workout)))
+                XCTAssertTrue(required.values.allSatisfy { $0.isSubset(of: profile.allowedEquipmentSlugs) }, workout.title)
+                XCTAssertTrue(profile.excludedExerciseIds.isDisjoint(with: ids(workout)), workout.title)
+            }
+        }
+        XCTAssertGreaterThan(checked, 0)
+    }
+
+    func test_nothingFitsAtAll_saysSo() {
+        let today = Date()
+        let served = lift(sore(memory(), MuscleBucket.allCases, on: today), 0, date: today)
+        XCTAssertTrue(served.exercises.isEmpty)
+        XCTAssertEqual(served.title, "Rest")
+        XCTAssertTrue(served.summary.hasPrefix("No session fits"), served.summary)
+        XCTAssertEqual(served.fallbackChecks, ["requiredSlots"])
+    }
+
+    // MARK: - Whole weeks
+
+    /// The wall carries a climber's pulling in season, so a week that presses
+    /// more than it pulls in the gym is not a reason to drop the session.
+    func test_climberInSeason_isNotFailedOnPressing() {
+        for season in [SeasonPhase.inSeason, .maintenance] {
+            for days in [3, 5] {
+                let failed = week(memory("climbing", season: season, days: days, minutes: 45)).compactMap(\.fallbackChecks)
+                XCTAssertTrue(failed.isEmpty, "\(season) \(days)d: \(failed)")
+            }
+        }
+    }
+
+    /// The path the app takes: the week the planner builds serves templates, and
+    /// a day rebuilt for a check-in that changes nothing is the same day.
+    func test_plannerBuildAndRebuildAgree() {
+        var checked = 0
+        for m in [memory("climbing", days: 4), memory("mountaineering", days: 4)] {
+            let plan = Planner.generate(memory: m, routines: CoachDatabase.shared.listRoutines(), today: Self.monday)
+            for day in plan.days where day.isComplementSession {
+                checked += 1
+                XCTAssertTrue(day.generatedWorkout.map(isGenerated) ?? false, day.title)
+                let rebuilt = Planner.rebuildLift(day, in: plan, minutes: nil, memory: m, tone: nil, deloadWeek: false,
+                                                  recentlyPicked: [], context: .empty)
+                XCTAssertEqual(rebuilt, day.generatedWorkout, day.title)
+            }
+        }
+        XCTAssertGreaterThan(checked, 1)
+    }
+
+    /// Weeks across sports, seasons, levels and kits. Prints how often a day
+    /// falls back, which 4.3 sweeps in full.
+    func test_weeksAcrossTheGrid_areBuiltOrWritten() {
+        var generated = 0, fallback: [String: Int] = [:], reasons: [String: Int] = [:], empty: [String] = []
+        let sports: [String?] = [nil, "climbing", "alpine-skiing", "mountaineering", "running"]
+        for sport in sports {
+            for season in SeasonPhase.allCases {
+                for experience in ExperienceLevel.allCases {
+                    for (kit, gear) in [("gym", [Equipment.fullGym]), ("home", [.dumbbells, .pullUpBar, .bands]), ("bw", [.bodyweight])] {
+                        for days in [3, 5] {
+                            let m = memory(sport, season: season, gear: gear, experience: experience, days: days, minutes: 45)
+                            for (index, workout) in week(m).enumerated() {
+                                let cell = "\(sport ?? "none") \(season) \(experience) \(kit) \(days)d \(index)"
+                                if let checks = workout.fallbackChecks {
+                                    fallback["\(sport ?? "none") \(kit)", default: 0] += 1
+                                    checks.forEach { reasons["\(sport ?? "none") \(season) \(kit) \(days)d \($0)", default: 0] += 1 }
+                                    if workout.exercises.isEmpty { empty.append(cell) }
+                                } else if isGenerated(workout) { generated += 1 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        print("SLOT_SERVING \(generated) generated, fallback \(fallback.sorted { $0.key < $1.key })")
+        reasons.sorted { $0.key < $1.key }.forEach { print("SLOT_SERVING reason \($0.key): \($0.value)") }
+        XCTAssertGreaterThan(generated, 500)
+        XCTAssertTrue(empty.isEmpty, "\(empty.count) empty: \(empty.prefix(5))")
+    }
+}

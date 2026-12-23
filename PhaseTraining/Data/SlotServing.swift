@@ -1,0 +1,409 @@
+// SlotServing.swift: serves a lift day from a session template, or from a
+// written routine when the generated session fails (PLAN-workout-generator.md,
+// Pipeline steps 2 to 6). Off until the owner's blind review passes.
+//
+// The whole week is planned rested first, the same way whichever day asks, so
+// every day of a week is balanced against the same neighbours. The day asked
+// for is then changed for its soreness, energy and minutes, and checked.
+
+import Foundation
+
+enum SlotServing {
+
+    /// Development switch. A release build has no way to turn it on.
+    static let enabledKey = "slot_generator_enabled"
+
+    static var isEnabled: Bool {
+        if let override { return override }
+        #if DEBUG
+        return underTests ? false : UserDefaults.standard.bool(forKey: enabledKey)
+        #else
+        return false
+        #endif
+    }
+
+    /// In-memory switch for tests, which ignore the saved key.
+    static var override: Bool?
+
+    private static let underTests =
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+    /// Opens the provenance of a written routine served on a complement day.
+    static let writtenComplementProvenance = "Authored program · complement"
+
+    /// The day asked for and what the week around it is built from.
+    struct Request {
+        let liftIndex: Int
+        let totalLifts: Int
+        let memory: TrainingMemory
+        let profile: DemographicProfile
+        let context: GeneratorContext
+        /// The day's recovery, with its time chip and energy answer.
+        let recovery: RecoveryStatus
+        /// The same as a written day reads it (`MuscleRecovery.writtenDayStatus`).
+        let writtenRecovery: RecoveryStatus
+        /// Carries `recovery`.
+        let athlete: AthleteState
+        /// The sport session at a lift index: rested, before a deload cut.
+        let sportDay: (Int) -> GeneratedWorkout
+    }
+
+    /// The workout for the day, or nil for a sport session, which keeps its own
+    /// path.
+    static func workout(_ request: Request) -> GeneratedWorkout? {
+        Server(request)?.serve()
+    }
+}
+
+private struct Server {
+
+    /// What a day that is not a sport session is built from.
+    struct Plan {
+        /// Nil for an endurance focus, which has only written circuits.
+        let template: SessionTemplate?
+        var easing: SessionTemplate?
+        var pressing: SessionTemplate?
+        var repeatNumber = 1
+    }
+
+    enum Day {
+        case sport(GeneratedWorkout)
+        case generated(Plan)
+        /// A written routine in the plan's place, nil when none fits, and the
+        /// checks the generated session failed.
+        case written(GeneratedWorkout?, Plan, [SessionValidator.Check])
+    }
+
+    let request: SlotServing.Request
+    let index: Int
+    /// A sport's complement day, as opposed to a week with no sport.
+    let isComplement: Bool
+    let emphasis: WeeklySetBands.Emphasis
+    let press: SlotWeek.PressRule
+    /// What the validator holds the week to. In season and in maintenance the
+    /// wall carries a climber's pulling, which lift sets do not count, so the
+    /// week is still balanced toward the rule and not failed on it.
+    let judgedPress: SlotWeek.PressRule
+    let athlete: AthleteState
+    let rested: AthleteState
+    let days: [Day]
+
+    init?(_ request: SlotServing.Request) {
+        let memory = request.memory
+        let total = max(1, request.totalLifts)
+        let index = ((request.liftIndex % total) + total) % total
+        let slug = memory.primarySport?.slug ?? AuthoredRoutineSelector.genericBaseSlug
+        let hasSport = slug != AuthoredRoutineSelector.genericBaseSlug
+        let season = memory.seasonForPlanner
+        let family = SessionMix.family(forSport: slug)
+        let objective = TemplateObjective(focus: memory.currentFocus)
+        let wallSeason = season == .inSeason || season == .maintenance
+
+        func template(_ id: String) -> SessionTemplate? { CoachDatabase.shared.sessionTemplate(id: id) }
+        /// Nil for a sport session.
+        func plan(_ day: Int) -> Plan? {
+            guard hasSport else {
+                return Plan(template: SplitPlan.templateId(daysPerWeek: total, focus: memory.currentFocus,
+                                                           liftIndex: day).flatMap(template))
+            }
+            guard case .complement(let slot) = SessionMix.role(liftIndex: day, totalLifts: total,
+                                                               phase: season, family: family) else { return nil }
+            guard objective != nil else { return Plan(template: nil) }
+            return Plan(template: template(slot.focus.templateId),
+                        easing: wallSeason ? nil : slot.focus.easingPressing.flatMap { template($0.templateId) },
+                        pressing: wallSeason ? nil : slot.focus.addingPressing.flatMap { template($0.templateId) },
+                        repeatNumber: slot.repeatNumber)
+        }
+
+        guard plan(index) != nil else { return nil }
+        self.request = request
+        self.index = index
+        isComplement = hasSport
+        emphasis = hasSport ? .general : objective.map(WeeklySetBands.Emphasis.init) ?? .general
+        press = hasSport ? .init(family: family, liftDays: total, equipment: request.profile.allowedEquipmentSlugs) : .none
+        judgedPress = press == .matchesPulling && wallSeason ? .none : press
+        var athlete = request.athlete
+        // Each day of the week reads its own (`SlotWeek.build(servedBefore:)`).
+        athlete.weekBeforeMovementIDs = []
+        self.athlete = athlete
+        athlete.blockedBuckets = []
+        athlete.easedBuckets = []
+        rested = athlete
+        days = (0..<total).map { day in plan(day).map { .generated($0) } ?? .sport(request.sportDay(day)) }
+    }
+
+    // MARK: - The day asked for
+
+    func serve() -> GeneratedWorkout {
+        let (days, outcomes) = settledWeek()
+        switch days[index] {
+        case .sport(let workout):
+            return workout
+        case .written(let restedDay, let plan, let checks):
+            return written(plan, checks, in: days, keeping: restedDay?.authoredRoutineId)
+        case .generated(let plan):
+            guard case .built(let template, let balanced) = outcomes[index] else {
+                return written(plan, [.requiredSlots], in: days)
+            }
+            let week = slotDays(days)
+            let built = SlotSessionDay.build(
+                template, for: athlete, minutes: minutes, lowEnergy: request.recovery.lowEnergy, balanced: balanced,
+                room: SlotWeek.room(on: index, of: week, balanced: outcomes, for: rested, emphasis: emphasis))
+            guard case .built(let rows) = built else { return written(plan, [.requiredSlots], in: days) }
+            let session = SessionValidator.Session(
+                template: template, rows: rows.map(SessionValidator.Row.init),
+                rested: rows == balanced ? nil : balanced.map(SessionValidator.Row.init),
+                minutes: minutes, lowEnergy: request.recovery.lowEnergy)
+            let failed = checks(session, for: athlete, on: index, days, outcomes)
+            return failed.isEmpty ? generated(rows, from: balanced, template: template, plan: plan)
+                : written(plan, failed, in: days)
+        }
+    }
+
+    private var usualMinutes: Int { request.memory.sessionMinutes }
+    private var minutes: Int { request.recovery.timeBudget ?? usualMinutes }
+
+    // MARK: - The rested week
+
+    /// The week with every generated day passing its checks while nothing is
+    /// sore. A day that fails is served written, and the week is balanced again
+    /// around it: all unfillable days at once, then one failed check at a time,
+    /// since moving one day can settle another.
+    private func settledWeek() -> ([Day], [SlotWeek.Outcome]) {
+        var days = days
+        for day in days.indices {
+            if case .generated(let plan) = days[day], plan.template == nil {
+                days[day] = .written(restedRoutine(plan, in: days, on: day), plan, [])
+            }
+        }
+        while true {
+            let outcomes = SlotWeek.build(slotDays(days), for: rested, minutes: usualMinutes, emphasis: emphasis,
+                                          press: press, servedBefore: request.context.weekBeforeLiftIds)
+            func replace(_ day: Int, _ checks: [SessionValidator.Check]) {
+                guard case .generated(let plan) = days[day] else { return }
+                days[day] = .written(restedRoutine(plan, in: days, on: day), plan, checks)
+            }
+            let empty = outcomes.indices.filter { if case .failed = outcomes[$0] { return true } else { return false } }
+            guard empty.isEmpty else {
+                empty.forEach { replace($0, [.requiredSlots]) }
+                continue
+            }
+            let failing = outcomes.indices.lazy.compactMap { day -> (Int, [SessionValidator.Check])? in
+                guard case .built(let template, let rows) = outcomes[day] else { return nil }
+                let session = SessionValidator.Session(template: template, rows: rows.map(SessionValidator.Row.init),
+                                                       minutes: usualMinutes)
+                let failed = checks(session, for: rested, on: day, days, outcomes)
+                return failed.isEmpty ? nil : (day, failed)
+            }.first
+            guard let failing else { return (days, outcomes) }
+            replace(failing.0, failing.1)
+        }
+    }
+
+    private func slotDays(_ days: [Day]) -> [SlotWeek.Day] {
+        days.map { day in
+            switch day {
+            case .sport(let workout):         return .written(workout.exercises)
+            case .written(let workout, _, _): return .written(workout?.exercises ?? [])
+            case .generated(let plan):
+                guard let template = plan.template else { return .written([]) }
+                return .generated(template, easing: plan.easing, pressing: plan.pressing)
+            }
+        }
+    }
+
+    /// The checks a session fails, each once, in the spec's order.
+    private func checks(_ session: SessionValidator.Session, for athlete: AthleteState, on day: Int,
+                        _ days: [Day], _ outcomes: [SlotWeek.Outcome]) -> [SessionValidator.Check] {
+        let others = zip(slotDays(days), outcomes).enumerated().filter { $0.offset != day }
+            .map { _, pair -> SessionValidator.Week.Day in
+                if case .built(_, let rows) = pair.1 { return .generated(rows.map(SessionValidator.Row.init)) }
+                if case .written(let rows) = pair.0 { return .written(rows) }
+                return .generated([])
+            }
+        let failed = Set(SessionValidator.failures(
+            session, for: athlete, in: .init(otherDays: others, emphasis: emphasis, press: judgedPress)).map(\.check))
+        return SessionValidator.Check.allCases.filter(failed.contains)
+    }
+
+    // MARK: - Generated rows
+
+    private func generated(_ rows: [SlotSessionFit.Row], from balanced: [SlotSessionFit.Row],
+                           template: SessionTemplate, plan: Plan) -> GeneratedWorkout {
+        let db = CoachDatabase.shared
+        let ids = Set(rows.compactMap { $0.result.movement?.exerciseId })
+        let categories = db.equipmentCategory(forExerciseIds: ids)
+        func loads(_ row: SlotSessionFit.Row, _ buckets: Set<String>) -> Set<String> {
+            guard !buckets.isEmpty, let id = row.result.movement?.exerciseId else { return [] }
+            return WorkoutGenerator.primaryMuscleBuckets(exerciseId: id).intersection(buckets)
+        }
+        let exercises = rows.compactMap { row -> GeneratedExercise? in
+            guard let id = row.result.movement?.exerciseId, let exercise = db.exercise(id: id) else { return nil }
+            let slot = row.result.slot
+            // The slot says how many reps, the catalog what a rep is: a plank
+            // or a carry keeps its own time or distance and takes no rep band.
+            let band = SetScheme(setsLow: row.sets, setsHigh: row.sets, repsLow: slot.reps.lowerBound,
+                                 repsHigh: slot.reps.upperBound, restSeconds: slot.restSeconds)
+            let reps = band.reps(forCatalog: exercise.defaultReps)
+            let isCounted = reps == band.repsString || reps.hasPrefix(band.repsString + " per ")
+            let isLoaded = LoggedExercise.unit(for: categories[id]) != LoggedExercise.bodyweightUnit
+            var out = GeneratedExercise(
+                id: "slot-\(slot.position)-\(id)", exerciseId: id, name: exercise.name,
+                isCompound: exercise.isCompound, sets: row.sets, reps: reps, restSeconds: slot.restSeconds,
+                rpe: capRPE(String(row.rpe), to: 10),
+                warmUpSets: slot.tier == .lead && exercise.isCompound && isLoaded
+                    && loads(row, athlete.easedBuckets).isEmpty ? WarmUpSet.standardRamp : nil,
+                repBand: isCounted ? slot.reps : nil, slotReason: SlotReason(row.result))
+            out.notes = WorkoutGenerator.overloadHint(for: out, exercise: exercise, context: request.context,
+                                                      memory: request.memory)
+            return out
+        }
+
+        let minutes = Int(SlotSessionFit.estimatedMinutes(rows).rounded(.up))
+        let skipped = areas(balanced.reduce(into: []) { $0.formUnion(loads($1, athlete.blockedBuckets)) })
+        let eased = areas(rows.reduce(into: []) { $0.formUnion(loads($1, athlete.easedBuckets)) })
+        var summary = "\(exercises.count) movements · ~\(minutes) min"
+        if !skipped.isEmpty { summary += " · no \(Self.names(skipped)) work, still recovering" }
+        if !eased.isEmpty { summary += " · eased for sore \(Self.names(eased))" }
+        var workout = GeneratedWorkout(
+            title: plan.repeatNumber > 1 ? "\(template.name) \(plan.repeatNumber)" : template.name,
+            summary: summary, exercises: exercises, estimatedMinutes: minutes,
+            provenance: "\(isComplement ? "complement" : "general") · template \(template.id)",
+            focus: Self.focus(of: template))
+        workout.skippedAreas = skipped.isEmpty ? nil : skipped
+        workout.deloadScaled = SlotScore.isDeload(athlete) ? true : nil
+        workout.easedForLowEnergy = request.recovery.lowEnergy ? true : nil
+        stamp(&workout, request.recovery)
+        return workout
+    }
+
+    /// What `PlanStore.applyRecovery` compares to decide on a rebuild.
+    private func stamp(_ workout: inout GeneratedWorkout, _ recovery: RecoveryStatus) {
+        workout.soreAreas = recovery.eased.isEmpty ? nil : areas(recovery.eased)
+        workout.blockedAreas = recovery.blocked.isEmpty ? nil : areas(recovery.blocked)
+    }
+
+    private func areas(_ buckets: Set<String>) -> [String] {
+        MuscleBucket.allCases.map(\.rawValue).filter(buckets.contains)
+    }
+
+    private static func names(_ areas: [String]) -> String {
+        ListFormatter.localizedString(byJoining: areas.compactMap { MuscleBucket(rawValue: $0)?.label.lowercased() })
+    }
+
+    private static func focus(of template: SessionTemplate?) -> WorkoutFocus {
+        guard let id = template?.id else { return .fullBodyA }
+        if let complement = ComplementFocus.allCases.first(where: { $0.templateId == id }) { return complement.workoutFocus }
+        if id.hasPrefix("upper") { return .upper }
+        if id.hasPrefix("lower") { return .lower }
+        return id.hasPrefix("full-body-b") ? .fullBodyB : .fullBodyA
+    }
+
+    // MARK: - Written routines
+
+    private func restedRoutine(_ plan: Plan, in days: [Day], on day: Int) -> GeneratedWorkout? {
+        routine(plan, avoiding: served(in: days, except: day), recovery: .none)
+    }
+
+    /// The written routine for the day as its recovery and minutes leave it,
+    /// `keeping` the one the rested week holds while it still fits.
+    private func written(_ plan: Plan, _ checks: [SessionValidator.Check], in days: [Day],
+                         keeping id: Int? = nil) -> GeneratedWorkout {
+        var recovery = request.writtenRecovery
+        recovery.timeBudget = request.recovery.timeBudget
+        let kept = id.flatMap { build($0, plan, recovery) }
+        guard var workout = kept ?? routine(plan, avoiding: served(in: days, except: index), recovery: recovery) else {
+            var rest = WorkoutGenerator.noSessionFits(
+                focus: Self.focus(of: plan.template), isRecovering: !recovery.blocked.isEmpty)
+            stamp(&rest, request.recovery)
+            rest.fallbackChecks = checks.isEmpty ? nil : checks.map(\.rawValue)
+            return rest
+        }
+        if isComplement { workout.provenance = SlotServing.writtenComplementProvenance }
+        workout.fallbackChecks = checks.isEmpty ? nil : checks.map(\.rawValue)
+        return workout
+    }
+
+    /// Routines the week's other days already serve.
+    private func served(in days: [Day], except day: Int) -> Set<Int> {
+        Set(days.enumerated().compactMap { index, other in
+            guard index != day else { return nil }
+            switch other {
+            case .sport(let workout):         return workout.authoredRoutineId
+            case .written(let workout, _, _): return workout?.authoredRoutineId
+            case .generated:                  return nil
+            }
+        })
+    }
+
+    private func build(_ id: Int, _ plan: Plan, _ recovery: RecoveryStatus) -> GeneratedWorkout? {
+        guard let workout = AuthoredRoutine.workout(
+            forRoutineId: id, memory: request.memory, context: request.context,
+            focus: Self.focus(of: plan.template), profile: request.profile,
+            blockedBuckets: recovery.blocked, easedBuckets: recovery.eased, timeBudget: recovery.timeBudget,
+            planWeek: request.memory.weeksInCurrentPhase ?? 1),
+            workout.exercises.count >= AuthoredRoutineSelector.minimumMovements else { return nil }
+        return workout
+    }
+
+    /// The general-fitness routine nearest to the day, among those the athlete
+    /// has the level and equipment for and no injury against: one written for
+    /// the goal, then one the week does not serve yet, then the closest mix of
+    /// muscles, then the closest length.
+    private func routine(_ plan: Plan, avoiding served: Set<Int>, recovery: RecoveryStatus) -> GeneratedWorkout? {
+        let db = CoachDatabase.shared
+        let memory = request.memory
+        let ids = AuthoredRoutineSelector.genericRoutines(
+            phaseLabels: AuthoredRoutineSelector.allPhaseLabels, experience: memory.experience,
+            excluded: request.profile.excludedExerciseIds, allowed: request.profile.allowedEquipmentSlugs,
+            preferences: RoutinePreferences.from(memory))
+        let goals = goals(for: plan)
+        let wanted = Self.muscles(of: plan.template).filter { !recovery.blocked.contains($0.key.rawValue) }
+        let budget = recovery.timeBudget ?? usualMinutes
+        return ids.compactMap { id -> (workout: GeneratedWorkout, rank: [Double])? in
+            guard let workout = build(id, plan, recovery) else { return nil }
+            return (workout, [
+                goals.contains(db.routineGoal(id: id) ?? "") ? 0 : 1,
+                served.contains(id) ? 1 : 0,
+                -Self.likeness(wanted, SetLedger.planned(rows: workout.exercises).muscleSets),
+                Double(abs(workout.estimatedMinutes - budget)), Double(id),
+            ])
+        }.min { $0.rank.lexicographicallyPrecedes($1.rank) }?.workout
+    }
+
+    /// `routines.goal` values that suit the day. A general template takes
+    /// strength or size work.
+    private func goals(for plan: Plan) -> Set<String> {
+        func goals(_ focus: TrainingGoal) -> Set<String> { AuthoredRoutineSelector.routineGoals(for: focus) ?? [] }
+        switch plan.template?.objective {
+        case .strength: return goals(.strength)
+        case .size:     return goals(.size)
+        case .general:  return goals(.strength).union(goals(.size))
+        case nil:       return goals(.endurance)
+        }
+    }
+
+    /// Hard sets a template asks of each muscle, by the average movement
+    /// vetted for each slot.
+    private static func muscles(of template: SessionTemplate?) -> [MuscleBucket: Double] {
+        (template?.slots ?? []).reduce(into: [:]) { out, slot in
+            let vetted = CoachDatabase.shared.slotMovements(slot.kind)
+                .filter { slot.tier.acceptedMovementTiers.contains($0.tier) }
+            for movement in vetted.compactMap({ SetLedger.movement(id: $0.exerciseId) }) {
+                for (bucket, value) in SetLedger.credit(of: movement) {
+                    out[bucket, default: 0] += value * Double(slot.sets) / Double(vetted.count)
+                }
+            }
+        }
+    }
+
+    /// Cosine of two muscle mixes: 1 for the same shares, 0 for none in common.
+    /// Summed in a fixed order and rounded, so a tie is a tie on every run.
+    private static func likeness(_ a: [MuscleBucket: Double], _ b: [MuscleBucket: Double]) -> Double {
+        func dot(_ x: [MuscleBucket: Double], _ y: [MuscleBucket: Double]) -> Double {
+            MuscleBucket.allCases.reduce(0) { $0 + (x[$1] ?? 0) * (y[$1] ?? 0) }
+        }
+        let size = (dot(a, a) * dot(b, b)).squareRoot()
+        return size > 0 ? (dot(a, b) / size * 1000).rounded() / 1000 : 0
+    }
+}

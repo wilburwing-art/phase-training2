@@ -1,5 +1,5 @@
 // SlotSessionDay.swift: one day's generated session, with that day's changes
-// applied (PLAN-workout-generator.md). Nothing serves its output yet.
+// applied (PLAN-workout-generator.md).
 //
 // The session is filled first as if nothing were sore, then changed. Filling
 // with the soreness in hand would re-rank slots it has nothing to do with.

@@ -206,9 +206,9 @@ enum AuthoredRoutineSelector {
     /// General-fitness routines for these phase labels that this athlete may
     /// be served: at or below their level (no too-hard fallback, unlike a
     /// sport's own pool) and still a session after their filters.
-    private static func genericRoutines(phaseLabels: [String], experience: ExperienceLevel?,
-                                        excluded: Set<Int>, allowed: Set<String>,
-                                        preferences: RoutinePreferences) -> [Int] {
+    static func genericRoutines(phaseLabels: [String], experience: ExperienceLevel?,
+                                excluded: Set<Int>, allowed: Set<String>,
+                                preferences: RoutinePreferences) -> [Int] {
         let db = CoachDatabase.shared
         var ids = db.authoredRoutineIds(sportSlug: genericBaseSlug, phaseLabels: phaseLabels)
         if let ceiling = difficultyCeiling(experience), !ids.isEmpty {

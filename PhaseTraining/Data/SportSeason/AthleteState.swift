@@ -77,6 +77,9 @@ struct AthleteState: Equatable {
     /// This week's place in the planner's arc (`GeneratorContext.arcPosition`).
     /// nil ⇒ no deload, no ramp week.
     var arc: MesocycleProgression.ArcPosition? = nil
+    /// A deload session keeps the sets it has before the cut, for counting a
+    /// week the way its generated days are balanced (`SlotWeek`).
+    var keepsFullSets = false
 
     /// Exercise ids picked in the recent window — deprioritized for rotation
     /// (SPEC `recentMovementIDs`). Threaded in by the caller; [] in eval.

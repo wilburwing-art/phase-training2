@@ -1,6 +1,5 @@
 // SlotWeek.swift: balances a week of generated sessions against the weekly set
-// bands (PLAN-workout-generator.md, hard checks 8 and 9). Nothing serves its
-// output yet.
+// bands (PLAN-workout-generator.md, hard checks 8 and 9). `SlotServing` calls it.
 //
 // Each generated day is filled and cut to time on its own, then the whole week
 // is counted with the written days beside it. Only set counts move, and only on
@@ -71,14 +70,22 @@ enum SlotWeek {
     }
 
     /// `days` in lift index order. `minutes` is the usual session length.
+    /// `servedBefore` is what each day served last week, by index, which a
+    /// deload week repeats; empty reads the athlete's own.
     static func build(_ days: [Day], for athlete: AthleteState, minutes: Int,
-                      emphasis: WeeklySetBands.Emphasis, press: PressRule) -> [Outcome] {
+                      emphasis: WeeklySetBands.Emphasis, press: PressRule,
+                      servedBefore: [Int: Set<Int>] = [:]) -> [Outcome] {
         var rested = athlete
         rested.blockedBuckets = []
         rested.easedBuckets = []
         var days = days
         while true {
-            var week = Week(days.map { fill($0, for: rested, minutes: minutes) }, written: days,
+            let filled = days.enumerated().map { index, day -> Outcome in
+                var athlete = rested
+                if !servedBefore.isEmpty { athlete.weekBeforeMovementIDs = servedBefore[index] ?? [] }
+                return fill(day, for: athlete, minutes: minutes)
+            }
+            var week = Week(filled, written: days,
                             minutes: minutes, press: press,
                             bands: bands(emphasis, for: athlete, liftDays: days.count))
             week.settlePressing()

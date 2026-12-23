@@ -81,7 +81,8 @@ enum WorkoutGenerator {
         let status = MuscleRecovery.status(on: date, exposures: context.muscleExposures,
                                            soreness: memory.soreness, feedback: memory.feedback)
         workout.timeBudgetMinutes = status.timeBudget
-        if status.lowEnergy {
+        // A template session eases itself, before it is checked.
+        if status.lowEnergy, workout.easedForLowEnergy != true {
             easeForLowEnergy(&workout)
         }
         return workout
@@ -110,7 +111,8 @@ enum WorkoutGenerator {
         adjacentSportDay: Bool,
         date: Date?,
         dayMinutes: Int?,
-        balancePressing: Bool
+        balancePressing: Bool,
+        cutForDeload: Bool = true
     ) -> GeneratedWorkout {
         var recovery = date.map {
             MuscleRecovery.status(on: $0, exposures: context.muscleExposures,
@@ -135,6 +137,7 @@ enum WorkoutGenerator {
                 recovery: recovery)
             state.weekBeforeMovementIDs = context.weekBeforeLiftIds[liftIndex] ?? []
             state.arc = context.arcPosition
+            state.keepsFullSets = !cutForDeload
             return state
         }
         // A focus the user picked (a Week-tab chip, a coach request) builds a
@@ -145,6 +148,31 @@ enum WorkoutGenerator {
             return SportSeasonGenerator.generateSession(
                 athlete(), sessionIndex: 0, strategy: strategy,
                 complement: ComplementSlot(focus: picked, repeatNumber: 1))
+        }
+        // A written day eases, and does not block, what only the program's own
+        // earlier days loaded (11e 1.33).
+        func writtenRecovery() -> RecoveryStatus {
+            var written = recovery
+            guard let date, !recovery.blocked.isEmpty else { return written }
+            let w = MuscleRecovery.writtenDayStatus(
+                on: date, exposures: context.muscleExposures,
+                writtenTemplateIds: context.writtenTemplateIds,
+                soreness: memory.soreness, feedback: memory.feedback)
+            written.blocked = w.blocked
+            written.eased = w.eased
+            return written
+        }
+        if SlotServing.isEnabled,
+           let served = SlotServing.workout(SlotServing.Request(
+               liftIndex: liftIndex, totalLifts: totalLifts, memory: memory, profile: profile,
+               context: context, recovery: recovery, writtenRecovery: writtenRecovery(), athlete: athlete(),
+               sportDay: {
+                   buildLift(liftIndex: $0, totalLifts: totalLifts, memory: memory, profile: profile,
+                             hashSeed: hashSeed, recentlyPicked: recentlyPicked, context: context,
+                             strategy: strategy, adjacentSportDay: false, date: nil, dayMinutes: nil,
+                             balancePressing: false, cutForDeload: false)
+               })) {
+            return served
         }
         // Sport session or complement session (SessionMix). Only the sport
         // sessions go to the authored routines and the sport's own engine
@@ -264,17 +292,7 @@ enum WorkoutGenerator {
             // The planner's phase: read at the week start, so a mid-week
             // month flip reaches the authored routine at the rollover (1.7).
             let season = memory.seasonForPlanner
-            // A written day eases, and does not block, what only the
-            // program's own earlier days loaded (11e 1.33).
-            var written = recovery
-            if let date, !recovery.blocked.isEmpty {
-                let w = MuscleRecovery.writtenDayStatus(
-                    on: date, exposures: context.muscleExposures,
-                    writtenTemplateIds: context.writtenTemplateIds,
-                    soreness: memory.soreness, feedback: memory.feedback)
-                written.blocked = w.blocked
-                written.eased = w.eased
-            }
+            let written = writtenRecovery()
             if let routineId = AuthoredRoutineSelector.select(
                     sportSlug: sport.slug, phase: season, sessionIndex: sportIndex,
                     experience: memory.experience,
@@ -328,16 +346,8 @@ enum WorkoutGenerator {
             // who said bodyweight only).
             if let sport = memory.primarySport,
                AuthoredRoutineSelector.shouldServeAuthored(sportSlug: sport.slug) {
-                return GeneratedWorkout(
-                    title: "Rest",
-                    // R3-4: "unlock" reads as a purchase in an app with a
-                    // paywall, and the control is called Equipment, not gear.
-                    summary: "No \(sport.name) session fits your equipment and "
-                        + "injuries yet · update Equipment in Profile",
-                    exercises: [],
-                    estimatedMinutes: 0,
-                    provenance: "authored-no-fit",
-                    focus: WorkoutFocus.lift(liftIndex: liftIndex, totalLifts: totalLifts))
+                return noSessionFits(
+                    sportName: sport.name, focus: WorkoutFocus.lift(liftIndex: liftIndex, totalLifts: totalLifts))
             }
             return GeneratedWorkout(
                 title: "Rest",
@@ -350,6 +360,18 @@ enum WorkoutGenerator {
         return SportSeasonGenerator.generateSession(
             athlete(), sessionIndex: sportIndex, adjacentSportDay: adjacentSportDay,
             sessionsInWeek: sportSessions, strategy: strategy, pushSets: pushSets)
+    }
+
+    /// The empty day that says why nothing was served.
+    static func noSessionFits(sportName: String? = nil, focus: WorkoutFocus,
+                              isRecovering: Bool = false) -> GeneratedWorkout {
+        // R3-4: "unlock" reads as a purchase in an app with a paywall, and the
+        // control is called Equipment, not gear.
+        let reason = isRecovering ? "around the muscles still recovering today"
+            : "your equipment and injuries yet · update Equipment in Profile"
+        return GeneratedWorkout(
+            title: "Rest", summary: "No \(sportName.map { "\($0) " } ?? "")session fits \(reason)",
+            exercises: [], estimatedMinutes: 0, provenance: "authored-no-fit", focus: focus)
     }
 
     /// Sets across `workouts` of exercises carrying any of `patterns`.

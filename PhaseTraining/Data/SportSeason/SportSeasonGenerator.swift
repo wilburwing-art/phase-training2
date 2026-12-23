@@ -555,7 +555,7 @@ enum SportSeasonGenerator {
         // The arc's deload, after fitting so the fit cannot pad it back.
         // Protocol sets stay as cited here and below. The session is marked
         // so `Planner.scaleForDeload` does not cut it a second time.
-        let deloadScaled = cycle.state == .deload
+        let deloadScaled = cycle.state == .deload && !athlete.keepsFullSets
         if deloadScaled {
             for i in rows.indices where !rows[i].fixedSets {
                 rows[i].exercise.sets = max(1, Int((Double(rows[i].exercise.sets) * deloadSetsFactor).rounded()))

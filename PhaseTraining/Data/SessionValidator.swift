@@ -1,5 +1,5 @@
 // SessionValidator.swift: the hard checks a generated session passes before it
-// is shown (PLAN-workout-generator.md, Hard checks). Nothing calls it yet.
+// is shown (PLAN-workout-generator.md, Hard checks). `SlotServing` calls it.
 //
 // It judges the finished rows and looks every movement up again. It shares no
 // code with `SlotFiller`, `SlotSessionFit` or `SlotWeek`'s balancing: where a

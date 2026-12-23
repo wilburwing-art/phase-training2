@@ -1,5 +1,5 @@
 // SlotFiller.swift: turns a session template into movements for one athlete
-// (PLAN-workout-generator.md, Selection). Nothing serves its output yet.
+// (PLAN-workout-generator.md, Selection).
 //
 // Each slot starts from its vetted list (`slot_movements`) and drops what the
 // athlete cannot or should not do, keeping the reason for every drop. Which

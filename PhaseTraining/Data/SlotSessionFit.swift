@@ -1,5 +1,5 @@
 // SlotSessionFit.swift: cuts a filled session to the minutes the athlete has
-// (PLAN-workout-generator.md, hard check 7). Nothing serves its output yet.
+// (PLAN-workout-generator.md, hard check 7).
 //
 // It runs after SlotFiller, on the movements already picked. Filling a shorter
 // template instead would let a later slot take a movement an earlier, dropped
