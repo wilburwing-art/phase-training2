@@ -1087,6 +1087,64 @@ final class PlannerTests: XCTestCase {
         XCTAssertNil(DayReason.line(for: traceOnly))
     }
 
+    // MARK: - Lift beside a sport day the queue has not placed yet
+
+    /// Generator backlog 4.9: in a phase that defers to the sport, a sport
+    /// session the day before a queued sport day is lightened when the week is
+    /// built, and a rebuild of that day serves the same exercises and sets.
+    func test_liftBeforeAQueuedSportDay_isLightenedAtBuildAndRebuild() throws {
+        var before = 0, moved = 0
+        for slug in ["alpine-skiing", "climbing", "swimming", "trail-running"] {
+            let sport = try XCTUnwrap(Sport.resolve(slug: slug), slug)
+            for season in [SeasonPhase.inSeason, .eventPrep] {
+                for liftDays in 2...4 {
+                    var memory = fixtureMemory()
+                    memory.primarySport = sport
+                    memory.sports = [sport]
+                    memory.seasonsBySport = [sport: season]
+                    memory.liftDaysPerWeek = liftDays
+                    memory.phaseStartedAt = mondayAnchor()
+                    memory.peakDate = Calendar.current.date(byAdding: .day, value: 40, to: mondayAnchor())
+
+                    func check(_ overrides: WeekOverrides?, _ label: String) -> Int {
+                        let plan = Planner.generate(memory: memory, overrides: overrides,
+                                                    routines: catalog(), today: mondayAnchor())
+                        var seen = 0
+                        for (i, day) in plan.days.enumerated().dropLast() where day.kind == .lift {
+                            guard plan.days[i + 1].kind == .sport, i == 0 || plan.days[i - 1].kind != .sport,
+                                  let built = day.generatedWorkout,
+                                  let rebuilt = Planner.rebuildLift(day, in: plan, minutes: nil, memory: memory,
+                                                                    tone: nil, deloadWeek: false,
+                                                                    recentlyPicked: [], context: .empty)
+                            else { continue }
+                            XCTAssertEqual(built.provenance, rebuilt.provenance, "\(label) day \(i)")
+                            XCTAssertEqual(built.exercises.map(\.exerciseId), rebuilt.exercises.map(\.exerciseId),
+                                           "\(label) day \(i)")
+                            XCTAssertEqual(built.exercises.map(\.sets), rebuilt.exercises.map(\.sets),
+                                           "\(label) day \(i)")
+                            if built.provenance.contains("lightened (sport day adjacent)") { seen += 1 }
+                        }
+                        return seen
+                    }
+                    let label = "\(slug) \(season) \(liftDays) lifts"
+                    before += check(nil, label)
+
+                    // A workout the user moved is built ahead of the queue.
+                    let base = Planner.generate(memory: memory, routines: catalog(), today: mondayAnchor())
+                    for (i, day) in base.days.enumerated().dropLast()
+                    where day.kind == .lift && base.days[i + 1].kind == .sport {
+                        var overrides = WeekOverrides(weekStart: mondayAnchor())
+                        overrides.dayOverrides[Calendar.current.startOfDay(for: day.date)] = .lift()
+                        overrides.setKeptLiftIndex(day.liftIndex, for: day.date)
+                        moved += check(overrides, label + " moved")
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(before, 0, "no queued lift sits the day before a sport day")
+        XCTAssertGreaterThan(moved, 0, "no moved lift sits the day before a sport day")
+    }
+
     // MARK: - CNS relocation through generate (user model 2.4)
 
     /// Every two-day "off" pair at 3 to 5 lift days, which is what stacks

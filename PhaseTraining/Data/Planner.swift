@@ -810,9 +810,14 @@ enum Planner {
         var liftIndexBySlot = keptIndexBySlot
         for (slot, index) in zip(unkeptSlots, freeIndices) { liftIndexBySlot[slot] = index }
 
+        // A queued sport day has no slot until the loop below reaches it, so its
+        // dealt kind counts too: the lift before it is built as `rebuildLift`
+        // builds it from the finished week (generator backlog 4.9).
+        let queuedSport = Set(pendingKinds.filter { $0.kind == .sport }.map(\.idx))
         func isNextToSport(_ idx: Int) -> Bool {
-            (idx > 0 && slots[idx - 1]?.kind == .sport) ||
-            (idx < slots.count - 1 && slots[idx + 1]?.kind == .sport)
+            [idx - 1, idx + 1].contains {
+                queuedSport.contains($0) || (slots.indices.contains($0) && slots[$0]?.kind == .sport)
+            }
         }
         for pinned in pinnedLifts {
             let liftIndex = liftIndexBySlot[pinned.idx] ?? 0
@@ -841,8 +846,8 @@ enum Planner {
             slots[pinned.idx]?.liftIndex = liftIndex
         }
         for entry in pendingKinds {
-            // Sport slots are already placed; a lift slot defers to the sport
-            // (lightens) when a sport day sits immediately before or after it.
+            // A lift slot defers to the sport (lightens) when a sport day sits
+            // immediately before or after it.
             let adjacentSport = isNextToSport(entry.idx)
             slots[entry.idx] = makeSlot(
                 date: entry.date,
