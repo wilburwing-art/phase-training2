@@ -82,7 +82,7 @@ enum SportSeasonGenerator {
     static let weekBeforeDeals = 16
 
     /// Movements in one session and not the other.
-    static func distance(_ w: GeneratedWorkout, from ids: Set<Int>) -> Int {
+    static func distance(_ w: GeneratedWorkout, from ids: [Int]) -> Int {
         Set(w.exercises.map(\.exerciseId)).symmetricDifference(ids).count
     }
 

@@ -9,7 +9,7 @@ final class SlotWeekTests: XCTestCase {
     private static let gears: [Set<Equipment>] = [[.fullGym], [.dumbbells], [.bands]]
 
     private func athlete(_ gear: Set<Equipment> = [.fullGym], week: Int = 1, recent: Set<Int> = [],
-                         deloadAfter weekBefore: Set<Int>? = nil, injured: Set<Int> = [],
+                         deloadAfter weekBefore: [Int]? = nil, injured: Set<Int> = [],
                          experience: ExperienceLevel = .intermediate) -> AthleteState {
         var state = AthleteState(
             sportSlug: "general-fitness", variant: .inbounds, experience: experience,
@@ -169,7 +169,7 @@ final class SlotWeekTests: XCTestCase {
     /// The day's own changes run on the balanced sets: a time chip and a deload
     /// only take away, and an unchanged day serves them as they are.
     func test_balancedDay_takesTheDaysChanges() throws {
-        func user(week: Int = 1, after: Set<Int>? = nil) -> AthleteState {
+        func user(week: Int = 1, after: [Int]? = nil) -> AthleteState {
             athlete([.dumbbells], week: week, deloadAfter: after, experience: .beginner)
         }
         let split = try split(4, .strength)
@@ -188,7 +188,7 @@ final class SlotWeekTests: XCTestCase {
             for row in short {
                 XCTAssertLessThanOrEqual(row.sets, try XCTUnwrap(rows.first { $0.result == row.result }).sets)
             }
-            let deload = try day(user(week: 4, after: ids(rows)), 60)
+            let deload = try day(user(week: 4, after: rows.map(id)), 60)
             XCTAssertEqual(deload.map(\.sets), rows.map { max(1, Int((Double($0.sets) * 0.7).rounded())) })
         }
         XCTAssertGreaterThan(moved, 0)
@@ -374,8 +374,8 @@ final class SlotWeekTests: XCTestCase {
                         recent.formUnion(ids(last))
                     }
                     let deload = try rows(template, athlete(gear, week: deloadWeek, recent: recent,
-                                                            deloadAfter: ids(last)), minutes: minutes)
-                    XCTAssertEqual(ids(deload), ids(last), label)
+                                                            deloadAfter: last.map(id)), minutes: minutes)
+                    XCTAssertEqual(deload.map(id), last.map(id), label)
                     XCTAssertEqual(deload.map(\.result.slot), last.map(\.result.slot), label)
                     for (was, now) in zip(last, deload) {
                         if SlotScore.isHeld(was.result.slot), !sore { XCTAssertEqual(id(now), id(was), label) }
@@ -399,7 +399,7 @@ final class SlotWeekTests: XCTestCase {
         for template in templates {
             let last = try rows(template, athlete(week: 3))
             let hurt = id(try XCTUnwrap(last.last))
-            let deload = try rows(template, athlete(week: 4, deloadAfter: ids(last), injured: [hurt]))
+            let deload = try rows(template, athlete(week: 4, deloadAfter: last.map(id), injured: [hurt]))
             XCTAssertFalse(ids(deload).contains(hurt), template.id)
             XCTAssertEqual(ids(last).subtracting(ids(deload)), [hurt], template.id)
         }
@@ -417,7 +417,7 @@ final class SlotWeekTests: XCTestCase {
     func test_deloadAndLowEnergy_stack() throws {
         let template = try XCTUnwrap(templates.first)
         let last = try rows(template, athlete(week: 3))
-        let state = athlete(week: 4, deloadAfter: ids(last))
+        let state = athlete(week: 4, deloadAfter: last.map(id))
         let deload = try rows(template, state)
         let tired = try rows(template, state, lowEnergy: true)
         XCTAssertEqual(tired.map(\.sets), deload.enumerated().map { $0 == 0 ? $1.sets : max(1, $1.sets - 1) })

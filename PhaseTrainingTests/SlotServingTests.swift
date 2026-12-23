@@ -171,16 +171,15 @@ final class SlotServingTests: XCTestCase {
     }
 
     /// Beginners' sport days come from the engine, which cuts its own deload.
-    /// Counting them cut would leave the generated days sets to add. A day that
-    /// does not repeat last week's movements (backlog 4.12) has no sets to compare.
+    /// Counting them cut would leave the generated days sets to add.
     func test_deload_besideEngineSportDays_isTheSameCut() {
-        var checked = 0, other = 0
+        var checked = 0
         for sport in ["alpine-skiing", "climbing"] {
             for season in [SeasonPhase.offSeason, .preSeason] {
                 for days in 4...6 {
                     let (last, deload) = deloadWeek(after: memory(sport, season: season, experience: .beginner, days: days))
                     for (before, workout) in zip(last, deload) where isGenerated(workout) {
-                        guard ids(workout) == ids(before) else { other += 1; continue }
+                        XCTAssertEqual(ids(workout), ids(before), "\(sport) \(season) \(days)d \(workout.title)")
                         checked += 1
                         XCTAssertEqual(workout.exercises.map(\.sets), before.exercises.map { Self.cut($0.sets) },
                                        "\(sport) \(season) \(days)d \(workout.title)")
@@ -188,10 +187,7 @@ final class SlotServingTests: XCTestCase {
                 }
             }
         }
-        print("SLOT_SERVING deload \(checked) days repeat last week, \(other) do not")
         XCTAssertGreaterThan(checked, 20)
-        // Five when the sport days are counted after their own cut.
-        XCTAssertLessThanOrEqual(other, 3)
     }
 
     private static func cut(_ sets: Int) -> Int { max(1, Int((Double(sets) * 0.7).rounded())) }
@@ -208,7 +204,7 @@ final class SlotServingTests: XCTestCase {
         next.planClock = Calendar.current.date(byAdding: .day, value: 7, to: Self.monday)
         var context = GeneratorContext.empty
         context.arcPosition = .deload
-        context.weekBeforeLiftIds = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, Set(ids($0.element))) })
+        context.weekBeforeLiftIds = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, ids($0.element)) })
         return (last, week(next, context: context, recent: recent.union(last.flatMap(ids))))
     }
 

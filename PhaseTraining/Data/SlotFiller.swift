@@ -113,7 +113,8 @@ enum SlotFiller {
     /// same as last week, so once the slots before it are settled its own pick
     /// says which movement it had. The best walk places the most movements,
     /// then the most required slots, then the earliest optional ones, the
-    /// order `SlotSessionFit` keeps them in.
+    /// order `SlotSessionFit` keeps them in. Two slots of one kind can still
+    /// trade movements, so the walk nearest to last week's order wins a tie.
     private static func weekBeforePicks(_ template: SessionTemplate,
                                         for athlete: AthleteState) -> [Int: SlotMovement] {
         let served = athlete.weekBeforeMovementIDs
@@ -124,7 +125,7 @@ enum SlotFiller {
         }
         let reachable = Set(options.joined().map(\.exerciseId)).count
         var best: [Int: SlotMovement] = [:]
-        var bestRank = [0, 0, 0]
+        var bestRank = [0, 0, 0, 0]
 
         func walk(_ index: Int, _ picks: [Int: SlotMovement], _ used: Set<Int>) {
             // Too few slots left to beat the best walk.
@@ -132,7 +133,8 @@ enum SlotFiller {
             guard index < template.slots.count else {
                 let placed = template.slots.filter { picks[$0.position] != nil }
                 let rank = [placed.count, placed.filter(\.isRequired).count,
-                            -placed.reduce(0) { $0 + $1.position }]
+                            -placed.reduce(0) { $0 + $1.position },
+                            -outOfOrder(placed.compactMap { picks[$0.position]?.exerciseId }, in: served)]
                 if bestRank.lexicographicallyPrecedes(rank) { (best, bestRank) = (picks, rank) }
                 return
             }
@@ -152,6 +154,14 @@ enum SlotFiller {
         }
         walk(0, [:], [])
         return best
+    }
+
+    /// Pairs of `ids` that `served` has the other way round.
+    private static func outOfOrder(_ ids: [Int], in served: [Int]) -> Int {
+        let places = ids.compactMap(served.firstIndex(of:))
+        return places.indices.reduce(0) { count, i in
+            count + places[(i + 1)...].filter { $0 < places[i] }.count
+        }
     }
 
     /// The slot's kind, the template's fallbacks, then the catalog's defaults

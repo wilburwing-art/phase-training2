@@ -85,10 +85,10 @@ struct AthleteState: Equatable {
     /// (SPEC `recentMovementIDs`). Threaded in by the caller; [] in eval.
     let recentMovementIDs: Set<Int>
 
-    /// Exercise ids this session served last week
+    /// Exercise ids this session served last week, in the order served
     /// (`GeneratorContext.weekBeforeLiftIds`). A deload week ranks them
     /// first; [] skips that ranking.
-    var weekBeforeMovementIDs: Set<Int> = []
+    var weekBeforeMovementIDs: [Int] = []
 
     /// Per-movement preference from swaps and "recommend more / less"
     /// (`TrainingMemory.exerciseAffinities`), keyed by LOWERCASED exercise name.

@@ -94,6 +94,13 @@ final class SlotSweepTests: XCTestCase {
 
     private func ids(_ w: GeneratedWorkout) -> Set<Int> { Set(w.exercises.map(\.exerciseId)) }
 
+    /// A deload day has last week's movements in last week's order. It can lose
+    /// one to a ceiling and never gains one (backlog 4.12).
+    private func repeats(_ deload: GeneratedWorkout, _ last: GeneratedWorkout) -> Bool {
+        let now = deload.exercises.map(\.exerciseId)
+        return last.exercises.map(\.exerciseId).filter(now.contains) == now
+    }
+
     private func isGenerated(_ w: GeneratedWorkout) -> Bool { w.provenance.contains(" · template ") }
 
     private func sweep(_ cell: Cell, into tally: inout Tally) {
@@ -104,7 +111,7 @@ final class SlotSweepTests: XCTestCase {
             let profile = DemographicProfile.from(memory)
             var context = GeneratorContext.empty
             context.arcPosition = week == 4 ? .deload : .build(week: week, deloadNext: week == 3)
-            context.weekBeforeLiftIds = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, ids($0.element)) })
+            context.weekBeforeLiftIds = Dictionary(uniqueKeysWithValues: last.enumerated().map { ($0.offset, $0.element.exercises.map(\.exerciseId)) })
             let served = (0..<cell.days).map {
                 WorkoutGenerator.generateLift(
                     liftIndex: $0, totalLifts: cell.days, memory: memory, profile: profile, hashSeed: "sweep",
@@ -114,6 +121,10 @@ final class SlotSweepTests: XCTestCase {
                 let label = "\(cell.label) week \(week) day \(index + 1)"
                 if isGenerated(workout) {
                     share.generated += 1
+                    if week == 4, workout.provenance == last[index].provenance, !repeats(workout, last[index]) {
+                        tally.failures["deload repeats", default: []].append(
+                            "\(label): \(last[index].exercises.map(\.name)) then \(workout.exercises.map(\.name))")
+                    }
                     for (check, detail) in problems(index, in: served, memory, profile, context) {
                         tally.failures[check, default: []].append("\(label): \(detail)")
                     }

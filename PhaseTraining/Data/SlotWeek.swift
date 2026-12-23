@@ -74,7 +74,7 @@ enum SlotWeek {
     /// deload week repeats; empty reads the athlete's own.
     static func build(_ days: [Day], for athlete: AthleteState, minutes: Int,
                       emphasis: WeeklySetBands.Emphasis, press: PressRule,
-                      servedBefore: [Int: Set<Int>] = [:]) -> [Outcome] {
+                      servedBefore: [Int: [Int]] = [:]) -> [Outcome] {
         var rested = athlete
         rested.blockedBuckets = []
         rested.easedBuckets = []
@@ -100,8 +100,25 @@ enum SlotWeek {
             }
             week.trimToCeilings()
             week.topUpToFloors()
-            return week.outcomes
+            guard SlotScore.isDeload(athlete) else { return week.outcomes }
+            return week.outcomes.enumerated().map { index, outcome in
+                droppingNew(outcome, servedBefore: servedBefore[index] ?? athlete.weekBeforeMovementIDs)
+            }
         }
+    }
+
+    /// A deload day without the optional rows last week did not have: a slot
+    /// dropped then for a ceiling is filled again now. They go after the week is
+    /// balanced, because last week's sets were settled with the slot filled too.
+    /// A day whose required rows are not last week's is another session, and
+    /// keeps every row.
+    private static func droppingNew(_ outcome: Outcome, servedBefore served: [Int]) -> Outcome {
+        func isRepeat(_ row: SlotSessionFit.Row) -> Bool {
+            row.result.movement.map { served.contains($0.exerciseId) } ?? false
+        }
+        guard case .built(let template, let rows) = outcome,
+              rows.allSatisfy({ !$0.result.slot.isRequired || isRepeat($0) }) else { return outcome }
+        return .built(template, rows.filter { $0.result.slot.isRequired || isRepeat($0) })
     }
 
     /// Hard sets each muscle has left for `day` once the week's other days are
