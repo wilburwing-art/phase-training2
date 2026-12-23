@@ -1145,6 +1145,99 @@ final class PlannerTests: XCTestCase {
         XCTAssertGreaterThan(moved, 0, "no moved lift sits the day before a sport day")
     }
 
+    /// Generator backlog 4.15: the final kinds of the week decide which lifts
+    /// sit beside a sport day, so a lift is lightened at build exactly when a
+    /// rebuild from the finished week lightens it. Counts the lift days in
+    /// `weeks` and how many of them were lightened.
+    private func assertLightenedAlike(
+        secondSport: String? = nil, peakOffsets: [Int] = [40], seasons: [SeasonPhase] = [.inSeason, .eventPrep],
+        weeks: (WeekPlan) -> [WeekOverrides?], includes: (WeekPlan, Int) -> Bool,
+        file: StaticString = #filePath, line: UInt = #line
+    ) throws -> (days: Int, lightened: Int) {
+        let mark = "lightened (sport day adjacent)"
+        var days = 0, lightened = 0
+        for slug in ["alpine-skiing", "climbing", "swimming", "trail-running"] where slug != secondSport {
+            let sport = try XCTUnwrap(Sport.resolve(slug: slug), slug)
+            for season in seasons { for liftDays in 2...4 { for offset in peakOffsets {
+                var memory = fixtureMemory()
+                memory.primarySport = sport
+                memory.sports = [sport]
+                memory.seasonsBySport = [sport: season]
+                if let secondSport {
+                    let second = try XCTUnwrap(Sport.resolve(slug: secondSport), secondSport)
+                    memory.sports.append(second)
+                    memory.seasonsBySport[second] = .inSeason
+                }
+                memory.liftDaysPerWeek = liftDays
+                memory.phaseStartedAt = mondayAnchor()
+                memory.peakDate = Calendar.current.date(byAdding: .day, value: offset, to: mondayAnchor())
+                let base = Planner.generate(memory: memory, routines: catalog(), today: mondayAnchor())
+                for overrides in weeks(base) {
+                    let plan = Planner.generate(memory: memory, overrides: overrides,
+                                                routines: catalog(), today: mondayAnchor())
+                    for (i, day) in plan.days.enumerated()
+                    where day.kind == .lift && includes(plan, i) {
+                        guard let built = day.generatedWorkout,
+                              let rebuilt = Planner.rebuildLift(day, in: plan, minutes: nil, memory: memory,
+                                                                tone: nil, deloadWeek: false,
+                                                                recentlyPicked: [], context: .empty)
+                        else { continue }
+                        days += 1
+                        let wasLightened = built.provenance.contains(mark)
+                        if wasLightened { lightened += 1 }
+                        XCTAssertEqual(wasLightened, rebuilt.provenance.contains(mark),
+                                       "\(slug) \(season) \(liftDays) lifts, peak +\(offset), day \(i): "
+                                       + plan.days.map(\.kind.rawValue).joined(separator: " "),
+                                       file: file, line: line)
+                    }
+                }
+            } } }
+        }
+        return (days, lightened)
+    }
+
+    func test_liftBesideAPromotedSecondSport_isLightenedAtBuildAndRebuild() throws {
+        let n = try assertLightenedAlike(secondSport: "cycling", weeks: { _ in [nil] }) { plan, i in
+            [i - 1, i + 1].contains {
+                plan.days.indices.contains($0) && plan.days[$0].sport?.slug == "cycling"
+            }
+        }
+        XCTAssertGreaterThan(n.lightened, 0, "no lift beside a promoted sport day was lightened")
+    }
+
+    func test_dayTheUserSetToLift_isLightenedAtBuildAndRebuild() throws {
+        let cal = Calendar.current
+        let n = try assertLightenedAlike(weeks: { base in
+            base.days.map { day in
+                var overrides = WeekOverrides(weekStart: self.mondayAnchor())
+                overrides.dayOverrides[cal.startOfDay(for: day.date)] = .lift()
+                return overrides
+            }
+        }) { plan, i in plan.days[i].protected }
+        XCTAssertGreaterThan(n.lightened, 0, "no day set to lift was lightened")
+    }
+
+    /// The taper and the recovery day turn sport days into rest, so a lift
+    /// beside one is built at full volume.
+    func test_liftBesideASportDayARaceReplaced_isBuiltAsItRebuilds() throws {
+        let n = try assertLightenedAlike(weeks: { base in
+            base.days.map { day in
+                var overrides = WeekOverrides(weekStart: self.mondayAnchor())
+                overrides.events = [WeekEvent(date: day.date, title: "Race", kind: .race, intensity: .hard)]
+                return overrides
+            }
+        }) { _, _ in true }
+        XCTAssertGreaterThan(n.days, n.lightened, "every lift was lightened")
+        XCTAssertGreaterThan(n.lightened, 0, "no lift was lightened")
+    }
+
+    func test_liftBesideASportDayThePeakReplaced_isBuiltAsItRebuilds() throws {
+        let n = try assertLightenedAlike(peakOffsets: Array(0...6), seasons: [.eventPrep],
+                                         weeks: { _ in [nil] }) { _, _ in true }
+        XCTAssertGreaterThan(n.days, n.lightened, "every lift was lightened")
+        XCTAssertGreaterThan(n.lightened, 0, "no lift was lightened")
+    }
+
     // MARK: - CNS relocation through generate (user model 2.4)
 
     /// Every two-day "off" pair at 3 to 5 lift days, which is what stacks

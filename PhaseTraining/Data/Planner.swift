@@ -810,14 +810,22 @@ enum Planner {
         var liftIndexBySlot = keptIndexBySlot
         for (slot, index) in zip(unkeptSlots, freeIndices) { liftIndexBySlot[slot] = index }
 
-        // A queued sport day has no slot until the loop below reaches it, so its
-        // dealt kind counts too: the lift before it is built as `rebuildLift`
-        // builds it from the finished week (generator backlog 4.9).
-        let queuedSport = Set(pendingKinds.filter { $0.kind == .sport }.map(\.idx))
+        // A lift defers to the sport days of the finished week, as `rebuildLift`
+        // reads them. The passes in steps 6.5 to 7.5 add and remove sport days
+        // after the lifts are built, so run them first on a draft that holds
+        // only the kinds (generator backlog 4.9, 4.15). The support pattern
+        // stays out: `applySupportPattern` lightens the lifts beside its days.
+        var draft = slots
+        for entry in pendingKinds {
+            draft[entry.idx] = DayPlan(date: entry.date, kind: entry.kind, title: "",
+                                       sport: entry.kind == .sport ? memory.primarySport : nil)
+        }
+        applySecondarySportPromotion(&draft, memory: memory, overrides: overrides,
+                                     today: today, calendar: calendar)
+        applyTaperAndRecovery(&draft, dates: dates, memory: memory, overrides: overrides, calendar: calendar)
+        let finalSport = Set(draft.indices.filter { draft[$0]?.kind == .sport })
         func isNextToSport(_ idx: Int) -> Bool {
-            [idx - 1, idx + 1].contains {
-                queuedSport.contains($0) || (slots.indices.contains($0) && slots[$0]?.kind == .sport)
-            }
+            finalSport.contains(idx - 1) || finalSport.contains(idx + 1)
         }
         for pinned in pinnedLifts {
             let liftIndex = liftIndexBySlot[pinned.idx] ?? 0
@@ -841,7 +849,8 @@ enum Planner {
                 slots[pinned.idx] = day
             } else {
                 slots[pinned.idx] = makeOverrideSlot(date: pinned.date, override: pinned.override, memory: memory, routines: routines, recentlyPicked: recentlyPicked, context: context, strategy: strategy,
-                                                     liftIndex: liftIndex, totalLifts: max(1, totalLifts))
+                                                     liftIndex: liftIndex, totalLifts: max(1, totalLifts),
+                                                     adjacentSportDay: isNextToSport(pinned.idx))
             }
             slots[pinned.idx]?.liftIndex = liftIndex
         }
@@ -885,18 +894,8 @@ enum Planner {
         // buffer passes so they see the stamped support days.
         applySupportPattern(&slots, memory: memory, calendar: calendar)
 
-        // Step 7 — best-practice rules. Each pass mutates only NON-protected slots.
-        if let overrides {
-            applyPreEventTaper(&slots, dates: dates, overrides: overrides, calendar: calendar)
-            applyPostEventRecovery(&slots, dates: dates, overrides: overrides, calendar: calendar)
-            applyPreSportBuffer(&slots, dates: dates, overrides: overrides, calendar: calendar)
-        }
-
-        // Step 7.5 — peak-date taper. If the user is in .eventPrep and their
-        // peakDate lands in this week, apply the same taper as a hard race
-        // event. Without this, .eventPrep was just a label that fell through to
-        // .maintenance with no actual peak/taper behavior.
-        applyPeakDateTaper(&slots, dates: dates, memory: memory, calendar: calendar)
+        // Steps 7 and 7.5 — best-practice rules and the peak-date taper.
+        applyTaperAndRecovery(&slots, dates: dates, memory: memory, overrides: overrides, calendar: calendar)
 
         let days = slots.compactMap { $0 }
         var plan = WeekPlan(
@@ -979,7 +978,8 @@ enum Planner {
         /// Position of this day among the week's pinned lift days, and how many
         /// there are. Threaded so each pinned day generates a different session.
         liftIndex: Int = 0,
-        totalLifts: Int = 1
+        totalLifts: Int = 1,
+        adjacentSportDay: Bool = false
     ) -> DayPlan {
         switch override {
         case .rest:
@@ -1015,6 +1015,7 @@ enum Planner {
                 recentlyPicked: recentlyPicked,
                 context: context,
                 strategy: liftStrategy,
+                adjacentSportDay: adjacentSportDay,
                 date: date
             )
             let reason = focus.map { "You set this day as \($0.label.lowercased())" }
@@ -1202,6 +1203,27 @@ enum Planner {
     // Each pass mutates only NON-protected slots. Protected slots are: events
     // (sport_session, race) and dayOverrides — both express explicit user intent
     // and shouldn't be auto-rewritten.
+
+    /// Steps 7 and 7.5 of the week build, run on the draft kinds and on the
+    /// built week, so both end with the same sport days.
+    private static func applyTaperAndRecovery(
+        _ slots: inout [DayPlan?],
+        dates: [Date],
+        memory: TrainingMemory,
+        overrides: WeekOverrides?,
+        calendar: Calendar
+    ) {
+        if let overrides {
+            applyPreEventTaper(&slots, dates: dates, overrides: overrides, calendar: calendar)
+            applyPostEventRecovery(&slots, dates: dates, overrides: overrides, calendar: calendar)
+            applyPreSportBuffer(&slots, dates: dates, overrides: overrides, calendar: calendar)
+        }
+        // If the user is in .eventPrep and their peakDate lands in this week,
+        // apply the same taper as a hard race event. Without this, .eventPrep
+        // was just a label that fell through to .maintenance with no actual
+        // peak/taper behavior.
+        applyPeakDateTaper(&slots, dates: dates, memory: memory, calendar: calendar)
+    }
 
     /// Pre-event taper for races. Hard race → preceding day = rest, day -2 = mobility.
     /// Moderate race → preceding day = rest only. Light race → no taper.
