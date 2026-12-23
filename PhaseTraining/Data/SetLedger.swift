@@ -57,9 +57,7 @@ struct SetLedger: Equatable {
         var ledger = SetLedger()
         for day in plan.days where day.kind == .lift {
             if let workout = day.generatedWorkout {
-                for row in workout.exercises where isHard(plannedRPE: row.rpe) {
-                    ledger.add(row.sets, of: movement(row.exerciseId))
-                }
+                ledger.add(workout.exercises, movement: movement)
             } else if let routineId = day.routineId {
                 for row in routineRows(routineId) where isHard(plannedRPE: row.rpe) {
                     ledger.add(row.sets ?? 0, of: movement(row.exerciseId))
@@ -67,6 +65,18 @@ struct SetLedger: Equatable {
             }
         }
         return ledger
+    }
+
+    /// Hard sets in `rows`, for days not in a plan yet.
+    static func planned(rows: [GeneratedExercise],
+                        movement: (Int) -> Movement? = Self.movement(id:)) -> SetLedger {
+        var ledger = SetLedger()
+        ledger.add(rows, movement: movement)
+        return ledger
+    }
+
+    private mutating func add(_ rows: [GeneratedExercise], movement: (Int) -> Movement?) {
+        for row in rows where Self.isHard(plannedRPE: row.rpe) { add(row.sets, of: movement(row.exerciseId)) }
     }
 
     /// Hard sets in `sessions`. The caller passes the sessions of one week.
@@ -90,12 +100,15 @@ struct SetLedger: Equatable {
     }
 
     private mutating func add(_ count: Int, of movement: Movement?) {
-        guard count > 0, let movement,
-              movement.modality.map(Self.countedModalities.contains) ?? true else { return }
+        guard count > 0, let movement, Self.isCounted(movement) else { return }
         for (bucket, value) in Self.credit(of: movement) { muscleSets[bucket, default: 0] += value * Double(count) }
         for group in PatternGroup.allCases where !group.patterns.isDisjoint(with: movement.patterns) {
             patternSets[group, default: 0] += count
         }
+    }
+
+    static func isCounted(_ movement: Movement) -> Bool {
+        movement.modality.map(countedModalities.contains) ?? true
     }
 
     /// What one hard set of `movement` adds per bucket: 1 for a primary muscle,

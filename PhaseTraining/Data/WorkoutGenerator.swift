@@ -354,7 +354,11 @@ enum WorkoutGenerator {
 
     /// Sets across `workouts` of exercises carrying any of `patterns`.
     static func patternSets(_ workouts: [GeneratedWorkout], _ patterns: Set<String>) -> Int {
-        workouts.flatMap(\.exercises).filter { $0.exerciseId > 0 }.reduce(0) { total, e in
+        patternSets(workouts.flatMap(\.exercises), patterns)
+    }
+
+    static func patternSets(_ rows: [GeneratedExercise], _ patterns: Set<String>) -> Int {
+        rows.filter { $0.exerciseId > 0 }.reduce(0) { total, e in
             Set(CoachDatabase.shared.patternsForExercise(e.exerciseId)).isDisjoint(with: patterns)
                 ? total : total + e.sets
         }

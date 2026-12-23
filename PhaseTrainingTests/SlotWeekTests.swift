@@ -9,9 +9,10 @@ final class SlotWeekTests: XCTestCase {
     private static let gears: [Set<Equipment>] = [[.fullGym], [.dumbbells], [.bands]]
 
     private func athlete(_ gear: Set<Equipment> = [.fullGym], week: Int = 1, recent: Set<Int> = [],
-                         deloadAfter weekBefore: Set<Int>? = nil, injured: Set<Int> = []) -> AthleteState {
+                         deloadAfter weekBefore: Set<Int>? = nil, injured: Set<Int> = [],
+                         experience: ExperienceLevel = .intermediate) -> AthleteState {
         var state = AthleteState(
-            sportSlug: "general-fitness", variant: .inbounds, experience: .intermediate,
+            sportSlug: "general-fitness", variant: .inbounds, experience: experience,
             season: .offSeason, availableEquipmentSlugs: Equipment.allowedCoachDbSlugs(gear),
             sessionsPerWeek: 3, targetObjectiveDate: nil, weekNumber: week, recentMovementIDs: recent,
             contraindicatedExerciseIDs: injured, flaggedDemands: [],
@@ -36,6 +37,161 @@ final class SlotWeekTests: XCTestCase {
 
     private func loads(_ row: SlotSessionFit.Row, _ bucket: MuscleBucket) -> Bool {
         WorkoutGenerator.primaryMuscleBuckets(exerciseId: id(row)).contains(bucket.rawValue)
+    }
+
+    // MARK: - Weekly balance (item 3.5)
+
+    private func split(_ days: Int, _ focus: TrainingGoal) throws -> [SessionTemplate] {
+        try (0..<days).map { index in
+            let id = try XCTUnwrap(SplitPlan.templateId(daysPerWeek: days, focus: focus, liftIndex: index))
+            return try XCTUnwrap(templates.first { $0.id == id }, id)
+        }
+    }
+
+    private func balanced(_ week: [SessionTemplate], _ state: AthleteState, minutes: Int = 60) throws
+        -> [[SlotSessionFit.Row]] {
+        let outcomes = SlotWeek.build(week.map { .generated($0) }, for: state, minutes: minutes,
+                                      emphasis: .init(week[0].objective), press: .none)
+        return try zip(week, outcomes).map { template, outcome in
+            guard case .built(_, let rows) = outcome else { return try XCTUnwrap(nil, "\(template.id) did not build") }
+            return rows
+        }
+    }
+
+    private func ledger(_ week: [[SlotSessionFit.Row]]) -> SetLedger {
+        SetLedger.planned(rows: week.joined().enumerated().map { index, row in
+            GeneratedExercise(id: "r\(index)", exerciseId: id(row), name: "", isCompound: true, sets: row.sets,
+                              reps: "8", restSeconds: 90, rpe: String(row.rpe))
+        })
+    }
+
+    /// Weeks of 1 to 6 days: inside the scaled ceilings, inside the minutes, and
+    /// no lead slot touched. Main slots give sets in beginner weeks only.
+    func test_balancedWeek_endsInsideTheScaledCeilings() throws {
+        var weeks = 0, trimmed = 0, added = 0, over: [String] = [], under: [String: Int] = [:], mainCuts: [String: Int] = [:]
+        for gear in Self.gears {
+            for experience in ExperienceLevel.allCases {
+                for days in 1...6 {
+                    for focus in [TrainingGoal.strength, .size, .sportPerformance] {
+                        for week in 1...3 {
+                            for minutes in [30, 60, 75] {
+                                let state = athlete(gear, week: week, experience: experience)
+                                let split = try split(days, focus)
+                                let label = "\(gear.map(\.rawValue)) \(experience) \(days)d \(focus) wk\(week) \(minutes)min"
+                                let after = try balanced(split, state, minutes: minutes)
+                                let before = try split.map { try rows($0, state, minutes: minutes) }
+                                weeks += 1
+                                for (old, new) in zip(before, after) {
+                                    XCTAssertLessThanOrEqual(SlotSessionFit.estimatedMinutes(new), Double(minutes), label)
+                                    for row in old {
+                                        let now = new.first { $0.result == row.result }?.sets ?? 0
+                                        switch row.result.slot.tier {
+                                        case .lead: XCTAssertEqual(now, row.sets, label)
+                                        case .main:
+                                            XCTAssertLessThanOrEqual(now, row.sets, label)
+                                            if now < row.sets { mainCuts["\(experience)", default: 0] += row.sets - now }
+                                        case .accessory: break
+                                        }
+                                        if row.result.slot.isRequired { XCTAssertGreaterThanOrEqual(now, 2, label) }
+                                        XCTAssertLessThanOrEqual(now, 4, label)
+                                        trimmed += max(0, row.sets - now)
+                                        added += max(0, now - row.sets)
+                                    }
+                                    XCTAssertTrue(new.allSatisfy { row in old.contains { $0.result == row.result } }, label)
+                                }
+                                let sets = ledger(after)
+                                for bucket in MuscleBucket.allCases {
+                                    let band = WeeklySetBands.band(bucket, .init(split[0].objective),
+                                                                   experience: experience, liftDays: days)
+                                    if sets.sets(bucket) > band.upperBound {
+                                        over.append("\(label) \(bucket.rawValue) \(sets.sets(bucket))/\(band.upperBound)")
+                                    }
+                                    if sets.sets(bucket) < band.lowerBound {
+                                        under["\(days)d \(minutes)min", default: 0] += 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        print("SLOT_WEEK \(weeks) weeks, \(trimmed) sets trimmed, \(added) added, \(over.count) over, under \(under), main cuts \(mainCuts)")
+        over.prefix(40).forEach { print("SLOT_WEEK over \($0)") }
+        XCTAssertEqual(weeks, 3 * 3 * 6 * 3 * 3 * 3)
+        XCTAssertGreaterThan(trimmed, 0)
+        XCTAssertGreaterThan(added, 0)
+        XCTAssertEqual(Set(mainCuts.keys), ["\(ExperienceLevel.beginner)"])
+        XCTAssertTrue(over.isEmpty, "\(over.count) muscle weeks over: \(over.prefix(5))")
+    }
+
+    /// A written day counts toward the week and comes back untouched. Two days
+    /// of written triceps work leave the generated days no room for their own.
+    func test_writtenDays_countAndAreNotEdited() throws {
+        let state = athlete()
+        let upper = try XCTUnwrap(templates.first { $0.id == "complement-upper-push-general" })
+        let pushdown = try XCTUnwrap(CoachDatabase.shared.slotMovements(.triceps)
+            .first { $0.slug == "tricep-pushdown" }).exerciseId
+        func written(_ sets: Int) -> SlotWeek.Day {
+            .written([GeneratedExercise(id: "w", exerciseId: pushdown, name: "", isCompound: false, sets: sets,
+                                        reps: "10", restSeconds: 60, rpe: "8")])
+        }
+        func triceps(_ days: [SlotWeek.Day]) throws -> Int {
+            let outcomes = SlotWeek.build(days, for: state, minutes: 60, emphasis: .general, press: .atLeast(6))
+            XCTAssertEqual(outcomes.dropFirst(), [.written, .written])
+            guard case .built(_, let rows) = outcomes[0] else { return try XCTUnwrap(nil, "did not build") }
+            XCTAssertGreaterThanOrEqual(ledger([rows]).sets(.push), 6)
+            return rows.filter { $0.result.slot.kind == .triceps }.reduce(0) { $0 + $1.sets }
+        }
+        let light = try triceps([.generated(upper), written(1), written(0)])
+        XCTAssertGreaterThanOrEqual(try triceps([.generated(upper), written(0), written(0)]), light)
+        // 8 is the ceiling: 7 written leaves one set for presses worth 4.5.
+        XCTAssertEqual(try triceps([.generated(upper), written(4), written(3)]), 2)
+    }
+
+    /// Too much pressing changes one day's template, only when one is offered.
+    func test_climberWeek_changesTheDayThatCannotBeSettled() throws {
+        let push = try XCTUnwrap(templates.first { $0.id == ComplementFocus.upperPush.templateId })
+        let upper = try XCTUnwrap(templates.first { $0.id == ComplementFocus.upperBody.templateId })
+        let row = try XCTUnwrap(CoachDatabase.shared.slotMovements(.horizontalPull).first).exerciseId
+        let written = SlotWeek.Day.written([GeneratedExercise(
+            id: "w", exerciseId: row, name: "", isCompound: true, sets: 2, reps: "8", restSeconds: 90, rpe: "8")])
+        func served(_ day: SlotWeek.Day) -> String? {
+            guard case .built(let template, _) = SlotWeek.build(
+                [day, written], for: athlete(), minutes: 60, emphasis: .general, press: .matchesPulling)[0]
+            else { return nil }
+            return template.id
+        }
+        XCTAssertEqual(served(.generated(push)), push.id)
+        XCTAssertEqual(served(.generated(push, easing: upper)), upper.id)
+    }
+
+    /// The day's own changes run on the balanced sets: a time chip and a deload
+    /// only take away, and an unchanged day serves them as they are.
+    func test_balancedDay_takesTheDaysChanges() throws {
+        func user(week: Int = 1, after: Set<Int>? = nil) -> AthleteState {
+            athlete([.dumbbells], week: week, deloadAfter: after, experience: .beginner)
+        }
+        let split = try split(4, .strength)
+        let week = try balanced(split, user())
+        var moved = 0
+        for (template, rows) in zip(split, week) {
+            func day(_ state: AthleteState, _ minutes: Int) throws -> [SlotSessionFit.Row] {
+                guard case .built(let out) = SlotSessionDay.build(template, for: state, minutes: minutes, balanced: rows)
+                else { return try XCTUnwrap(nil, template.id) }
+                return out
+            }
+            XCTAssertEqual(try day(user(), 60), rows)
+            if try rows != self.rows(template, user()) { moved += 1 }
+            let short = try day(user(), 30)
+            XCTAssertLessThanOrEqual(SlotSessionFit.estimatedMinutes(short), 30)
+            for row in short {
+                XCTAssertLessThanOrEqual(row.sets, try XCTUnwrap(rows.first { $0.result == row.result }).sets)
+            }
+            let deload = try day(user(week: 4, after: ids(rows)), 60)
+            XCTAssertEqual(deload.map(\.sets), rows.map { max(1, Int((Double($0.sets) * 0.7).rounded())) })
+        }
+        XCTAssertGreaterThan(moved, 0)
     }
 
     // MARK: - Soreness

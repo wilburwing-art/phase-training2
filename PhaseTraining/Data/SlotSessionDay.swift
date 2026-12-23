@@ -20,8 +20,15 @@ enum SlotSessionDay {
 
     /// `athlete` carries the day's recovery and the week's place in the arc.
     /// `minutes` is the day's time chip, or the usual session length.
+    /// `balanced` is this day's rows from `SlotWeek`, already filled and cut to
+    /// the usual length; without it the day is built on its own.
     static func build(_ template: SessionTemplate, for athlete: AthleteState,
-                      minutes: Int, lowEnergy: Bool = false) -> Outcome {
+                      minutes: Int, lowEnergy: Bool = false,
+                      balanced: [SlotSessionFit.Row]? = nil) -> Outcome {
+        if let balanced {
+            return change(SlotSessionFit.fit(balanced, toMinutes: minutes), in: template,
+                          for: athlete, lowEnergy: lowEnergy)
+        }
         var rested = athlete
         rested.blockedBuckets = []
         rested.easedBuckets = []
@@ -29,13 +36,18 @@ enum SlotSessionDay {
         case .failed(let result):
             return .failed(result)
         case .filled(let results):
-            let refilled = refillBlocked(SlotSessionFit.fit(results, toMinutes: minutes),
-                                         in: template, for: athlete)
-            guard case .built(var rows) = refilled else { return refilled }
-            if SlotScore.isDeload(athlete) { cutForDeload(&rows) }
-            ease(&rows, for: athlete, lowEnergy: lowEnergy)
-            return .built(rows)
+            return change(SlotSessionFit.fit(results, toMinutes: minutes), in: template,
+                          for: athlete, lowEnergy: lowEnergy)
         }
+    }
+
+    private static func change(_ rows: [SlotSessionFit.Row], in template: SessionTemplate,
+                               for athlete: AthleteState, lowEnergy: Bool) -> Outcome {
+        let refilled = refillBlocked(rows, in: template, for: athlete)
+        guard case .built(var rows) = refilled else { return refilled }
+        if SlotScore.isDeload(athlete) { cutForDeload(&rows) }
+        ease(&rows, for: athlete, lowEnergy: lowEnergy)
+        return .built(rows)
     }
 
     /// Refills the rows whose prime mover is blocked and leaves the rest. An

@@ -48,6 +48,26 @@ final class WeeklySetBandsTests: XCTestCase {
         }
     }
 
+    /// Owner, 2026-12-22: ceilings grow with lift days past three, floors stay.
+    func test_ceilingsScaleWithLiftDaysPastThree() {
+        let scale: [Int: Double] = [1: 1, 2: 1, 3: 1, 4: 4.0 / 3, 5: 5.0 / 3, 6: 2]
+        for (days, factor) in scale {
+            for emphasis in Bands.Emphasis.allCases {
+                for experience in ExperienceLevel.allCases {
+                    for bucket in MuscleBucket.allCases {
+                        let base = Bands.band(bucket, emphasis, experience: experience)
+                        let band = Bands.band(bucket, emphasis, experience: experience, liftDays: days)
+                        let label = "\(days) days \(emphasis) \(experience) \(bucket)"
+                        XCTAssertEqual(band.lowerBound, base.lowerBound, label)
+                        XCTAssertEqual(band.upperBound, base.upperBound * factor, accuracy: 0.001, label)
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(Bands.band(.shoulders, .size, experience: .intermediate, liftDays: 4), 6...16)
+        XCTAssertEqual(Bands.band(.chest, .size, experience: .beginner, liftDays: 6), 6...22)  // 10.5 rounds to 11
+    }
+
     // MARK: - A plain week of vetted lifts fits every band
 
     func test_upperLowerSizeWeek_fits() throws {

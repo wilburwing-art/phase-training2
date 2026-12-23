@@ -1,0 +1,322 @@
+// SlotWeek.swift: balances a week of generated sessions against the weekly set
+// bands (PLAN-workout-generator.md, hard checks 8 and 9). Nothing serves its
+// output yet.
+//
+// Each generated day is filled and cut to time on its own, then the whole week
+// is counted with the written days beside it. Only set counts move, and only on
+// generated rows: a written day is counted and never edited. The result is the
+// rested week. Soreness, low energy, a time chip and the deload are applied to
+// one day afterwards (`SlotSessionDay.build(balanced:)`).
+
+import Foundation
+
+enum SlotWeek {
+
+    enum Day {
+        /// A day built from a template. The other two are what it changes to
+        /// when moving sets cannot settle a climber's week: `easing` when it
+        /// presses more than it pulls (`ComplementFocus.easingPressing`),
+        /// `pressing` when it presses under half (`addingPressing`). Leave both
+        /// nil in season, when the wall carries the pulling.
+        case generated(SessionTemplate, easing: SessionTemplate? = nil, pressing: SessionTemplate? = nil)
+        /// A day served as written. In a deload week pass its sets before the
+        /// deload cut, so they compare with the generated days' uncut sets.
+        case written([GeneratedExercise])
+
+        fileprivate func changed(toEase: Bool) -> Day? {
+            guard case .generated(_, let easing, let pressing) = self else { return nil }
+            return (toEase ? easing : pressing).map { .generated($0) }
+        }
+    }
+
+    enum Outcome: Equatable {
+        case built(SessionTemplate, [SlotSessionFit.Row])
+        case written
+        /// A required slot nothing could fill. The day adds nothing to the
+        /// week, so balance again with the written day served in its place.
+        case failed(SlotFiller.SlotResult)
+    }
+
+    /// What the week's pressing owes.
+    enum PressRule: Equatable {
+        case none
+        /// At least this many push sets (`SessionMix.weeklyPushFloor`).
+        case atLeast(Int)
+        /// Between half and all of the week's pull sets.
+        case matchesPulling
+
+        /// The rule a sport's week is held to today: a push floor for sports
+        /// that load the legs, the pull balance for climbers with something to
+        /// pull on.
+        init(family: SessionMix.Family, liftDays: Int, equipment: Set<String>) {
+            guard liftDays > 1 else { self = .none; return }
+            guard family == .upperDominant else { self = .atLeast(SessionMix.weeklyPushFloor); return }
+            let canPull = equipment.isEmpty || !equipment.isDisjoint(with: SportSeasonGenerator.loadingEquipment)
+            self = canPull ? .matchesPulling : .none
+        }
+
+        /// Sets the week is away from the rule, 0 when it holds.
+        func shortfall(push: Int, pull: Int) -> Int {
+            switch self {
+            case .none:               return 0
+            case .atLeast(let floor): return max(0, floor - push)
+            case .matchesPulling:     return pull > 0 ? max(0, push - pull, (pull + 1) / 2 - push) : 0
+            }
+        }
+    }
+
+    /// The most sets balancing gives a slot, unless its template asks for more.
+    static func setCeiling(_ slot: SessionTemplate.Slot) -> Int {
+        max(slot.sets, slot.tier == .accessory ? 4 : 5)
+    }
+
+    /// `days` in lift index order. `minutes` is the usual session length.
+    static func build(_ days: [Day], for athlete: AthleteState, minutes: Int,
+                      emphasis: WeeklySetBands.Emphasis, press: PressRule) -> [Outcome] {
+        var rested = athlete
+        rested.blockedBuckets = []
+        rested.easedBuckets = []
+        var days = days
+        while true {
+            var week = Week(days.map { fill($0, for: rested, minutes: minutes) }, written: days,
+                            minutes: minutes, press: press,
+                            bands: Dictionary(uniqueKeysWithValues: MuscleBucket.allCases.map {
+                                ($0, WeeklySetBands.band($0, emphasis, experience: athlete.experience,
+                                                         liftDays: days.count))
+                            }))
+            week.settlePressing()
+            // One day changes at a time, and a changed day has no change left.
+            if press == .matchesPulling, week.shortfall > 0 {
+                let toEase = week.push > week.pull
+                if let index = days.firstIndex(where: { $0.changed(toEase: toEase) != nil }),
+                   let day = days[index].changed(toEase: toEase) {
+                    days[index] = day
+                    continue
+                }
+            }
+            week.trimToCeilings()
+            week.topUpToFloors()
+            return week.outcomes
+        }
+    }
+
+    private static func fill(_ day: Day, for athlete: AthleteState, minutes: Int) -> Outcome {
+        guard case .generated(let template, _, _) = day else { return .written }
+        switch SlotFiller.fill(template, for: athlete) {
+        case .failed(let result):  return .failed(result)
+        case .filled(let results): return .built(template, SlotSessionFit.fit(results, toMinutes: minutes))
+        }
+    }
+
+    // MARK: - The week being balanced
+
+    /// One generated row and what each of its sets adds to the week.
+    private struct Item {
+        let day: Int, slot: SessionTemplate.Slot
+        let credit: [MuscleBucket: Double]
+        let isPush: Bool, isPull: Bool
+        var sets: Int
+    }
+
+    private struct Move {
+        let item: Int, by: Int
+    }
+
+    private struct Week {
+        private let start: [Outcome]
+        private let minutes: Int
+        private let press: PressRule
+        private let bands: [MuscleBucket: ClosedRange<Double>]
+        private var items: [Item] = []
+        private var muscles: [MuscleBucket: Double]
+        /// Muscles the written days alone take past the ceiling.
+        private let outOfReach: Set<MuscleBucket>
+        private(set) var push: Int
+        private(set) var pull: Int
+
+        init(_ outcomes: [Outcome], written days: [Day], minutes: Int, press: PressRule,
+             bands: [MuscleBucket: ClosedRange<Double>]) {
+            (start, self.minutes, self.press, self.bands) = (outcomes, minutes, press, bands)
+            let written = days.flatMap { day -> [GeneratedExercise] in
+                if case .written(let rows) = day { return rows } else { return [] }
+            }
+            let writtenSets = SetLedger.planned(rows: written)
+            muscles = writtenSets.muscleSets
+            outOfReach = Set(MuscleBucket.allCases.filter {
+                writtenSets.sets($0) > (bands[$0]?.upperBound ?? .infinity)
+            })
+            push = WorkoutGenerator.patternSets(written, SetLedger.PatternGroup.push.patterns)
+            pull = WorkoutGenerator.patternSets(written, SetLedger.PatternGroup.pull.patterns)
+            for (day, outcome) in outcomes.enumerated() {
+                guard case .built(_, let rows) = outcome else { continue }
+                for row in rows {
+                    guard let id = row.result.movement?.exerciseId,
+                          let movement = SetLedger.movement(id: id) else { continue }
+                    let isHard = row.rpe >= SetLedger.minimumRPE && SetLedger.isCounted(movement)
+                    items.append(Item(
+                        day: day, slot: row.result.slot,
+                        credit: isHard ? SetLedger.credit(of: movement) : [:],
+                        isPush: !movement.patterns.isDisjoint(with: SetLedger.PatternGroup.push.patterns),
+                        isPull: !movement.patterns.isDisjoint(with: SetLedger.PatternGroup.pull.patterns),
+                        sets: 0))
+                    apply(Move(item: items.count - 1, by: row.sets))
+                }
+            }
+        }
+
+        /// The days with the balanced sets. A row balanced to nothing is gone.
+        var outcomes: [Outcome] {
+            start.enumerated().map { day, outcome in
+                guard case .built(let template, let rows) = outcome else { return outcome }
+                return .built(template, rows.compactMap { row in
+                    let position = row.result.slot.position
+                    guard let item = items.first(where: { $0.day == day && $0.slot.position == position })
+                    else { return row }
+                    guard item.sets > 0 else { return nil }
+                    var row = row
+                    row.sets = item.sets
+                    return row
+                })
+            }
+        }
+
+        private mutating func apply(_ move: Move) {
+            items[move.item].sets += move.by
+            let item = items[move.item]
+            for (bucket, value) in item.credit { muscles[bucket, default: 0] += value * Double(move.by) }
+            if item.isPush { push += move.by }
+            if item.isPull { pull += move.by }
+        }
+
+        // MARK: Limits
+
+        private func sets(_ bucket: MuscleBucket) -> Double { muscles[bucket] ?? 0 }
+
+        private func after(_ move: Move, _ bucket: MuscleBucket) -> Double {
+            sets(bucket) + (items[move.item].credit[bucket] ?? 0) * Double(move.by)
+        }
+
+        var shortfall: Int { press.shortfall(push: push, pull: pull) }
+
+        private func shortfall(after move: Move) -> Int {
+            let item = items[move.item]
+            return press.shortfall(push: push + (item.isPush ? move.by : 0), pull: pull + (item.isPull ? move.by : 0))
+        }
+
+        private func breaksAFloor(_ move: Move) -> Bool {
+            items[move.item].credit.keys.contains {
+                let floor = bands[$0]?.lowerBound ?? 0
+                return after(move, $0) < floor && sets($0) >= floor
+            }
+        }
+
+        /// One more set fits the slot, the day's minutes and every ceiling.
+        private func canAdd(_ index: Int) -> Bool {
+            let item = items[index]
+            guard item.sets > 0, item.sets < SlotWeek.setCeiling(item.slot) else { return false }
+            let seconds = items.filter { $0.day == item.day }
+                .reduce(item.slot.estimatedSeconds(sets: 1)) { $0 + $1.slot.estimatedSeconds(sets: $1.sets) }
+            return seconds <= minutes * 60 && item.credit.keys.allSatisfy {
+                after(Move(item: index, by: 1), $0) <= (bands[$0]?.upperBound ?? .infinity)
+            }
+        }
+
+        // MARK: Steps
+
+        /// Moves press and pull sets until the press rule holds or no move
+        /// helps, on accessory slots first, then main, then the lead. An
+        /// optional press is dropped only when no single set helps.
+        mutating func settlePressing() {
+            while shortfall > 0 {
+                let tooMuch = press == .matchesPulling && push > pull
+                let moves = items.indices.flatMap { index -> [Move] in
+                    var out: [Move] = []
+                    let item = items[index]
+                    if item.sets > SlotSessionFit.setFloor {
+                        out.append(Move(item: index, by: -1))
+                    } else if tooMuch, item.sets > 0, !item.slot.isRequired {
+                        out.append(Move(item: index, by: -item.sets))
+                    }
+                    if canAdd(index) { out.append(Move(item: index, by: 1)) }
+                    return out
+                }.filter { shortfall(after: $0) < shortfall }
+                // Accessory slots first; within a tier, cut when the week
+                // presses too much and add when it presses too little. Then
+                // the slot furthest from its template the other way.
+                func rank(_ move: Move) -> [Int] {
+                    let item = items[move.item]
+                    return [abs(move.by) == 1 ? 0 : 1, tierRank(item.slot.tier), (move.by < 0) == tooMuch ? 0 : 1,
+                            breaksAFloor(move) ? 1 : 0, move.by * item.sets, -move.item]
+                }
+                guard let best = moves.min(by: { rank($0).lexicographicallyPrecedes(rank($1)) }) else { return }
+                apply(best)
+            }
+        }
+
+        private func tierRank(_ tier: SlotTier) -> Int {
+            switch tier {
+            case .accessory: return 0
+            case .main:      return 1
+            case .lead:      return 2
+            }
+        }
+
+        /// Takes sets off accessory slots until no muscle is over its ceiling:
+        /// first down to the set floor, then by dropping an optional slot whose
+        /// prime mover is the muscle over. Only then does a main slot give sets,
+        /// or go if it is optional: a beginner's presses alone can pass the
+        /// triceps ceiling. The lead keeps its sets.
+        ///
+        /// Where the written days alone are over, no cut can bring the week
+        /// inside, so accessory slots go to the set floor and no further.
+        mutating func trimToCeilings() {
+            var stuck: Set<MuscleBucket> = []
+            func excess(_ bucket: MuscleBucket) -> Double { sets(bucket) - (bands[bucket]?.upperBound ?? .infinity) }
+            while let bucket = MuscleBucket.allCases.filter({ !stuck.contains($0) && excess($0) > 0 })
+                .max(by: { excess($0) < excess($1) }) {
+                let moves = items.indices.compactMap { index -> Move? in
+                    let item = items[index]
+                    guard item.slot.tier != .lead, let credit = item.credit[bucket], item.sets > 0 else { return nil }
+                    let isAccessory = item.slot.tier == .accessory
+                    if outOfReach.contains(bucket), !isAccessory { return nil }
+                    if item.sets > SlotSessionFit.setFloor { return Move(item: index, by: -1) }
+                    if outOfReach.contains(bucket) || item.slot.isRequired || (isAccessory && credit < 1) { return nil }
+                    return Move(item: index, by: -item.sets)
+                }.filter { shortfall(after: $0) <= shortfall }
+                func rank(_ move: Move) -> [Int] {
+                    let item = items[move.item]
+                    return [tierRank(item.slot.tier), move.by == -1 ? 0 : 1, breaksAFloor(move) ? 1 : 0,
+                            (item.credit[bucket] ?? 0) == 1 ? 0 : 1, -item.sets, -move.item]
+                }
+                if let best = moves.min(by: { rank($0).lexicographicallyPrecedes(rank($1)) }) {
+                    apply(best)
+                } else {
+                    stuck.insert(bucket)
+                }
+            }
+        }
+
+        /// Adds sets to the accessory slots of a muscle under its floor while
+        /// the day has the minutes and no ceiling is passed.
+        mutating func topUpToFloors() {
+            var stuck: Set<MuscleBucket> = []
+            func missing(_ bucket: MuscleBucket) -> Double { (bands[bucket]?.lowerBound ?? 0) - sets(bucket) }
+            while let bucket = MuscleBucket.allCases.filter({ !stuck.contains($0) && missing($0) > 0 })
+                .max(by: { missing($0) < missing($1) }) {
+                let moves = items.indices
+                    .filter { items[$0].slot.tier == .accessory && items[$0].credit[bucket] != nil && canAdd($0) }
+                    .map { Move(item: $0, by: 1) }
+                    .filter { shortfall(after: $0) <= shortfall }
+                func rank(_ move: Move) -> [Int] {
+                    let item = items[move.item]
+                    return [(item.credit[bucket] ?? 0) == 1 ? 0 : 1, item.sets, move.item]
+                }
+                if let best = moves.min(by: { rank($0).lexicographicallyPrecedes(rank($1)) }) {
+                    apply(best)
+                } else {
+                    stuck.insert(bucket)
+                }
+            }
+        }
+    }
+}

@@ -150,20 +150,12 @@ final class SessionTemplateTests: XCTestCase {
         return total
     }
 
-    private func emphasis(_ objective: TemplateObjective) -> WeeklySetBands.Emphasis {
-        switch objective {
-        case .strength: return .strength
-        case .size:     return .size
-        case .general:  return .general
-        }
-    }
-
     /// Three full body days at 60 minutes sit inside every 1.6 band.
     func test_threeDaySplit_isInsideTheBandsAtSixtyMinutes() throws {
         for objective in TemplateObjective.allCases {
             let week = try weeklySets(days: 3, objective)
             for bucket in MuscleBucket.allCases {
-                let band = WeeklySetBands.band(bucket, emphasis(objective), experience: .intermediate)
+                let band = WeeklySetBands.band(bucket, .init(objective), experience: .intermediate)
                 let sets = week[bucket] ?? 0
                 XCTAssertTrue(band.contains(sets),
                               "3 days \(objective.rawValue) \(bucket.rawValue): \(sets) outside \(band)")
@@ -171,16 +163,16 @@ final class SessionTemplateTests: XCTestCase {
         }
     }
 
-    /// Every split reaches every floor at 60 minutes. Ceilings for 4 to 6 days
-    /// are not checked here: those weeks pass them with required slots alone
-    /// (Phase 0, weekly ceilings past three lift days). The excess prints.
+    /// Every split reaches every floor at 60 minutes. The templates can still
+    /// pass a scaled ceiling, which prints here; `SlotWeek` trims it
+    /// (`SlotWeekTests`).
     func test_everySplit_reachesTheFloorsAtSixtyMinutes() throws {
         for days in Self.splits.keys.sorted() {
             for objective in TemplateObjective.allCases {
                 let week = try weeklySets(days: days, objective)
                 var over: [String] = []
                 for bucket in MuscleBucket.allCases {
-                    let band = WeeklySetBands.band(bucket, emphasis(objective), experience: .intermediate)
+                    let band = WeeklySetBands.band(bucket, .init(objective), experience: .intermediate, liftDays: days)
                     let sets = week[bucket] ?? 0
                     XCTAssertGreaterThanOrEqual(sets, band.lowerBound,
                                                 "\(days) days \(objective.rawValue) \(bucket.rawValue) under its floor")

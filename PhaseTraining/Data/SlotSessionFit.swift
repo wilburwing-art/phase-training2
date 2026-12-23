@@ -34,6 +34,16 @@ enum SlotSessionFit {
         }
     }
 
+    /// The same cut on rows whose sets the week has already balanced
+    /// (`SlotWeek`), for a day shorter than usual.
+    static func fit(_ rows: [Row], toMinutes minutes: Int) -> [Row] {
+        let balanced = Dictionary(uniqueKeysWithValues: rows.map { ($0.result.slot.position, $0.sets) })
+        let sets = setsByPosition(rows.map(\.result.slot), startingAt: balanced, toMinutes: minutes)
+        return rows.compactMap { row in
+            sets[row.result.slot.position].map { Row(result: row.result, sets: $0, rpe: row.rpe) }
+        }
+    }
+
     /// Working minutes, warm-ups not counted, as for written routines.
     static func estimatedMinutes(_ rows: [Row]) -> Double {
         Double(rows.reduce(0) { $0 + $1.result.slot.estimatedSeconds(sets: $1.sets) }) / 60
@@ -46,9 +56,11 @@ enum SlotSessionFit {
     ///
     /// The order of cuts does not depend on `minutes`, which only decides how
     /// far along it to go. So a shorter session is always part of a longer one.
-    static func setsByPosition(_ slots: [SessionTemplate.Slot], toMinutes minutes: Int) -> [Int: Int] {
+    /// `startingAt` holds balanced sets, the template's by default.
+    static func setsByPosition(_ slots: [SessionTemplate.Slot], startingAt balanced: [Int: Int] = [:],
+                               toMinutes minutes: Int) -> [Int: Int] {
         var kept = slots
-        var sets = Dictionary(uniqueKeysWithValues: slots.map { ($0.position, $0.sets) })
+        var sets = Dictionary(uniqueKeysWithValues: slots.map { ($0.position, balanced[$0.position] ?? $0.sets) })
         func isOver() -> Bool {
             kept.reduce(0) { $0 + $1.estimatedSeconds(sets: sets[$1.position] ?? 0) } > minutes * 60
         }

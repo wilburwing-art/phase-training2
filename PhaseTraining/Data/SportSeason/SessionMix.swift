@@ -196,6 +196,23 @@ enum ComplementFocus: String, CaseIterable, Equatable {
         }
     }
 
+    /// The focus a generated complement day changes to when a climber's week
+    /// still presses more than it pulls. The day whose legs share it with one
+    /// press drops the press: its written days have no upper-body day to pull on.
+    var easingPressing: ComplementFocus? {
+        self == .legsPush ? .legsCore : withPulling
+    }
+
+    /// The focus it changes to when the week still presses under half of what
+    /// it pulls. One press slot cannot answer a short week of written pulling.
+    var addingPressing: ComplementFocus? {
+        switch self {
+        case .legs, .legsCore: return .legsPush
+        case .legsPush:        return .pushCore
+        default:               return nil
+        }
+    }
+
     var workoutFocus: WorkoutFocus {
         switch self {
         case .upperBody, .coreArms, .backCore: return .upper

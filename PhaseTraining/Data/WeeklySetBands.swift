@@ -21,6 +21,8 @@
 // - General, core, forearms and the experience scale are starting values with
 //   no source of their own. Forearms have no floor because no session slot
 //   trains them directly.
+// - Ceilings scale with lift days past three (owner, 2026-12-22), so a 4- to
+//   6-day week can fill the minutes asked for. Floors do not.
 
 import Foundation
 
@@ -32,11 +34,18 @@ enum WeeklySetBands {
 
     static func band(_ bucket: MuscleBucket,
                      _ emphasis: Emphasis,
-                     experience: ExperienceLevel) -> ClosedRange<Double> {
+                     experience: ExperienceLevel,
+                     liftDays: Int = 3) -> ClosedRange<Double> {
         let base = intermediate(bucket, emphasis)
         let scale = scale(for: experience)
-        return (Double(base.lowerBound) * scale).rounded()...(Double(base.upperBound) * scale).rounded()
+        let floor = (Double(base.lowerBound) * scale).rounded()
+        let ceiling = (Double(base.upperBound) * scale).rounded()
+        return floor...(ceiling * Double(countedDays(liftDays)) / 3)
     }
+
+    /// Ceilings scale by these over 3. No split has more than six days, so a
+    /// seventh adds nothing.
+    private static func countedDays(_ liftDays: Int) -> Int { min(6, max(3, liftDays)) }
 
     /// Applied to both ends, then rounded to a whole set.
     private static func scale(for experience: ExperienceLevel) -> Double {
@@ -75,6 +84,17 @@ enum WeeklySetBands {
 
         case (.forearms, .strength), (.forearms, .general): return 0...8
         case (.core, _):                                    return 4...12
+        }
+    }
+}
+
+extension WeeklySetBands.Emphasis {
+    /// The bands a template's week is held to.
+    init(_ objective: TemplateObjective) {
+        switch objective {
+        case .strength: self = .strength
+        case .size:     self = .size
+        case .general:  self = .general
         }
     }
 }

@@ -652,6 +652,110 @@ final class GeneratorWeekInvariantTests: XCTestCase {
         XCTAssertTrue(bad.isEmpty, "\(bad.count) of \(checked) weeks outside 1:2 to 1:1, first: \(bad.prefix(3))")
     }
 
+    // MARK: - 7. The same two rules on the slot path (workout generator 3.5)
+
+    /// One sport's cells, without building the rest of the grid when a test
+    /// runs on its own.
+    private func weeks(of sport: String) -> [Week] {
+        if let all = Self.cache { return all.filter { $0.cell.sport == sport } }
+        let routines = CoachDatabase.shared.listRoutines()
+        return Self.weekGrid.filter { $0.sport == sport }.map { plan($0, routines: routines) }
+    }
+
+    private struct SlotSportWeek { var push = 0, pull = 0, liftDays = 0, over: [String] = [], changed = false }
+
+    /// `w` with its complement days built from templates and balanced around
+    /// the sport days it already has. Nil when it has no complement day, or
+    /// one that a template cannot fill (it serves a written routine).
+    private func slotWeek(_ w: Week) throws -> SlotSportWeek? {
+        let m = memory(w.cell)
+        let family = SessionMix.family(forSport: w.cell.sport)
+        let lifts = w.plan.days.filter { $0.kind == .lift }.sorted { ($0.liftIndex ?? 0) < ($1.liftIndex ?? 0) }
+        let athlete = AthleteState.from(m)
+        let inSeason = w.cell.season == .inSeason || w.cell.season == .maintenance
+        func template(_ focus: ComplementFocus) throws -> SessionTemplate {
+            try XCTUnwrap(CoachDatabase.shared.sessionTemplate(id: focus.templateId))
+        }
+        let days = try lifts.enumerated().map { index, day -> SlotWeek.Day in
+            guard case .complement(let slot) = SessionMix.role(
+                liftIndex: day.liftIndex ?? index, totalLifts: lifts.count, phase: w.cell.season, family: family)
+            else { return .written(day.generatedWorkout?.exercises ?? []) }
+            return .generated(try template(slot.focus),
+                              easing: inSeason ? nil : try slot.focus.easingPressing.map(template),
+                              pressing: inSeason ? nil : try slot.focus.addingPressing.map(template))
+        }
+        guard days.contains(where: { if case .generated = $0 { return true } else { return false } }) else { return nil }
+        let outcomes = SlotWeek.build(
+            days, for: athlete, minutes: w.cell.minutes, emphasis: .general,
+            press: .init(family: family, liftDays: lifts.count, equipment: athlete.availableEquipmentSlugs))
+        var out = SlotSportWeek(liftDays: lifts.count)
+        var rows: [GeneratedExercise] = []
+        for (day, outcome) in zip(days, outcomes) {
+            switch (day, outcome) {
+            case (.written(let written), .written): rows += written
+            case (.generated(let asked, _, _), .built(let used, let built)):
+                if used.id != asked.id { out.changed = true }
+                XCTAssertLessThanOrEqual(SlotSessionFit.estimatedMinutes(built), Double(w.cell.minutes), "\(w.cell)")
+                rows += built.map {
+                    GeneratedExercise(id: "", exerciseId: $0.result.movement?.exerciseId ?? 0, name: "",
+                                      isCompound: true, sets: $0.sets, reps: "8", restSeconds: 90, rpe: String($0.rpe))
+                }
+            case (_, .failed): return nil
+            default: XCTFail("[\(w.cell)] a day changed its kind")
+            }
+        }
+        out.push = WorkoutGenerator.patternSets(rows, SetLedger.PatternGroup.push.patterns)
+        out.pull = WorkoutGenerator.patternSets(rows, SetLedger.PatternGroup.pull.patterns)
+        let sets = SetLedger.planned(rows: rows)
+        let written = SetLedger.planned(rows: days.flatMap { day -> [GeneratedExercise] in
+            if case .written(let rows) = day { return rows } else { return [] }
+        })
+        let generated = SetLedger.planned(rows: rows.filter { $0.id.isEmpty })
+        for bucket in MuscleBucket.allCases {
+            let ceiling = WeeklySetBands.band(bucket, .general, experience: w.cell.exp, liftDays: lifts.count).upperBound
+            if generated.sets(bucket) > ceiling { out.over.append("generated alone \(bucket.rawValue)") }
+            if sets.sets(bucket) > ceiling {
+                out.over.append("\(bucket.rawValue)\(written.sets(bucket) > ceiling ? " (written alone)" : "")")
+            }
+        }
+        return out
+    }
+
+    private func report(_ name: String, _ over: [String: Int], checked: Int, skipped: Int, changed: Int) {
+        print("SLOT_SPORT \(name): \(checked) weeks, \(skipped) skipped, \(changed) with a changed template, "
+            + "muscle weeks over \(over.sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" })")
+    }
+
+    func test_slotPath_skiWeeksKeepThePushFloor() throws {
+        var checked = 0, skipped = 0, bad: [String] = [], over: [String: Int] = [:]
+        for w in weeks(of: "alpine-skiing") where w.cell.equipName != "bw" {
+            guard let week = try slotWeek(w), week.liftDays >= 2 else { skipped += 1; continue }
+            checked += 1
+            week.over.forEach { over[$0, default: 0] += 1 }
+            if week.push < SessionMix.weeklyPushFloor { bad.append("[\(w.cell)] push \(week.push)") }
+        }
+        report("ski", over, checked: checked, skipped: skipped, changed: 0)
+        XCTAssertGreaterThan(checked, 200, "only \(checked) ski weeks checked")
+        XCTAssertTrue(bad.isEmpty, "\(bad.count) of \(checked) ski weeks under the push floor, first: \(bad.prefix(5))")
+    }
+
+    /// The same scope as `test_climbingPushPullRatioIsBalanced`.
+    func test_slotPath_climbingPushPullRatioIsBalanced() throws {
+        var checked = 0, skipped = 0, changed = 0, bad: [String] = [], over: [String: Int] = [:]
+        for w in weeks(of: "climbing") where w.cell.equipName != "bw"
+            && w.cell.season != .inSeason && w.cell.season != .maintenance {
+            guard let week = try slotWeek(w), week.liftDays >= 3, week.pull > 0 else { skipped += 1; continue }
+            checked += 1
+            if week.changed { changed += 1 }
+            week.over.forEach { over[$0, default: 0] += 1 }
+            let r = Double(week.push) / Double(week.pull)
+            if r < 0.5 || r > 1 { bad.append("[\(w.cell)] push \(week.push) : pull \(week.pull)") }
+        }
+        report("climbing", over, checked: checked, skipped: skipped, changed: changed)
+        XCTAssertGreaterThan(checked, 180, "only \(checked) climbing weeks checked")
+        XCTAssertTrue(bad.isEmpty, "\(bad.count) of \(checked) weeks outside 1:2 to 1:1, first: \(bad.prefix(20))")
+    }
+
     // MARK: - Custom exercises stay out of generated weeks
 
     /// Custom exercises live in user.db and surface only through the picker
