@@ -115,7 +115,7 @@ private struct Facts {
     /// Optional rows are held to the vetted lists too.
     private func requiredSlots() -> [String] {
         var out = session.template.requiredSlots
-            .filter { slot in !session.rows.contains { $0.position == slot.position } }
+            .filter { slot in !session.rows.contains { $0.position == slot.position } && !isRuledOut(slot) }
             .map { "slot \($0.position) \($0.kind.rawValue) is empty" }
         var seen: Set<Int> = []
         for row in session.rows {
@@ -130,6 +130,28 @@ private struct Facts {
             }
         }
         return out
+    }
+
+    /// The fewest movements a session shows with a required slot empty.
+    private static let fewestMovements = 3
+
+    /// The slot may be empty: every movement the athlete could still do there
+    /// is contraindicated, and there is one. Soreness is no excuse.
+    private func isRuledOut(_ slot: SessionTemplate.Slot) -> Bool {
+        guard session.rows.count >= Self.fewestMovements else { return false }
+        let kinds = Set([slot.kind] + slot.fallbackKinds + CoachDatabase.shared.slotFallbacks(slot.kind))
+        let listed = CoachDatabase.shared.slotMovements().filter { kinds.contains($0.kind) }
+        let required = CoachDatabase.shared.requiredEquipmentSlugs(forExerciseIds: Set(listed.map(\.exerciseId)))
+        let shown = Set(session.rows.map(\.exerciseId))
+        let doable = listed.filter { movement in
+            let title = (CoachDatabase.shared.exercise(id: movement.exerciseId)?.name ?? "").lowercased()
+            return !shown.contains(movement.exerciseId)
+                && movement.minExperience.seasonRank <= athlete.experience.seasonRank
+                && !athlete.dislikedNameKeywords.contains { title.contains($0.lowercased()) }
+                && (athlete.availableEquipmentSlugs.isEmpty
+                    || (required[movement.exerciseId] ?? []).isSubset(of: athlete.availableEquipmentSlugs))
+        }
+        return !doable.isEmpty && doable.allSatisfy { athlete.contraindicatedExerciseIDs.contains($0.exerciseId) }
     }
 
     // MARK: - 2. Repeats

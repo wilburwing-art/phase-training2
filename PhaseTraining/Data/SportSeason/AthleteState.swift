@@ -142,7 +142,7 @@ struct AthleteState: Equatable {
 
     /// Exercise ids contraindicated by the athlete's injuries (already resolved
     /// by `DemographicProfile`) — subtracted from every pool.
-    let contraindicatedExerciseIDs: Set<Int>
+    var contraindicatedExerciseIDs: Set<Int>
     /// Demands a flagged injury zeroes; their weight is redistributed to
     /// antagonist/prehab (SPEC §5 `applyInjuryRedistribution`). Empty for
     /// skiing M1 (mechanism encoded; the finger-injury case is M3/climbing).

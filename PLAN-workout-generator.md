@@ -88,7 +88,8 @@ workout.
 
 ## Hard checks (`SessionValidator`)
 
-1. Every required slot is filled by a movement vetted for that slot kind.
+1. Every required slot is filled by a movement vetted for that slot kind. One
+   an injury empties may stay empty while three movements remain.
 2. No repeated exercise, and no two heavy hinges or two heavy squats.
 3. Order: power, lead compound, secondary compound, isolation, core.
 4. No contraindicated, disliked, unowned-equipment or too-advanced movement.
@@ -99,7 +100,9 @@ workout.
    days / 3 past three lift days (owner, 2026-12-22).
 9. Weekly push to pull balance kept, with the existing climber and push
    floor rules. Where a climber's written days alone press more than they
-   pull, a generated day fails only if it presses more than it pulls too.
+   pull, a generated day fails only if it presses more than it pulls too. A
+   week whose press slots an injury empties is balanced toward the rule and
+   not failed on it.
 
 A weekly muscle total under its band is reported and topped up where time
 allows. It does not block: a 30-minute, two-day user cannot reach every band.

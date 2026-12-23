@@ -86,8 +86,6 @@ final class SlotSweepTests: XCTestCase {
         var failures: [String: [String]] = [:]
         /// Cells with a full kit and more than 5% of their days written.
         var over: [(cell: Cell, share: Share)] = []
-        /// The same, where the injury empties a slot (`emptiesASlot`).
-        var unfillable: [String: Int] = [:]
 
         var generated: Int { shares.values.reduce(0) { $0 + $1.generated } }
     }
@@ -146,37 +144,19 @@ final class SlotSweepTests: XCTestCase {
         tally.shares[key, default: Share()].generated += share.generated
         tally.shares[key, default: Share()].written += share.written
         guard Self.kits[cell.kit].counts, share.percent > 5 else { return }
-        if let injury = cell.injury, Self.emptiesASlot(injury) {
-            tally.unfillable[injury, default: 0] += 1
-        } else {
-            tally.over.append((cell, share))
-        }
+        tally.over.append((cell, share))
     }
 
-    /// The injury leaves some template short: its required slots cannot each
-    /// take a movement of their own, whatever the equipment and level. Only a
-    /// written day can be served there.
-    private static func emptiesASlot(_ injury: String) -> Bool {
-        if let known = emptied[injury] { return known }
-        var memory = TrainingMemory()
-        memory.userInjuries = [UserInjury(slug: injury)]
-        let excluded = DemographicProfile.from(memory).excludedExerciseIds
-        let db = CoachDatabase.shared
-        func fills(_ slots: ArraySlice<Set<Int>>, _ used: Set<Int> = []) -> Bool {
-            guard let next = slots.first else { return true }
-            // No slot can need more spare movements than there are slots.
-            return next.subtracting(used).sorted().prefix(slots.count + used.count)
-                .contains { fills(slots.dropFirst(), used.union([$0])) }
+    /// An injury rules out every horizontal press the kit allows. The other
+    /// press slots fall back to those, so the week owes no press balance.
+    private func cannotPress(_ profile: DemographicProfile) -> Bool {
+        let presses = Set(CoachDatabase.shared.slotMovements(.horizontalPush).map(\.exerciseId))
+        let required = CoachDatabase.shared.requiredEquipmentSlugs(forExerciseIds: presses)
+        let owned = presses.filter {
+            profile.allowedEquipmentSlugs.isEmpty || (required[$0] ?? []).isSubset(of: profile.allowedEquipmentSlugs)
         }
-        let empties = db.sessionTemplates().contains { template in
-            !fills(template.requiredSlots.map { slot in
-                Set(SlotFiller.kindsToTry(slot).flatMap(db.slotMovements).map(\.exerciseId)).subtracting(excluded)
-            }.sorted { $0.count < $1.count }[...])
-        }
-        emptied[injury] = empties
-        return empties
+        return !owned.isEmpty && owned.isSubset(of: profile.excludedExerciseIds)
     }
-    private static var emptied: [String: Bool] = [:]
 
     /// The hard checks a served session fails, read off what the user is shown.
     private func problems(_ index: Int, in week: [GeneratedWorkout], _ memory: TrainingMemory,
@@ -193,7 +173,7 @@ final class SlotSweepTests: XCTestCase {
         // The wall carries a climber's pulling in season. A deload's cut sets
         // say nothing about the balance, which is judged before the cut.
         let wall = family == .upperDominant && [.inSeason, .maintenance].contains(memory.seasonForPlanner)
-        let press: SlotWeek.PressRule = !hasSport || wall || isDeload ? .none
+        let press: SlotWeek.PressRule = !hasSport || wall || isDeload || cannotPress(profile) ? .none
             : .init(family: family, liftDays: week.count, equipment: profile.allowedEquipmentSlugs)
         let others = week.enumerated().filter { $0.offset != index }.map { _, other -> SessionValidator.Week.Day in
             guard isGenerated(other), let template = self.template(of: other) else { return .written(other.exercises) }
@@ -250,9 +230,6 @@ final class SlotSweepTests: XCTestCase {
         }
         print("SLOT_SWEEP \(name) over 5%: \(tally.over.count) cells")
         tally.over.forEach { print("SLOT_SWEEP \(name) over \($0.cell.label): \($0.share.written) of \($0.share.generated + $0.share.written)") }
-        tally.unfillable.sorted { $0.key < $1.key }.forEach {
-            print("SLOT_SWEEP \(name) too few movements left, \($0.key): \($0.value) cells")
-        }
 
         XCTAssertGreaterThan(tally.cells, 0, "the grid was not covered")
         XCTAssertEqual(tally.cells + tally.unserved, asked)
@@ -309,14 +286,6 @@ final class SlotSweepTests: XCTestCase {
             }
         }
         return out
-    }
-
-    /// The injuries the 5% limit does not hold: a pec strain rules out every
-    /// horizontal press, and biceps tendinopathy leaves one pull for days with
-    /// two. One more here means the catalog lost movements for a slot.
-    func test_injuriesThatEmptyASlot() {
-        XCTAssertEqual(CoachDatabase.shared.listInjuries().map(\.slug).filter(Self.emptiesASlot).sorted(),
-                       ["biceps-tendinopathy", "pec-strain"])
     }
 
     func test_noSport() { run(uninjured(nil), "no sport") }

@@ -45,11 +45,14 @@ enum SlotFiller {
 
     enum Outcome: Equatable {
         /// Every template slot in order. An optional slot nothing could fill
-        /// is here with no movement.
+        /// is here with no movement, and so is a required one an injury emptied.
         case filled([SlotResult])
         /// A required slot nothing could fill, with the drops that emptied it.
         case failed(SlotResult)
     }
+
+    /// The fewest movements a day keeps when an injury empties a required slot.
+    static let fewestMovements = 3
 
     /// Fill `template` in slot order. A slot tries its own kind, then each
     /// fallback kind, and takes the first one with a candidate left. A deload
@@ -64,12 +67,29 @@ enum SlotFiller {
                 ?? fill(context, for: athlete, excluding: used)
             if let movement = result.movement {
                 used.insert(movement.exerciseId)
-            } else if slot.isRequired {
+            } else if slot.isRequired, !isEmptiedByInjury(context, for: athlete, excluding: used) {
                 return .failed(result)
             }
             results.append(result)
         }
+        if let empty = results.first(where: { $0.slot.isRequired && $0.movement == nil }),
+           results.filter({ $0.movement != nil }).count < fewestMovements {
+            return .failed(empty)
+        }
         return .filled(results)
+    }
+
+    /// The athlete's injuries, and no other limit, leave the slot with nothing:
+    /// it has a movement without them and none with them. Read rested, so a sore
+    /// muscle does not count as an injury.
+    static func isEmptiedByInjury(_ context: SlotScore.Context, for athlete: AthleteState,
+                                  excluding used: Set<Int> = []) -> Bool {
+        guard !athlete.contraindicatedExerciseIDs.isEmpty else { return false }
+        var rested = athlete
+        rested.blockedBuckets = []
+        guard fill(context, for: rested, excluding: used).movement == nil else { return false }
+        rested.contraindicatedExerciseIDs = []
+        return fill(context, for: rested, excluding: used).movement != nil
     }
 
     static func fill(_ context: SlotScore.Context, for athlete: AthleteState,
@@ -93,7 +113,7 @@ enum SlotFiller {
             && [.squat, .hinge].contains(movement.kind))
     }
 
-    private static func context(_ slot: SessionTemplate.Slot, _ template: SessionTemplate) -> SlotScore.Context {
+    static func context(_ slot: SessionTemplate.Slot, _ template: SessionTemplate) -> SlotScore.Context {
         SlotScore.Context(slot: slot, objective: template.objective, templateId: template.id)
     }
 

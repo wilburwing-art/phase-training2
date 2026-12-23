@@ -587,6 +587,31 @@ final class SlotServingTests: XCTestCase {
         }
     }
 
+    /// The weeks backlog 4.17 found served all written, and a climber's.
+    func test_injuryThatEmptiesASlot_stillBuildsTheDay() {
+        let skier = memory("alpine-skiing", season: .inSeason, days: 4, minutes: 75)
+        let mountaineer = memory("mountaineering", season: .inSeason, days: 4, minutes: 75)
+        let climber = memory("climbing", days: 4)
+        // Upper pull keeps two movements, so the day changes to Pull + core.
+        let puller = memory("alpine-skiing", season: .inSeason, focus: .size, gear: [.dumbbells, .bench],
+                            experience: .beginner, days: 4, minutes: 30)
+        let lifter = memory(focus: .strength)
+        for (injury, m) in [("pec-strain", skier), ("pec-strain", mountaineer), ("pec-strain", climber),
+                            ("biceps-tendinopathy", lifter), ("biceps-tendinopathy", puller)] {
+            var hurt = m
+            hurt.userInjuries = [UserInjury(slug: injury)]
+            let excluded = DemographicProfile.from(hurt).excludedExerciseIds
+            let served = week(hurt)
+            let label = "\(m.primarySport?.slug ?? "no sport") \(injury)"
+            XCTAssertTrue(served.contains(where: isGenerated), label)
+            for workout in served {
+                XCTAssertNil(workout.fallbackChecks, "\(label): \(workout.title)")
+                XCTAssertGreaterThanOrEqual(workout.exercises.count, 3, label)
+                XCTAssertTrue(excluded.isDisjoint(with: ids(workout)), label)
+            }
+        }
+    }
+
     /// Item 4.11: a pack sport has one complement day that presses, with one
     /// press slot. Where the written sport days press too little for the floor,
     /// that day changes to one with two.

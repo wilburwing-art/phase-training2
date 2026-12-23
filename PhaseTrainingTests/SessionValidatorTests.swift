@@ -85,6 +85,24 @@ final class SessionValidatorTests: XCTestCase {
         XCTAssertEqual(checks(doubled), [.requiredSlots])
     }
 
+    /// The hinge slot takes a hinge or a glute movement.
+    func test_1_requiredSlotAnInjuryRulesOut_mayBeEmpty() throws {
+        let kinds: Set<SlotKind> = [.hinge, .glute]
+        let hinges = Set(CoachDatabase.shared.slotMovements().filter { kinds.contains($0.kind) }.map(\.exerciseId))
+        var session = try lowerA()
+        session.rows.removeAll { $0.position == 2 || hinges.contains($0.exerciseId) }
+        XCTAssertGreaterThanOrEqual(session.rows.count, 3)
+        XCTAssertEqual(checks(session, athlete(injured: hinges)), [])
+        XCTAssertEqual(checks(session), [.requiredSlots])
+        // One movement the athlete can still do has to be used.
+        let left = try id("dumbbell-romanian-deadlift")
+        XCTAssertEqual(checks(session, athlete(injured: hinges.subtracting([left]))), [.requiredSlots])
+        // Two movements are not a session.
+        session.rows.removeAll { ![1, 6].contains($0.position) }
+        XCTAssertEqual(session.rows.count, 2)
+        XCTAssertEqual(checks(session, athlete(injured: hinges)), [.requiredSlots])
+    }
+
     func test_2_repeats() throws {
         // The hamstring slot falls back to a hinge, so both are vetted.
         let same = try id("dumbbell-romanian-deadlift")

@@ -174,6 +174,27 @@ final class SlotFillerTests: XCTestCase {
         XCTAssertEqual(Set(result.pools.flatMap(\.dropped).map(\.filter)), [.injury])
     }
 
+    func test_requiredSlotAnInjuryEmpties_isDroppedWhileThreeMovementsStay() {
+        let slots = [slot(.squat, .lead), slot(.calf, .accessory, position: 2), slot(.core, .accessory, position: 3),
+                     slot(.biceps, .accessory, position: 4)]
+        func outcome(_ athlete: AthleteState) -> SlotFiller.Outcome { SlotFiller.fill(template(slots), for: athlete) }
+        guard case .filled(let results) = outcome(athlete(injured: ids(.calf)))
+        else { return XCTFail("three movements were left and the session failed") }
+        XCTAssertEqual(results.map(\.slot), slots)
+        XCTAssertEqual(results.map { $0.movement?.kind }, [.squat, nil, .core, .biceps])
+
+        // Another limit still fails the session, and so does soreness on the
+        // one movement the injury left.
+        var picky = athlete()
+        picky.dislikedNameKeywords = ids(.calf).compactMap { db.exercise(id: $0)?.name.lowercased() }
+        guard case .failed(let disliked) = outcome(picky) else { return XCTFail("a disliked slot was dropped") }
+        XCTAssertEqual(disliked.slot, slots[1])
+        let allButOne = ids(.calf).subtracting([ids(.calf).min() ?? 0])
+        guard case .failed(let sore) = outcome(athlete(injured: allButOne, blocked: [MuscleBucket.calves.rawValue]))
+        else { return XCTFail("a sore slot was dropped") }
+        XCTAssertEqual(sore.slot, slots[1])
+    }
+
     // MARK: - Score
 
     func test_sameInputs_giveTheSameSession() {

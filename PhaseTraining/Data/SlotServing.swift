@@ -64,7 +64,9 @@ private struct Server {
     /// What a day that is not a sport session is built from.
     struct Plan {
         /// Nil for an endurance focus, which has only written circuits.
-        let template: SessionTemplate?
+        var template: SessionTemplate?
+        /// What it changes to when an injury empties too much of it.
+        var withCore: SessionTemplate?
         var easing: SessionTemplate?
         var pressing: SessionTemplate?
         var repeatNumber = 1
@@ -86,7 +88,8 @@ private struct Server {
     var press: SlotWeek.PressRule
     /// What the validator holds the week to. In season and in maintenance the
     /// wall carries a climber's pulling, which lift sets do not count, so the
-    /// week is still balanced toward the rule and not failed on it.
+    /// week is still balanced toward the rule and not failed on it. The same
+    /// goes for a week whose press slots an injury empties.
     var judgedPress: SlotWeek.PressRule
     let athlete: AthleteState
     let rested: AthleteState
@@ -114,6 +117,7 @@ private struct Server {
                                                                phase: season, family: family) else { return nil }
             guard objective != nil else { return Plan(template: nil) }
             return Plan(template: template(slot.focus.templateId),
+                        withCore: slot.focus.withCore.flatMap { template($0.templateId) },
                         easing: wallSeason ? nil : slot.focus.easingPressing.flatMap { template($0.templateId) },
                         pressing: wallSeason ? nil : slot.focus.addingPressing.flatMap { template($0.templateId) },
                         repeatNumber: slot.repeatNumber)
@@ -133,7 +137,20 @@ private struct Server {
         athlete.blockedBuckets = []
         athlete.easedBuckets = []
         rested = athlete
-        days = (0..<total).map { day in plan(day).map { .generated($0) } ?? .sport(request.sportDay(day)) }
+        let plans = (0..<total).map(plan)
+        days = plans.indices.map { day in plans[day].map { .generated($0) } ?? .sport(request.sportDay(day)) }
+
+        let presses = plans.compactMap { $0 }.flatMap { [$0.template, $0.easing, $0.pressing].compactMap { $0 } }
+            .flatMap { template in
+                template.slots.filter { [.horizontalPush, .inclinePush, .verticalPush].contains($0.kind) }
+                    .map { SlotFiller.context($0, template) }
+            }
+        let emptied = presses.filter { SlotFiller.isEmptiedByInjury($0, for: rested) }
+        if !emptied.isEmpty {
+            judgedPress = .none
+            // Nothing left to press with, so no change of day can help.
+            if emptied.count == presses.count { press = .none }
+        }
     }
 
     private static func template(_ id: String, for request: SlotServing.Request) -> SessionTemplate? {
@@ -196,7 +213,8 @@ private struct Server {
     // MARK: - The rested week
 
     /// The week with every generated day passing its checks while nothing is
-    /// sore. A day that fails is served written, and the week is balanced again
+    /// sore. A day an injury leaves too short changes to its core version once.
+    /// A day that still fails is served written, and the week is balanced again
     /// around it: all unfillable days at once, then one failed check at a time,
     /// since moving one day can settle another.
     private func settledWeek() -> ([Day], [SlotWeek.Outcome]) {
@@ -210,13 +228,18 @@ private struct Server {
             let outcomes = SlotWeek.build(slotDays(days), for: rested, minutes: usualMinutes, emphasis: emphasis,
                                           press: press, servedBefore: request.context.weekBeforeLiftIds,
                                           strategy: request.strategy)
-            func replace(_ day: Int, _ checks: [SessionValidator.Check]) {
-                guard case .generated(let plan) = days[day] else { return }
+            func replace(_ day: Int, _ checks: [SessionValidator.Check], isInjury: Bool) {
+                guard case .generated(var plan) = days[day] else { return }
+                if isInjury, let withCore = plan.withCore {
+                    (plan.template, plan.withCore) = (withCore, nil)
+                    days[day] = .generated(plan)
+                    return
+                }
                 days[day] = .written(restedRoutine(plan, in: days, on: day), plan, checks)
             }
             let empty = outcomes.indices.filter { if case .failed = outcomes[$0] { return true } else { return false } }
             guard empty.isEmpty else {
-                empty.forEach { replace($0, [.requiredSlots]) }
+                for day in empty { replace(day, [.requiredSlots], isInjury: isInjury(outcomes[day], on: days[day])) }
                 continue
             }
             let failing = outcomes.indices.lazy.compactMap { day -> (Int, [SessionValidator.Check])? in
@@ -227,8 +250,18 @@ private struct Server {
                 return failed.isEmpty ? nil : (day, failed)
             }.first
             guard let failing else { return (days, outcomes) }
-            replace(failing.0, failing.1)
+            // The rows are vetted and only an injury drops a required one, so the
+            // day failed because balancing left it under three movements.
+            replace(failing.0, failing.1, isInjury: failing.1.contains(.requiredSlots))
         }
+    }
+
+    /// The slot that failed the day is one an injury emptied.
+    private func isInjury(_ outcome: SlotWeek.Outcome, on day: Day) -> Bool {
+        guard case .failed(let result) = outcome, case .generated(let plan) = day,
+              let template = plan.template else { return false }
+        let used = result.pools.flatMap(\.dropped).filter { $0.filter == .alreadyUsed }.map(\.exerciseId)
+        return SlotFiller.isEmptiedByInjury(SlotFiller.context(result.slot, template), for: rested, excluding: Set(used))
     }
 
     private func slotDays(_ days: [Day]) -> [SlotWeek.Day] {
