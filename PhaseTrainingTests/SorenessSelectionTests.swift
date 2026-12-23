@@ -391,8 +391,12 @@ final class SorenessSelectionTests: XCTestCase {
     // MARK: - Check-in energy and time chip (P4 item 3)
 
     private func lift(_ m: TrainingMemory, on date: Date, index: Int = 0, lifts: Int = 3) -> GeneratedWorkout {
-        WorkoutGenerator.generateLift(
-            liftIndex: index, totalLifts: lifts, memory: m, profile: DemographicProfile.from(m),
+        // The session's own clock: `onboardedAt` is fixed, so the phase week
+        // would otherwise move with the wall clock.
+        var dm = m
+        dm.planClock = date
+        return WorkoutGenerator.generateLift(
+            liftIndex: index, totalLifts: lifts, memory: dm, profile: DemographicProfile.from(m),
             hashSeed: m.planInputsHash, date: date)
     }
 

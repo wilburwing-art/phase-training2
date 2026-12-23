@@ -1927,6 +1927,7 @@ final class PlanStoreSeamsTests: XCTestCase {
         // Build a sample the way TodayScreen does.
         var mem = memory; let sport = mem.primarySport!
         mem.seasonsBySport[sport] = .preSeason; mem.defaultSeason = .preSeason
+        mem.planClock = today
         let sample = WorkoutGenerator.generateLift(
             liftIndex: 0, totalLifts: 3, memory: mem, profile: DemographicProfile.from(mem),
             hashSeed: "sample-alpine-skiing-pre_season")
@@ -2030,6 +2031,7 @@ final class PlanStoreSeamsTests: XCTestCase {
                 let sport = mem.primarySport!
                 let candidates: [(SeasonPhase, GeneratedWorkout)] = SeasonPhase.allCases.map { season in
                     var m = mem; m.seasonsBySport[sport] = season; m.defaultSeason = season
+                    // Reads no clock: no phase start, onboarding date or season months set.
                     return (season, WorkoutGenerator.generateLift(
                         liftIndex: 0, totalLifts: max(1, m.liftDaysPerWeek), memory: m,
                         profile: DemographicProfile.from(m), hashSeed: "sample-\(sport.slug)-\(season.rawValue)"))
@@ -2051,6 +2053,7 @@ final class PlanStoreSeamsTests: XCTestCase {
         let sport = mem.primarySport!
         func gen(_ s: SeasonPhase) -> GeneratedWorkout {
             var m = mem; m.seasonsBySport[sport] = s; m.defaultSeason = s
+            // Reads no clock: no phase start, onboarding date or season months set.
             return WorkoutGenerator.generateLift(liftIndex: 0, totalLifts: 3, memory: m,
                                                  profile: DemographicProfile.from(m), hashSeed: "sample-climbing-\(s.rawValue)")
         }
@@ -2066,6 +2069,7 @@ final class PlanStoreSeamsTests: XCTestCase {
         let sport = mem.primarySport!
         func gen(_ s: SeasonPhase) -> GeneratedWorkout {
             var m = mem; m.seasonsBySport[sport] = s; m.defaultSeason = s
+            // Reads no clock: no phase start, onboarding date or season months set.
             return WorkoutGenerator.generateLift(liftIndex: 0, totalLifts: 3, memory: m,
                                                  profile: DemographicProfile.from(m),
                                                  hashSeed: "sample-climbing-\(s.rawValue)")

@@ -40,6 +40,7 @@ final class SkiDisciplineTests: XCTestCase {
                 mm.defaultSeason = phase
                 if let s = mm.primarySport { mm.seasonsBySport = [s: phase] }
                 for slot in 0..<3 {
+                    // Reads no clock: no phase start, onboarding date or season months set.
                     let w = WorkoutGenerator.generateLift(liftIndex: slot, totalLifts: 3, memory: mm,
                                                           profile: DemographicProfile.from(mm),
                                                           hashSeed: "disc-\(phase.rawValue)-\(slot)")

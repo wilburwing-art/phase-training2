@@ -24,6 +24,7 @@ final class GeneratorStrategyTests: XCTestCase {
         strat.deprioritizePatterns = [
             "squat", "hip-hinge", "lunge", "single-leg-squat", "calf-raise"
         ]
+        // Reads no clock: no phase start, onboarding date or season months set.
         let workout = WorkoutGenerator.generateLift(
             liftIndex: 2, totalLifts: 3,  // legs day
             memory: m, profile: p, hashSeed: "deprio",
@@ -152,11 +153,13 @@ final class GeneratorStrategyTests: XCTestCase {
         m.experience = .intermediate
         m.equipment = [.fullGym]
         let p = DemographicProfile.from(m)
+        // Reads no clock: no phase start, onboarding date or season months set.
         let withAuto = WorkoutGenerator.generateLift(
             liftIndex: 0, totalLifts: 3,
             memory: m, profile: p, hashSeed: "auto",
             strategy: .auto
         )
+        // Reads no clock: no phase start, onboarding date or season months set.
         let withoutStrategy = WorkoutGenerator.generateLift(
             liftIndex: 0, totalLifts: 3,
             memory: m, profile: p, hashSeed: "auto"

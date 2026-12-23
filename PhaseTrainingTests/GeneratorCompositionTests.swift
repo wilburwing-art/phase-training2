@@ -15,6 +15,10 @@ final class GeneratorCompositionTests: XCTestCase {
     private static let readiness: [Double?] = [nil, 0.0, 1.0]
     private static let declaredEmptyStates = ["authored-no-fit", "no-supported-sport"]
 
+    /// The day every session is built on: Monday 2026-05-11, 8:00.
+    private static let clock = Calendar.current.date(
+        from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
+
     private func memory(_ slug: String, phase: SeasonPhase, goal: TrainingGoal,
                         injury: String? = nil, equipment: [Equipment] = [.fullGym]) -> TrainingMemory {
         var m = TrainingMemory()
@@ -27,6 +31,7 @@ final class GeneratorCompositionTests: XCTestCase {
         m.equipment = equipment
         m.experience = .intermediate
         m.userInjuries = injury.map { [UserInjury(slug: $0)] } ?? []
+        m.planClock = Self.clock
         return m
     }
 
@@ -201,7 +206,7 @@ final class GeneratorCompositionTests: XCTestCase {
                     let seed = "rxd-\(slug)-\(phase.rawValue)-\(slot)"
                     func week(_ n: Int) -> TrainingMemory {
                         var m = memory(slug, phase: phase, goal: .sportPerformance)
-                        m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (n - 1) - 1, to: Date())
+                        m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (n - 1) - 1, to: Self.clock)
                         return m
                     }
                     let build = week(cycle - 1), deload = week(cycle)

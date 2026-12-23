@@ -202,6 +202,7 @@ final class GeneratorContextTests: XCTestCase {
         m.experience = .intermediate
         m.equipment = [.fullGym]
         let p = DemographicProfile.from(m)
+        // Reads no clock: no phase start, onboarding date or season months set.
         let workout = WorkoutGenerator.generateLift(
             liftIndex: 0, totalLifts: 3,
             memory: m, profile: p, hashSeed: "noctx"

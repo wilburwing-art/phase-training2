@@ -60,6 +60,7 @@ final class SeasonInvariantTests: XCTestCase {
         memory.sessionMinutes = c.minutes
         memory.liftDaysPerWeek = c.totalLifts
         let profile = DemographicProfile.from(memory)
+        // Reads no clock: no phase start, onboarding date or season months set.
         return WorkoutGenerator.generateLift(
             liftIndex: c.slot, totalLifts: c.totalLifts, memory: memory, profile: profile,
             hashSeed: "inv-\(c)")
@@ -338,8 +339,12 @@ final class SeasonInvariantTests: XCTestCase {
                     m.equipment = eq.1
                     m.liftDaysPerWeek = days
                     m.sessionMinutes = 45
-                    m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (w - 1), to: Date())
-                    if p == .eventPrep { m.peakDate = Calendar.current.date(byAdding: .day, value: 40, to: Date()) }
+                    // Every date is an offset from one `now`. It stays the wall clock
+                    // because `cycleStatus` counts days to the peak from `Date()`.
+                    let now = Date()
+                    m.planClock = now
+                    m.phaseStartedAt = Calendar.current.date(byAdding: .day, value: -7 * (w - 1), to: now)
+                    if p == .eventPrep { m.peakDate = Calendar.current.date(byAdding: .day, value: 40, to: now) }
                     let profile = DemographicProfile.from(m)
                     var athlete = AthleteState.from(m, variant: m.primaryVariant, weekNumber: m.weeksInCurrentPhase ?? 1,
                                                     recentMovementIDs: recent)

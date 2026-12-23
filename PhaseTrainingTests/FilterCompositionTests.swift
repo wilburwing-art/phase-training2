@@ -94,6 +94,7 @@ final class FilterCompositionTests: XCTestCase {
                 memory.primarySport = Sport.resolve(slug: slug)
                 memory.userInjuries = [UserInjury(slug: injury)]
                 memory.equipment = equipment
+                memory.planClock = date
                 let profile = DemographicProfile.from(memory)
                 let allowed = profile.allowedEquipmentSlugs
                 let excluded = profile.excludedExerciseIds
@@ -180,6 +181,7 @@ final class FilterCompositionTests: XCTestCase {
                 memory.primarySport = Sport.resolve(slug: slug)
                 memory.equipment = [.fullGym]
                 memory.soreness = Self.checkIns(level, on: date)
+                memory.planClock = date
                 let profile = DemographicProfile.from(memory)
                 for phase in SeasonPhase.allCases {
                     memory.defaultSeason = phase
@@ -242,6 +244,7 @@ final class FilterCompositionTests: XCTestCase {
                 memory.defaultSeason = phase
                 if let s = memory.primarySport { memory.seasonsBySport = [s: phase] }
                 for slot in 0..<3 {
+                    // Reads no clock: no phase start, onboarding date or season months set.
                     let w = WorkoutGenerator.generateLift(
                         liftIndex: slot, totalLifts: 3, memory: memory, profile: profile,
                         hashSeed: "compose-\(slug)-none-\(phase.rawValue)-\(slot)")

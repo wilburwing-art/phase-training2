@@ -643,6 +643,7 @@ final class AuthoredRoutineTests: XCTestCase {
             memory.defaultSeason = phase
             if let sport = memory.primarySport { memory.seasonsBySport = [sport: phase] }
             for slot in 0..<3 {
+                // Reads no clock: no phase start, onboarding date or season months set.
                 let workout = WorkoutGenerator.generateLift(
                     liftIndex: slot, totalLifts: 3,
                     memory: memory, profile: profile,
@@ -685,6 +686,7 @@ final class AuthoredRoutineTests: XCTestCase {
                 memory.defaultSeason = phase
                 if let sport = memory.primarySport { memory.seasonsBySport = [sport: phase] }
                 for slot in 0..<3 {
+                    // Reads no clock: no phase start, onboarding date or season months set.
                     let w = WorkoutGenerator.generateLift(
                         liftIndex: slot, totalLifts: 3, memory: memory, profile: profile,
                         hashSeed: "floor-\(slug)-\(phase.rawValue)-\(slot)")
@@ -734,6 +736,7 @@ final class AuthoredRoutineTests: XCTestCase {
                 memory.defaultSeason = phase
                 if let sport = memory.primarySport { memory.seasonsBySport = [sport: phase] }
                 for slot in 0..<3 {
+                    // Reads no clock: no phase start, onboarding date or season months set.
                     let w = WorkoutGenerator.generateLift(
                         liftIndex: slot, totalLifts: 3, memory: memory, profile: profile,
                         hashSeed: "gear-\(slug)-\(phase.rawValue)-\(slot)")
@@ -770,6 +773,7 @@ final class AuthoredRoutineTests: XCTestCase {
             memory.defaultSeason = phase
             if let sport = memory.primarySport { memory.seasonsBySport = [sport: phase] }
             for slot in 0..<3 {
+                // Reads no clock: no phase start, onboarding date or season months set.
                 let w = WorkoutGenerator.generateLift(
                     liftIndex: slot, totalLifts: 3, memory: memory, profile: profile,
                     hashSeed: "swap-mtb-\(phase.rawValue)-\(slot)")
@@ -1251,6 +1255,7 @@ final class AuthoredRoutineTests: XCTestCase {
         var changed = 0
         for slot in 0..<3 {
             func build(_ m: TrainingMemory, _ s: GeneratorStrategy) -> GeneratedWorkout {
+                // Reads no clock: no phase start, onboarding date or season months set.
                 WorkoutGenerator.generateLift(liftIndex: slot, totalLifts: 3, memory: m,
                                               profile: DemographicProfile.from(m),
                                               hashSeed: "11c-3.10-\(slot)", strategy: s)
