@@ -126,6 +126,12 @@ does not name them:
   already in a backlog, becomes a new 4.x item under FINDINGS OUTSIDE
   THE ITEM. Check the tags before calling it a content gap: an exercise
   already in the set may only lack its prehab row (11e 4.16).
+- a field on TrainingMemory (`TrainingMemory.swift`, encoded or not):
+  ProfileFieldCoverageTests. A field the planner or generator reads also
+  runs PlanStoreSeamsTests and SorenessSelectionTests, which rebuild lifts
+  through `Planner.rebuildLift` instead of `Planner.generate` (f8dc9677
+  added `planClock`, ran 12 classes but none of these three, and turned
+  main red until e7012c63).
 Re-check these names with `grep -l "class <Name>" PhaseTrainingTests/`
 when a class is renamed, and update this list in the same commit.
 
