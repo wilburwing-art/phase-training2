@@ -370,6 +370,60 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         XCTAssertEqual(store.active?.exercises[0].targetSets, 3)
     }
 
+    // MARK: - A card on a row swapped in the Log screen (workout generator 4.29)
+
+    /// Bench Press swapped to a bodyweight Push-up in the Log screen with two
+    /// sets logged, after `edit` is applied to the Bench Press slot in the plan.
+    private func swappedRow(after edit: (inout GeneratedExercise) -> Void) -> LoggedExercise {
+        let store = SessionStore(defaults: defaults())
+        var row = loggedExercise("ex-0", "Push-up", target: 5, doneCount: 2)
+        row.type = "Bodyweight"
+        row.unit = LoggedExercise.bodyweightUnit
+        row.targetReps = 10
+        row.repBand = 8...12
+        row.prevSets = [LoggedSet(num: 1, weight: "", reps: "14", rpe: "", done: true)]
+        row.lastNote = "hands on the low bar"
+        store.saveActive(ActiveSession(templateId: "gen-test", name: "Push Day", category: "Generated",
+                                       startTime: Date(), exercises: [row], feel: nil, note: nil))
+        var slot = gex("ex-0", 11, "Bench Press", sets: 5, reps: "8-12", rest: 180)
+        slot.repBand = 8...12
+        let before = workout([slot])
+        var after = before
+        edit(&after.exercises[0])
+        store.applyWorkoutDiffToActiveSession(
+            WorkoutDiff(before: before, after: after, changes: [], reasoning: nil), forDay: Date())
+        return store.active!.exercises[0]
+    }
+
+    func testCardThatKeepsTheExerciseLeavesALogScreenSwapAlone() {
+        let row = swappedRow { $0.sets = 3; $0.restSeconds = 90 }
+        XCTAssertEqual(row.name, "Push-up")
+        XCTAssertEqual(row.type, "Bodyweight")
+        XCTAssertEqual(row.unit, LoggedExercise.bodyweightUnit)
+        XCTAssertEqual(row.prevSets.first?.reps, "14")
+        XCTAssertEqual(row.lastNote, "hands on the low bar")
+        XCTAssertEqual(row.sets.filter(\.done).count, 2)
+        XCTAssertEqual(row.targetSets, 3, "The card's sets still land")
+        XCTAssertEqual(row.rest, 90, "The card's rest still lands")
+        XCTAssertEqual(row.targetReps, 10, "The band did not change, so the asked reps stay")
+    }
+
+    func testRepsOnlyCardReachesASwappedRow() {
+        let row = swappedRow { $0.reps = "5"; $0.repBand = nil }
+        XCTAssertEqual(row.name, "Push-up")
+        XCTAssertEqual(row.targetReps, 5)
+        XCTAssertNil(row.repBand)
+    }
+
+    func testCardThatSwapsTheExerciseRenamesASwappedRow() {
+        let row = swappedRow { $0.name = "Overhead Press" }
+        XCTAssertEqual(row.name, "Overhead Press")
+        XCTAssertEqual(row.unit, "lbs")
+        XCTAssertTrue(row.prevSets.isEmpty, "Push-up history does not follow the new exercise")
+        XCTAssertNil(row.lastNote)
+        XCTAssertEqual(row.sets.filter(\.done).count, 2, "Logged sets survive")
+    }
+
     // MARK: - Rep band
 
     /// A live Bench Press row on 8 to 12 that asks for 10 today, after `edit`

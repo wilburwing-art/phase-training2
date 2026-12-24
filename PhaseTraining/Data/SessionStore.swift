@@ -222,8 +222,11 @@ final class SessionStore: ObservableObject {
     //     swapped or added in the Log screen, and every row the diff left
     //     alone, stays as it is (user model 2.26).
     //   - A changed slot keeps its LoggedSets (especially done=true) and takes
-    //     the new name, targetSets, targetReps, rep band and rest. The same
-    //     exercise on the same band keeps the reps the session asked for.
+    //     the new targetSets, targetReps, rep band and rest. The same exercise
+    //     on the same band keeps the reps the session asked for.
+    //   - The row's name, unit and history change only when the diff changes the
+    //     slot's exercise, so a Log screen swap survives a sets, reps or rest
+    //     edit (workout generator 4.29).
     //   - An added slot gets a fresh LoggedExercise after the row of the slot
     //     before it.
     //   - A removed slot's row is dropped UNLESS the user logged sets there.
@@ -270,9 +273,10 @@ final class SessionStore: ObservableObject {
             if let prior, sameRow(prior, gex) { continue }
             if let i = rowIndex(slot: gex.id, name: prior?.name ?? gex.name) {
                 var updated = rows[i]
-                let keepsBandReps = gex.repBand != nil && updated.repBand == gex.repBand
-                    && updated.name.lowercased() == gex.name.lowercased()
-                if updated.name.caseInsensitiveCompare(gex.name) != .orderedSame {
+                let keepsExercise = prior?.name == gex.name
+                    || updated.name.caseInsensitiveCompare(gex.name) == .orderedSame
+                let keepsBandReps = gex.repBand != nil && updated.repBand == gex.repBand && keepsExercise
+                if !keepsExercise {
                     let picked = CoachDatabase.shared.listExercises(search: gex.name)
                         .first { $0.name.caseInsensitiveCompare(gex.name) == .orderedSame }
                     updated.unit = picked.map {
@@ -281,8 +285,8 @@ final class SessionStore: ObservableObject {
                     updated.type = picked?.modality
                     updated.prevSets = previousSets(forExerciseNamed: gex.name)
                     updated.lastNote = nil
+                    updated.name = gex.name
                 }
-                updated.name = gex.name        // a swap changes the name; keep the logged sets
                 updated.targetSets = max(1, gex.sets)
                 if !keepsBandReps {
                     updated.targetReps = Int(gex.reps.prefix(while: { $0.isNumber })) ?? updated.targetReps
