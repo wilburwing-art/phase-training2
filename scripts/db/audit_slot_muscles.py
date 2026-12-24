@@ -91,6 +91,7 @@ THREE_PRIME_MOVERS = ("{} all work as prime movers, and the recovery gate reads 
                       "would let this lift into a session that blocks that muscle")
 EXCEPTIONS = {
     ("conventional-deadlift", "hinge"): THREE_PRIME_MOVERS.format("lower back, hamstrings and glutes"),
+    ("dumbbell-deadlift", "hinge"): THREE_PRIME_MOVERS.format("lower back, hamstrings and glutes"),
     ("block-pull-deadlift", "hinge"): THREE_PRIME_MOVERS.format("lower back, hamstrings and glutes"),
     ("rack-pull-barbell", "hinge"): THREE_PRIME_MOVERS.format("lower back, hamstrings and glutes"),
     ("trap-bar-deadlift", "hinge"): THREE_PRIME_MOVERS.format("quads, hamstrings and glutes"),
