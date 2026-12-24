@@ -1,0 +1,25 @@
+name: Pick a simulator
+description: The first available iPhone simulator and the runner image it came with.
+outputs:
+  udid:
+    description: UDID of the first available iPhone simulator
+    value: ${{ steps.pick.outputs.udid }}
+  image:
+    description: Runner image version
+    value: ${{ steps.pick.outputs.image }}
+runs:
+  using: composite
+  steps:
+    - id: pick
+      shell: bash
+      run: |
+        UDID=$(xcrun simctl list devices available --json \
+          | jq -r '[.devices | to_entries[] | .value[] | select(.name | test("iPhone")) | .udid] | first')
+        if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
+          echo "No iPhone simulator available. Listing all devices:" >&2
+          xcrun simctl list devices available >&2
+          exit 1
+        fi
+        echo "Using simulator UDID: $UDID"
+        echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"

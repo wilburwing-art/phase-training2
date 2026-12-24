@@ -35,14 +35,4 @@ runs:
 
     - name: Pick a simulator
       id: sim
-      shell: bash
-      run: |
-        UDID=$(xcrun simctl list devices available --json \
-          | jq -r '[.devices | to_entries[] | .value[] | select(.name | test("iPhone")) | .udid] | first')
-        if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
-          echo "No iPhone simulator available. Listing all devices:" >&2
-          xcrun simctl list devices available >&2
-          exit 1
-        fi
-        echo "Using simulator UDID: $UDID"
-        echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      uses: ./.github/actions/pick-simulator
