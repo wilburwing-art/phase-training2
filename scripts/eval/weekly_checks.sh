@@ -5,8 +5,8 @@
 # 1. Generator drift: Planner.generate over the GeneratorWeekInvariantTests grid at last week's main and at HEAD,
 #    both against HEAD's coach.db, so only code changes show. A diff is expected when the week changed the
 #    generator on purpose; the report lists how many grid days changed and the first few.
-# 2. coach.db checks: validate_coverage, verify_coachdb_sync, audit_inherited_injury_fit, test_build_db, and
-#    gen_docs.sh --check (tbls docs, codable-models.md, userdefaults-keys.md against the code).
+# 2. coach.db checks: validate_coverage, verify_coachdb_sync, audit_inherited_injury_fit, audit_slot_muscles,
+#    test_build_db, and gen_docs.sh --check (tbls docs, codable-models.md, userdefaults-keys.md against the code).
 # 3. Today screenshots at default and AX5 text size from the HEAD build.
 # 4. Gap lens baselines (scripts/quality/lens_baselines.py) on the working tree, for /retro to diff.
 set -u
@@ -89,8 +89,8 @@ echo
 [[ -d "$WORK/head" ]] || git worktree add -q --detach "$WORK/head" "$HEAD_SHA"
 cd "$WORK/head"
 for cmd in "python3 scripts/db/validate_coverage.py" "bash scripts/db/verify_coachdb_sync.sh" \
-           "python3 scripts/db/audit_inherited_injury_fit.py" "uv run -q --with pytest pytest -q scripts/db/test_build_db.py" \
-           "bash scripts/schema/gen_docs.sh --check"; do
+           "python3 scripts/db/audit_inherited_injury_fit.py" "python3 scripts/db/audit_slot_muscles.py" \
+           "uv run -q --with pytest pytest -q scripts/db/test_build_db.py" "bash scripts/schema/gen_docs.sh --check"; do
   res=$(eval "$cmd" 2>&1); rc=$?
   echo "### \`$cmd\` exit $rc"; echo '```'
   if [[ "$cmd" == *audit_inherited* ]]; then echo "$res" | grep -E "^[0-9]|!!|-- .*\(common\)"; else echo "$res" | tail -12; fi
