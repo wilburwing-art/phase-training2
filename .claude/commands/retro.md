@@ -26,6 +26,8 @@ One call each, from the repo root:
 - `git log -<N*2> --format='%h %ad %s%n%b' --date=format:'%m-%d %H:%M'`
 - `gh run list -b main -L 10`
 - `grep -cE '^\s*- \[ \]' docs/PLAN-gap-backlog-*.md docs/PLAN-backlog-*.md docs/PLAN-feedback-*.md`
+- `python3 scripts/review/review_stats.py` (review rounds, declined findings,
+  reverts and commits waiting at the release gate)
 - `python3 scripts/quality/lens_yield.py` (per-lens yield from
   docs/gap-lens-yield.md and the `lens <name>` tags on gap items)
 Read `.claude/commands/next.md`, `gaps.md`, `spec.md`, `roadmap.md`,
@@ -77,6 +79,15 @@ STEP 2: CHECK EACH OF THESE AGAINST THE EVIDENCE
    line reads "too few to judge" settles nothing; say so and move on.
    Compare against the lens_yield lines in the last report in docs/retro/.
    At most one lens edit per retro, so its effect can be read next time.
+11. Review, from review_stats.py. Commits with no `Review:` line since the
+   step was added skipped it: name them. More declined than fixed means the
+   reviewer is noisy: propose one line for `REVIEW.md` or
+   `.claude/agents/reviewer.md`. For each rework or red main pair from check
+   9, say which layer should have caught it (tests, reviewer, CI) and check
+   that its cause is in `scripts/review/cases.json`. An edit to the reviewer
+   is kept only if `python3 scripts/review/replay.py` scores no lower than
+   before; name that command in the proposal's `watch`. Do not run the replay
+   in a scheduled retro: it spends usage.
 Drop any finding you cannot point at with a session id, a commit hash or
 a `file:line`. If nothing changed since the last report in docs/retro/,
 say "no change" with the baseline line and stop.
@@ -89,7 +100,8 @@ reversing it as a finding. Then one baseline line: median minutes, turns, output
 tokens and cache reads per /next session, plus the rework, red main and
 report drift counts from check 9, so the next retro can compare. Fewer
 minutes with more rework counts as slower. Then copy the eight
-`BASELINE lens_yield` lines from check 10 as they printed.
+`BASELINE lens_yield` lines from check 10 as they printed, and the
+`BASELINE review` line from check 11.
 Then the owner-decision list from check 2, oldest first, one line each.
 
 Apply nothing in this step.

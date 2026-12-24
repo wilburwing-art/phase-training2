@@ -10,7 +10,7 @@ SCOPE
 Run `git status --short` first. If tracked files under `PhaseTraining/`,
 `Shared/`, `PhaseTrainingWatch/` or the test targets are modified, an
 earlier session stopped mid-item. If main CI is green, that item is this
-session's item: finish it. Otherwise run
+session's item: finish it. Otherwise `git add` the paths and run
 `git stash push -m "next: <item id>" -- <those paths>` and name the stash
 in the final message and in NEXT_STATUS.
 Then run `~/.claude/scripts/next-item.sh` once. It prints pins, blocked
@@ -224,6 +224,29 @@ each cost a build session, a UI run and a tick session.
 REVIEW
 Review the diff against its backlog item yourself: git diff --stat, then
 read the logic files in full and skim UI files against the brief.
+Then run `python3 scripts/review/risk_tier.py <every path the item changed>`.
+The files set the tier; never argue it down.
+- low (docs only): no reviewer.
+- normal: one `reviewer` agent.
+- high: one `reviewer` agent, then after the local commit and before the
+  push, the security-review skill on the unpushed commit. Fix a real
+  finding and amend.
+The reviewer gets the item's text as the stated intent and the command that
+prints the diff (`git add -N <new files>` first, then
+`git diff HEAD -- <the item's paths>`). Do not give it your brief, your
+opinion of the diff or the builder's report.
+Answer every important finding: fix it, or write one line on why it is wrong
+or intended. A pre_existing finding goes under FINDINGS OUTSIDE THE ITEM.
+When a finding is a class of mistake, fix every instance.
+After a fix, send the same reviewer (SendMessage) the earlier findings, your
+answers and only the new diff. A fix with no logic change needs no second
+round. Stop at three rounds: if an important finding is still open, the
+approach is wrong. `git add` the paths (git stash refuses files that only
+have `git add -N`), stash them as SCOPE describes, add "(owner decision)"
+to the item's bold title with the open finding and two named choices, commit
+that doc change alone, push it, and end with `NEXT_STATUS: done`.
+Review before the test gate, so the classes run on the final diff. Any code
+change after the gate reruns it.
 
 TEST GATE (you run it, not the builder)
 A layout change on a screen a UI test drives (Today: MotivationBatchUITests,
@@ -255,7 +278,12 @@ files under `docs/schema/` with the item. No CI step runs this check
 - The item names no test class: write one that fails without the change,
   or name the check you ran instead in the tick note ("no test: verified
   by <command and result>").
-The commit message lists each class run and its pass count.
+The commit message ends with these lines:
+  Testing: <each class run and its pass count, or the command run>
+  Review: rounds=<n> fixed=<n> declined=<n>   (low tier: `Review: none`)
+  Risk: <high|normal|low>, and for high the areas risk_tier.py named
+  Revert: `git revert` is enough, or what else has to be undone (a user.db
+  migration, a CI secret, a deployed proxy)
 
 COMMIT
 Tick the item in the backlog doc in the same commit. Run
@@ -267,6 +295,14 @@ then check `git log -1 --format=%B` before pushing. Push straight to main.
 CI (.github/workflows/test.yml) reruns the unit suite on the push; the
 next /next session waits for that run's verdict before picking and fixes
 a red or cancelled main first.
+A high-risk commit goes to main like any other and waits at the release:
+`.github/workflows/release.yml` runs `scripts/review/release_gate.py` and
+refuses to build until the owner approves it. Never run
+`release_gate.py approve` or edit `docs/release/approvals.json`; an agent's
+approval does not count. Name the high-risk commit in the final message.
+When main went red or a later item fixed a bug this loop shipped, add the
+commit that caused it to `scripts/review/cases.json` in the same commit as
+the fix, unless a CI guard script already catches it.
 
 If the item needs something from me (a build bump, a tag, a design
 choice), ask once, clearly, at the point it blocks the commit, and keep

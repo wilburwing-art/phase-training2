@@ -74,12 +74,25 @@ The current order lives in `docs/QUEUE.md`. Reorder it by hand.
    Each builder runs its own tests, does not commit, and sends one final report. It stops after the same test fails the same way three times.
 5. Simulator slots: A `3CF80E1F…` with `DerivedData-A`, B `0929A7A4…` with `DerivedData-B`. At most 2 builds at once.
    A diff touching user.db migrations, Erase All Data, background writers or backup adds that area's required test classes to done (list in `next.md`, REQUIRED CLASSES BY AREA).
-6. Reviews the diff (logic files read in full), runs the item's named test classes itself, ticks the checkbox only when they pass, and pushes to main.
+6. Reviews the diff (logic files read in full), then `scripts/review/risk_tier.py` sets the tier from the files:
+
+   | Tier | What | Review | Before a release |
+   |---|---|---|---|
+   | low | Docs only | None | Nothing |
+   | normal | Everything else | `reviewer` agent, fresh context | Nothing |
+   | high | CI and signing, billing, user data, coach proxy, the loop's own rules | `reviewer` agent and the security review | Owner approval |
+
+   Every important finding is fixed or answered. Later rounds see only the new diff, and three rounds is the cap: then the item is stashed and becomes an owner decision.
+   Then it runs the item's named test classes itself, ticks the checkbox only when they pass, and pushes to main.
 7. Queue upkeep goes in the same commit:
    - removes the pin
    - moves a fully ticked backlog to Done
    - for a backlog from `/spec`, changes the ROADMAP heading to `(shipped <date>)` and runs `/retro`
 8. The session's last line is `NEXT_STATUS: done | waiting_ci | uncommitted | red | blocked | empty`, which `~/.claude/scripts/next-loop.py` reads to decide whether to run again.
+
+**Release gate:** `release.yml` stops before the build while a high-risk commit waits. The owner lists them with `python3 scripts/review/release_gate.py`, clears them with `python3 scripts/review/release_gate.py approve`, commits `docs/release/approvals.json`, then tags.
+
+**Testing the reviewer:** `python3 scripts/review/replay.py` replays past breakages (`scripts/review/cases.json`) through the reviewer. Run it after any edit to `REVIEW.md` or `.claude/agents/reviewer.md`, and keep the edit only if the score holds. A new breakage adds a case. First score, 2026-12-24 on Opus: 4 of 4 bugs, 4 of 4 stale tests, 1 of 3 quiet commits left alone, about $13 of usage. `REVIEW.md` was written after reading these cases, so new cases are the fairer test.
 
 **`/retro`** looks for:
 - lost findings

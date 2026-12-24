@@ -50,6 +50,7 @@ iOS training app (SwiftUI) with a watchOS companion. Targets: `PhaseTraining`, `
 - Drop a finding already in any earlier backlog file, ticked or open.
 - Open gap items cap at 30 across queued gap backlogs. `/gaps` queues its top-ranked survivors up to the cap; the rest go under `## Not scheduled`.
 - `/next` ticks an item only after it runs the item's named test classes itself and they pass. A red main CI run is the next item.
+- Before a push, `/next` sends the diff to the `reviewer` agent (`REVIEW.md` says what matters). `scripts/review/risk_tier.py` sets the risk tier. High-risk commits wait at the release until the owner runs `scripts/review/release_gate.py approve`; agents never do.
 - `/retro` runs weekly (Monday 08:00, launchd `com.wilburwing.phase-training-retro`) and writes `docs/retro/<date>.md`. It edits nothing else.
 - Repo commands in `.claude/commands/` win over `~/.claude/commands/`; the home copies defer to them.
 - Push straight to `main`, commit the backlog doc by named path.
