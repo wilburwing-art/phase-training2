@@ -1,0 +1,105 @@
+{
+  "seed": 4203021115,
+  "pages": {
+    "1": {
+      "source": "generated",
+      "origin": "full-body-b-size, day 2 of 2",
+      "pair": 10
+    },
+    "2": {
+      "source": "written",
+      "origin": "Full Body Size, Machines and Cables",
+      "pair": 3
+    },
+    "3": {
+      "source": "generated",
+      "origin": "full-body-c-size, day 3 of 3",
+      "pair": 9
+    },
+    "4": {
+      "source": "written",
+      "origin": "Full Body Size, Bodyweight and Bands",
+      "pair": 6
+    },
+    "5": {
+      "source": "written",
+      "origin": "Easy Strength \u2014 5-Lift Base",
+      "pair": 1
+    },
+    "6": {
+      "source": "written",
+      "origin": "Lower Body Size, Barbell and Machines",
+      "pair": 5
+    },
+    "7": {
+      "source": "generated",
+      "origin": "upper-b-size, day 3 of 4",
+      "pair": 7
+    },
+    "8": {
+      "source": "written",
+      "origin": "Bodyweight Base: Push, Hinge, Squat, Trunk",
+      "pair": 2
+    },
+    "9": {
+      "source": "generated",
+      "origin": "full-body-b-size, day 2 of 2",
+      "pair": 6
+    },
+    "10": {
+      "source": "generated",
+      "origin": "upper-a-size, day 1 of 5",
+      "pair": 4
+    },
+    "11": {
+      "source": "written",
+      "origin": "Full Body Size Maintenance, Dumbbells",
+      "pair": 10
+    },
+    "12": {
+      "source": "generated",
+      "origin": "full-body-a-size, day 1 of 1",
+      "pair": 3
+    },
+    "13": {
+      "source": "written",
+      "origin": "Pull Day Size, Barbell and Cable",
+      "pair": 8
+    },
+    "14": {
+      "source": "generated",
+      "origin": "full-body-a-strength, day 1 of 1",
+      "pair": 1
+    },
+    "15": {
+      "source": "generated",
+      "origin": "full-body-b-strength, day 2 of 2",
+      "pair": 2
+    },
+    "16": {
+      "source": "generated",
+      "origin": "upper-a-size, day 1 of 4",
+      "pair": 8
+    },
+    "17": {
+      "source": "generated",
+      "origin": "lower-b-size, day 4 of 4",
+      "pair": 5
+    },
+    "18": {
+      "source": "written",
+      "origin": "Push Day Size, Barbell and Cable",
+      "pair": 7
+    },
+    "19": {
+      "source": "written",
+      "origin": "Full Body Size Maintenance, Barbell and Machines",
+      "pair": 9
+    },
+    "20": {
+      "source": "written",
+      "origin": "Upper Body Size, Dumbbells",
+      "pair": 4
+    }
+  }
+}
