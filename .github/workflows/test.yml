@@ -225,11 +225,14 @@ jobs:
             -collect-test-diagnostics never \
             $(cat build/shard-args.txt) \
             -resultBundlePath build/UnitTestResults.xcresult \
-            | tee build/raw-unit-test.log \
+            | tee >(perl -MTime::HiRes=time -ne 'BEGIN{$|=1;$s=time} printf "%.1f %s",time-$s,$_' > build/lab-stamped.log) build/raw-unit-test.log \
             | xcbeautify --renderer github-actions \
             || status=$?
           python3 scripts/quality/unit_shards.py measure build/raw-unit-test.log
           exit "$status"
+
+      - uses: actions/upload-artifact@v4 # LAB
+        with: {name: "lab-${{ matrix.shard }}", path: build/lab-stamped.log}
 
       - name: Shut the simulator down to save it
         # Only the first green run on a new runner image does this.
