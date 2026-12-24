@@ -95,7 +95,9 @@ extension XCUIApplication {
 
     /// Long-presses `element` and returns the menu's `item` once it can take a
     /// tap. The press waits for the element to stop moving: a press that lands
-    /// while a sheet or the keyboard is leaving opens no menu.
+    /// while a sheet or the keyboard is leaving opens no menu. It presses a
+    /// second time when no menu opened: in run 51549741398 the screen stood
+    /// still for 13 s from the press on, and iOS saw no long press.
     func openMenu(on element: XCUIElement, item: String,
                   file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         var last = CGRect.null
@@ -106,6 +108,7 @@ extension XCUIApplication {
         }(), "\(element) never settled for a long press", file: file, line: line)
         element.press(forDuration: 1.0)
         let button = buttons[item]
+        if !button.waitForExistence(timeout: 10), element.isHittable { element.press(forDuration: 1.0) }
         assertSoon(button.exists && button.isHittable, "the long press on \(element) should open a menu with \(item)",
                    file: file, line: line)
         return button

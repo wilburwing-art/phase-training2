@@ -36,7 +36,11 @@ final class WorkoutWheelUITests: XCTestCase {
     private func swipeLeft(_ w: XCUIElement, until name: String, in app: XCUIApplication,
                            maxSwipes: Int = 6) -> Int? {
         for n in 1...maxSwipes {
+            let before = w.value as? String
             w.swipeLeft()
+            // The plan lists an Overhead Press too, so a look before the swipe
+            // lands counts the plan as the saved stop (run 51549741398).
+            assertSoon(w.value as? String != before, "swipe \(n) should change the stop")
             if app.staticTexts[name].waitForExistence(timeout: 3) { return n }
         }
         return nil
@@ -69,7 +73,11 @@ final class WorkoutWheelUITests: XCTestCase {
 
         // Swipe back to the planned session: the override clears and the
         // original workout returns.
-        for _ in 0..<swipes { w.swipeRight() }
+        for _ in 0..<swipes {
+            let before = w.value as? String
+            w.swipeRight()
+            assertSoon(w.value as? String != before, "a swipe back should change the stop")
+        }
         XCTAssertTrue(app.staticTexts["Lateral Raise"].waitForExistence(timeout: UIWait.appear),
                       "swiping back to the planned stop should restore the plan exactly")
         assertSoon(app.staticTexts["Tricep Pushdown"].exists,

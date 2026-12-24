@@ -54,9 +54,9 @@ final class MoveBannerUITests: XCTestCase {
         XCTAssertTrue(restTarget.waitForExistence(timeout: UIWait.appear), "move picker should list a rest day")
         restTarget.tap()
 
-        let done = app.buttons["Done"]
+        // The pick closes both sheets by itself. Their Done button is still
+        // there while they slide away, so tapping it raced the exit.
         let banner = app.buttons["move-banner-replan"]
-        if app.firstToAppear([done, banner]) == done { done.tap() }
         XCTAssertTrue(banner.waitForExistence(timeout: UIWait.appear), "move banner should appear on the Week tab")
         attachScreenshot("move-banner")
 

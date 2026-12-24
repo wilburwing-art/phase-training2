@@ -96,8 +96,8 @@ final class MotivationBatchUITests: XCTestCase {
         assertSoon(delta.label.hasPrefix("+"), "the seed progresses, so the change is positive: \(delta.label)")
         attach(app, "progress-strength-delta")
 
-        // Body cards now sit below the PR feed.
-        XCTAssertTrue(scrollTo(app.staticTexts["RECENT PRs"], in: app))
+        // The PR feed sits above the strength card, so it is already passed.
+        XCTAssertTrue(app.staticTexts["RECENT PRs"].exists)
         XCTAssertTrue(scrollTo(app.staticTexts["BODY WEIGHT"], in: app))
         attach(app, "progress-body-after-prs")
     }

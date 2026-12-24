@@ -5,7 +5,7 @@ import XCTest
 /// first cases: in 560 shard jobs from 2026-11-19 to 2026-12-24 the first two
 /// cases flaked in 80 of 1,120 runs and the cases from the 21st on in 6 of 6,867.
 /// This case pays for that work: first launch, keyboard, long-press menu,
-/// sheet, alert, scrolling and the tabs.
+/// sheet, alert, scrolling and two tabs.
 final class AAWarmUpUITests: XCTestCase {
 
     func test_warmUpTheSimulator() {
@@ -33,14 +33,12 @@ final class AAWarmUpUITests: XCTestCase {
         if app.scrollUntilHittable(app.buttons["log-add-exercise"], maxDrags: 8) {
             app.buttons["log-add-exercise"].tap()
             _ = app.textFields["picker-search"].waitForExistence(timeout: UIWait.appear)
+            app.swipeDown(velocity: .fast)
         }
 
-        app.terminate()
-        app.launchArguments = ["--ui-test-onboarded", "--ui-test-reset", "--seed-progress-demo"]
-        app.launch()
-        for tab in ["Week", "Library", "Progress", "Profile", "Today"] {
+        for tab in ["Week", "Progress"] {
             let button = app.tabBars.buttons[tab]
-            if button.waitForExistence(timeout: UIWait.appear) { button.tap() }
+            if button.waitForExistence(timeout: UIWait.appear), button.isHittable { button.tap() }
         }
     }
 }
