@@ -11,15 +11,15 @@ final class SupportBadgeUITests: XCTestCase {
         app.launch()
 
         let week = app.tabBars.buttons["Week"]
-        XCTAssertTrue(week.waitForExistence(timeout: 10))
+        XCTAssertTrue(week.waitForExistence(timeout: UIWait.appear))
         week.tap()
 
         // The seeded week has two climbing days; the row title is the bare
         // sport name and the magnitude rides in the badge.
-        XCTAssertTrue(app.staticTexts["Climbing"].firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["Climbing"].firstMatch.waitForExistence(timeout: UIWait.appear),
                       "seeded climbing support days should render on the Week tab")
         // Badge labels (BIG / MED) appear as their own text elements.
-        XCTAssertTrue(app.staticTexts["BIG"].firstMatch.waitForExistence(timeout: 3),
+        XCTAssertTrue(app.staticTexts["BIG"].firstMatch.waitForExistence(timeout: UIWait.appear),
                       "a big support day should show the BIG magnitude badge")
 
         let shot = XCTAttachment(screenshot: app.screenshot())

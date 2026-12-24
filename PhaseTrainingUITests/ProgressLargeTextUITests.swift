@@ -36,7 +36,7 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
                                (app.staticTexts["TOP EXERCISES"], "exercises"),
                                (historyCheck, "history-check"),
                                (app.staticTexts["RECENT PRs"], "prs")] {
-            XCTAssertTrue(header.waitForExistence(timeout: 5),
+            XCTAssertTrue(header.waitForExistence(timeout: UIWait.appear),
                           "\(name) should render at \(size)" + elementDump(app))
             bringToTop(header, in: app)
             attach(app, name: "progress-\(name)-\(size)")
@@ -44,7 +44,7 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
 
         let row = app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH 'progress-top-exercise-'")).firstMatch
-        XCTAssertTrue(row.exists, "a top exercise should render" + elementDump(app))
+        assertSoon(row.exists, "a top exercise should render" + elementDump(app))
         if size == "AccessibilityM" {
             // 88 pt with the chart beside a cut meta line, 125 pt stacked.
             XCTAssertGreaterThan(row.frame.height, 110,
@@ -80,7 +80,7 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let recovery = app.staticTexts["RECOVERY"]
-        XCTAssertTrue(recovery.waitForExistence(timeout: 5),
+        XCTAssertTrue(recovery.waitForExistence(timeout: UIWait.appear),
                       "the recovery card should render at \(size)" + elementDump(app))
         bringToTop(recovery, in: app)
         attach(app, name: "progress-recovery-stats-\(size)")
@@ -89,7 +89,7 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
                                     "the two stat tiles should stack")
 
         let muscles = app.staticTexts["MUSCLE GROUPS"]
-        XCTAssertTrue(muscles.waitForExistence(timeout: 5),
+        XCTAssertTrue(muscles.waitForExistence(timeout: UIWait.appear),
                       "the recovery list should render at \(size)" + elementDump(app))
         bringToTop(muscles, in: app)
         attach(app, name: "progress-recovery-\(size)")
@@ -100,7 +100,7 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         for slug in ["lats", "pec-major-clav"] {
             let name = app.staticTexts["recovery-name-\(slug)"]
             let percent = app.staticTexts["recovery-percent-\(slug)"]
-            XCTAssertTrue(name.exists && percent.exists, "\(slug) should list" + elementDump(app))
+            assertSoon(name.exists && percent.exists, "\(slug) should list" + elementDump(app))
             XCTAssertGreaterThanOrEqual(percent.frame.minY, name.frame.maxY,
                                         "the \(slug) percentage should sit under its name")
         }
@@ -112,12 +112,12 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let sessions = app.staticTexts["RECENT SESSIONS"]
-        XCTAssertTrue(sessions.waitForExistence(timeout: 5), "Recent Sessions should render" + elementDump(app))
+        XCTAssertTrue(sessions.waitForExistence(timeout: UIWait.appear), "Recent Sessions should render" + elementDump(app))
         bringToTop(sessions, in: app)
         attach(app, name: "progress-recent-sessions-\(size)")
         let date = app.staticTexts["recent-session-date"].firstMatch
         let name = app.staticTexts["recent-session-name"].firstMatch
-        XCTAssertTrue(date.exists && name.exists, "a session should list" + elementDump(app))
+        assertSoon(date.exists && name.exists, "a session should list" + elementDump(app))
         XCTAssertGreaterThanOrEqual(name.frame.minY, date.frame.maxY,
                                     "the session name should sit under its date")
     }
@@ -146,13 +146,13 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let title = app.staticTexts["Capture recovery data"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5),
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.appear),
                       "the recovery offer should render at \(size)" + elementDump(app))
         bringToTop(title, in: app)
         attach(app, name: "progress-recovery-offer-\(size)")
         let on = app.buttons["progress-recovery-preprompt-on"]
         let off = app.buttons["progress-recovery-preprompt-off"]
-        XCTAssertTrue(on.exists && off.exists, "both answers should render" + elementDump(app))
+        assertSoon(on.exists && off.exists, "both answers should render" + elementDump(app))
         bringToTop(on, in: app)
         attach(app, name: "progress-recovery-offer-buttons-\(size)")
         XCTAssertGreaterThanOrEqual(off.frame.minY, on.frame.maxY,
@@ -166,13 +166,13 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let title = app.staticTexts["RECENT FEEDBACK"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "Recent Feedback should render" + elementDump(app))
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.appear), "Recent Feedback should render" + elementDump(app))
         bringToTop(title, in: app)
         attach(app, name: "progress-recent-feedback-\(size)")
         let hurt = app.staticTexts["recent-feedback-hurt"].firstMatch
         let note = app.staticTexts["recent-feedback-note"].firstMatch
         let date = app.staticTexts["recent-feedback-date"].firstMatch
-        XCTAssertTrue(hurt.exists && note.exists && date.exists,
+        assertSoon(hurt.exists && note.exists && date.exists,
                       "the newest entry should list" + elementDump(app))
         bringToTop(note, in: app)
         attach(app, name: "progress-recent-feedback-note-\(size)")
@@ -206,13 +206,13 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let title = app.staticTexts["PLANNED / DONE"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "Planned / Done should render" + elementDump(app))
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.appear), "Planned / Done should render" + elementDump(app))
         bringToTop(title, in: app)
         attach(app, name: "progress-past-weeks-\(size)")
         // The chart is one element. Eight lines stand taller than
         // the 70 pt bars with a count and a caption under them.
         let chart = app.descendants(matching: .any)["progress-past-weeks"].firstMatch
-        XCTAssertTrue(chart.exists, "the seeded weeks should list" + elementDump(app))
+        assertSoon(chart.exists, "the seeded weeks should list" + elementDump(app))
         XCTAssertGreaterThan(chart.frame.height, 270, "each week should have its own line")
     }
 
@@ -223,7 +223,7 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let title = app.staticTexts["WEEKLY CHECK-INS"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "Weekly Check-ins should render" + elementDump(app))
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.appear), "Weekly Check-ins should render" + elementDump(app))
         bringToTop(title, in: app)
         attach(app, name: "progress-check-ins-\(size)")
         // Each row is one element. The second has a rating and its week, the
@@ -232,7 +232,7 @@ final class ProgressLargeTextUITests: ProgressUITestCase {
         // days, so both weeks wrap the same way.
         let rows = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Week of '"))
-        XCTAssertEqual(rows.count, 4, "four check-ins should list" + elementDump(app))
+        assertSoonEqual(rows.count, 4, "four check-ins should list" + elementDump(app))
         bringToTop(rows.element(boundBy: 1), in: app)
         attach(app, name: "progress-check-ins-rows-\(size)")
         let rated = rows.element(boundBy: 1).frame.height

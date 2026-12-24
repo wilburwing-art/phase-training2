@@ -27,23 +27,23 @@ final class AutoMoveUndoUITests: XCTestCase {
     func test_autoMove_showsReason_andUndoPutsDayBack() {
         let app = launch()
         let weekTab = app.tabBars.buttons["Week"]
-        XCTAssertTrue(weekTab.waitForExistence(timeout: 10))
+        XCTAssertTrue(weekTab.waitForExistence(timeout: UIWait.appear))
         weekTab.tap()
 
         let undo = app.buttons["week-undo-move-4"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10),
+        XCTAssertTrue(undo.waitForExistence(timeout: UIWait.appear),
                       "the auto move should offer Undo. Rows: \(rowLabels(app))")
         let moved = app.descendants(matching: .any)["week-day-row-4"]
-        XCTAssertTrue(moved.label.contains("Moved from"),
+        assertSoon(moved.label.contains("Moved from"),
                       "row 4 should give the move reason, got: \(moved.label)")
 
         undo.tap()
 
-        XCTAssertTrue(app.buttons["week-undo-move-4"].waitForNonExistence(timeout: 5),
+        XCTAssertTrue(app.buttons["week-undo-move-4"].waitForNonExistence(timeout: UIWait.appear),
                       "Undo should go once the move is reversed")
-        XCTAssertTrue(app.descendants(matching: .any)["week-day-row-4"].label.contains(", REST,"),
+        assertSoon(app.descendants(matching: .any)["week-day-row-4"].label.contains(", REST,"),
                       "row 4 should be a rest day again. Rows: \(rowLabels(app))")
-        XCTAssertTrue(app.descendants(matching: .any)["week-day-row-0"].label.contains(", LIFT,"),
+        assertSoon(app.descendants(matching: .any)["week-day-row-0"].label.contains(", LIFT,"),
                       "row 0 should hold the lift again. Rows: \(rowLabels(app))")
     }
 }

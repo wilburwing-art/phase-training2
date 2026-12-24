@@ -20,10 +20,10 @@ final class OnboardingLandingUITests: XCTestCase {
         app.launchArguments += ["--ui-test-reset"]   // cold onboarding
         app.launch()
 
-        step(app, "onboarding-continue-welcome", timeout: 10)
+        step(app, "onboarding-continue-welcome")
         let sport = app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH 'onboarding-sport-'")).firstMatch
-        XCTAssertTrue(sport.waitForExistence(timeout: 6), "a sport chip should appear")
+        XCTAssertTrue(sport.waitForExistence(timeout: UIWait.appear), "a sport chip should appear")
         sport.tap()
         step(app, "onboarding-continue-sports")
         step(app, "onboarding-continue-sportSeasons")
@@ -36,17 +36,17 @@ final class OnboardingLandingUITests: XCTestCase {
         step(app, "onboarding-continue-health")
         // The consent step exists only in a build that carries a coach token.
         // CI and beta builds have none, and there Health's Continue finishes.
-        if app.buttons["onboarding-consent-off"].waitForExistence(timeout: 4) {
-            app.buttons["onboarding-consent-off"].tap()
-            step(app, "onboarding-continue-coachConsent", timeout: 15)
+        let consentOff = app.buttons["onboarding-consent-off"]
+        if app.firstToAppear([consentOff, app.tabBars.buttons["Week"]]) == consentOff {
+            consentOff.tap()
+            step(app, "onboarding-continue-coachConsent")
         }
 
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15),
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: UIWait.appear),
                       "finishing the gate should drop straight into the main tabs")
 
         app.tabBars.buttons["Week"].tap()
-        XCTAssertTrue(app.otherElements["week-day-row-0"].waitForExistence(timeout: 10)
-                        || app.buttons["week-day-row-0"].waitForExistence(timeout: 1),
+        XCTAssertNotNil(app.firstToAppear([app.otherElements["week-day-row-0"], app.buttons["week-day-row-0"]]),
                       "the Week tab should render a generated week")
 
         // Assert on the row's marker text rather than the identifier query:
@@ -55,7 +55,7 @@ final class OnboardingLandingUITests: XCTestCase {
         // the body-weight sheet). The marker text is the visible thing the
         // assertion is really about.
         let assumedMarker = app.staticTexts["ASSUMED"]
-        XCTAssertTrue(assumedMarker.waitForExistence(timeout: 5)
+        XCTAssertTrue(assumedMarker.waitForExistence(timeout: UIWait.appear)
                         || app.otherElements["plan-assumptions-row"].exists
                         || app.buttons["plan-assumptions-row"].exists,
                       "assumed defaults should be surfaced on the Week tab"
@@ -65,7 +65,7 @@ final class OnboardingLandingUITests: XCTestCase {
         let firstRow = app.descendants(matching: .any)["week-day-row-0"]
         let planNext = app.buttons["week-plan-next"]
         let tone = app.buttons["week-tone-chip"]
-        XCTAssertTrue(planNext.isHittable && tone.isHittable, "header actions should be tappable")
+        assertSoon(planNext.isHittable && tone.isHittable, "header actions should be tappable")
         XCTAssertEqual(planNext.frame.midY, tone.frame.midY, accuracy: 2,
                        "Plan next week and the tone chip share one row")
         let screenH = app.windows.firstMatch.frame.height
@@ -76,12 +76,12 @@ final class OnboardingLandingUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(rowHeights.min() ?? 0, 48)
 
         let chip = app.buttons["assumption-chip-equipment"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 3), "equipment should read as assumed")
+        XCTAssertTrue(chip.waitForExistence(timeout: UIWait.appear), "equipment should read as assumed")
         chip.tap()
 
         // Tapping an assumption opens the REAL Profile editor for that field —
         // that's the whole point: correcting a guess teaches where it lives.
-        XCTAssertTrue(app.staticTexts["EQUIPMENT"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["EQUIPMENT"].waitForExistence(timeout: UIWait.appear),
                       "the equipment chip should open the equipment editor")
     }
 

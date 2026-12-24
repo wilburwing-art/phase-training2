@@ -14,7 +14,7 @@ final class KettleSportUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-snow-sport-demo"]
         app.launch()
 
-        XCTAssertTrue(app.buttons["today-log-sport"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.buttons["today-log-sport"].waitForExistence(timeout: UIWait.appear),
                       "a snow sport day should present the log CTA (with the carving Kettle above it)")
     }
 }

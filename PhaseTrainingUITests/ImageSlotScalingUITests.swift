@@ -21,24 +21,24 @@ final class ImageSlotScalingUITests: XCTestCase {
         app.launch()
 
         let today = app.tabBars.buttons["Today"]
-        XCTAssertTrue(today.waitForExistence(timeout: 10))
+        XCTAssertTrue(today.waitForExistence(timeout: UIWait.appear))
         attach(app, "today-rows")
 
         let library = app.tabBars.buttons["Library"]
-        XCTAssertTrue(library.waitForExistence(timeout: 5))
+        XCTAssertTrue(library.waitForExistence(timeout: UIWait.appear))
         library.tap()
         // Core holds ab wheel rollout, plank and hanging knee raise, all with
         // generated line art, at the top of the alphabetical list.
         let core = app.buttons["library-tile-core"]
-        XCTAssertTrue(core.waitForExistence(timeout: 5), "Core tile should exist on the Library tab")
+        XCTAssertTrue(core.waitForExistence(timeout: UIWait.appear), "Core tile should exist on the Library tab")
         core.tap()
         let rollout = app.staticTexts["Ab Wheel Rollout"].firstMatch
-        XCTAssertTrue(rollout.waitForExistence(timeout: 5), "Core list should render its rows")
+        XCTAssertTrue(rollout.waitForExistence(timeout: UIWait.appear), "Core list should render its rows")
         attach(app, "library-core-rows")
 
         rollout.tap()
         let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 5), "detail sheet should open")
+        XCTAssertTrue(done.waitForExistence(timeout: UIWait.appear), "detail sheet should open")
         // Two shots a hold apart so both frames of the hero crossfade land
         // in the attachments (LineArtHero holds each position 1.6 s).
         attach(app, "detail-hero-a")
@@ -49,9 +49,9 @@ final class ImageSlotScalingUITests: XCTestCase {
         // A row still on a photo (the drills are the last to be drawn), so
         // the page's non-art layout is in the attachments too.
         let skip = app.staticTexts["A-Skip Running Drill"].firstMatch
-        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        XCTAssertTrue(skip.waitForExistence(timeout: UIWait.appear))
         skip.tap()
-        XCTAssertTrue(done.waitForExistence(timeout: 5), "photo exercise's detail sheet should open")
+        XCTAssertTrue(done.waitForExistence(timeout: UIWait.appear), "photo exercise's detail sheet should open")
         attach(app, "detail-photo")
         done.tap()
     }

@@ -14,7 +14,7 @@ final class AppLaunchSmokeTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset"]
         app.launch()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 8),
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: UIWait.appear),
                       "app should reach foreground within 8s")
     }
 }

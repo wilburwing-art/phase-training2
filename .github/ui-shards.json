@@ -1,15 +1,15 @@
 [
   {
     "shard": "taps",
-    "tests": "-only-testing:PhaseTrainingUITests/TapBudgetTests -only-testing:PhaseTrainingUITests/MotivationBatchUITests -only-testing:PhaseTrainingUITests/BeliefScreenUITests -only-testing:PhaseTrainingUITests/HistoryMoodUITests -only-testing:PhaseTrainingUITests/Phase2ReachUITests -only-testing:PhaseTrainingUITests/MissedDropFlowTests -only-testing:PhaseTrainingUITests/StoreScreenshotUITests -only-testing:PhaseTrainingUITests/FreestyleWorkoutUITests"
+    "tests": "-only-testing:PhaseTrainingUITests/AAWarmUpUITests -only-testing:PhaseTrainingUITests/TapBudgetTests -only-testing:PhaseTrainingUITests/MotivationBatchUITests -only-testing:PhaseTrainingUITests/BeliefScreenUITests -only-testing:PhaseTrainingUITests/HistoryMoodUITests -only-testing:PhaseTrainingUITests/Phase2ReachUITests -only-testing:PhaseTrainingUITests/MissedDropFlowTests -only-testing:PhaseTrainingUITests/StoreScreenshotUITests -only-testing:PhaseTrainingUITests/FreestyleWorkoutUITests"
   },
   {
     "shard": "progress",
-    "tests": "-only-testing:PhaseTrainingUITests/ProgressScreenUITests -only-testing:PhaseTrainingUITests/LogFlowTests -only-testing:PhaseTrainingUITests/ArcDeloadNoticeUITests -only-testing:PhaseTrainingUITests/ExerciseStrengthCardUITests"
+    "tests": "-only-testing:PhaseTrainingUITests/AAWarmUpUITests -only-testing:PhaseTrainingUITests/ProgressScreenUITests -only-testing:PhaseTrainingUITests/LogFlowTests -only-testing:PhaseTrainingUITests/ArcDeloadNoticeUITests -only-testing:PhaseTrainingUITests/ExerciseStrengthCardUITests"
   },
   {
     "shard": "large-text",
-    "tests": "-only-testing:PhaseTrainingUITests/ProgressLargeTextUITests -only-testing:PhaseTrainingUITests/CustomExerciseUITests"
+    "tests": "-only-testing:PhaseTrainingUITests/AAWarmUpUITests -only-testing:PhaseTrainingUITests/ProgressLargeTextUITests -only-testing:PhaseTrainingUITests/CustomExerciseUITests"
   },
   {
     "shard": "flows",

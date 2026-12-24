@@ -29,7 +29,7 @@ final class MoveBannerUITests: XCTestCase {
     func test_moveWorkout_showsBanner_andReplanClearsIt() {
         let app = launch()
         let weekTab = app.tabBars.buttons["Week"]
-        XCTAssertTrue(weekTab.waitForExistence(timeout: 10))
+        XCTAssertTrue(weekTab.waitForExistence(timeout: UIWait.appear))
         weekTab.tap()
 
         // Open each day until one offers the move action (a lift day).
@@ -38,24 +38,26 @@ final class MoveBannerUITests: XCTestCase {
         var opened = false
         for idx in 0..<7 {
             let row = app.descendants(matching: .any)["week-day-row-\(idx)"]
-            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear))
             row.tap()
+            // The sheet's Done button says it is up; the Move row comes with it.
+            XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: UIWait.appear))
             if moveAction.waitForExistence(timeout: 2) { opened = true; break }
             app.buttons["Done"].tap()
+            XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: UIWait.appear))
         }
         XCTAssertTrue(opened, "no day in the seeded week offered Move workout")
         moveAction.tap()
 
         let restTarget = app.buttons.containing(
             NSPredicate(format: "label CONTAINS[c] %@", "rest")).firstMatch
-        XCTAssertTrue(restTarget.waitForExistence(timeout: 5), "move picker should list a rest day")
+        XCTAssertTrue(restTarget.waitForExistence(timeout: UIWait.appear), "move picker should list a rest day")
         restTarget.tap()
 
         let done = app.buttons["Done"]
-        if done.waitForExistence(timeout: 3) { done.tap() }
-
         let banner = app.buttons["move-banner-replan"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "move banner should appear on the Week tab")
+        if app.firstToAppear([done, banner]) == done { done.tap() }
+        XCTAssertTrue(banner.waitForExistence(timeout: UIWait.appear), "move banner should appear on the Week tab")
         attachScreenshot("move-banner")
 
         // Row labels read "<day>, LIFT, <title>, ...": no lift row is titled Rest.
@@ -70,11 +72,11 @@ final class MoveBannerUITests: XCTestCase {
 
         // Outlasts the old 6 second auto-clear.
         sleep(8)
-        XCTAssertTrue(banner.exists, "move banner should stay until dismissed")
-        XCTAssertTrue(app.buttons["move-banner-close"].exists, "move banner should offer a close button")
+        assertSoon(banner.exists, "move banner should stay until dismissed")
+        assertSoon(app.buttons["move-banner-close"].exists, "move banner should offer a close button")
 
         banner.tap()
-        XCTAssertFalse(banner.waitForExistence(timeout: 2), "Re-plan week should clear the banner")
+        assertSoon(!banner.exists, "Re-plan week should clear the banner")
         attachScreenshot("after-replan")
     }
 }

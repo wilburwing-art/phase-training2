@@ -23,10 +23,10 @@ final class SeasonMonthsUITests: XCTestCase {
 
     private func pick(_ app: XCUIApplication, menu id: String, month: String) {
         let menu = app.buttons[id]
-        XCTAssertTrue(menu.waitForExistence(timeout: 6), "'\(id)' should appear")
+        XCTAssertTrue(menu.waitForExistence(timeout: UIWait.appear), "'\(id)' should appear")
         menu.tap()
         let item = app.buttons[month]
-        XCTAssertTrue(item.waitForExistence(timeout: 4), "'\(month)' should be in the menu")
+        XCTAssertTrue(item.waitForExistence(timeout: UIWait.appear), "'\(month)' should be in the menu")
         item.tap()
     }
 
@@ -36,28 +36,28 @@ final class SeasonMonthsUITests: XCTestCase {
         app.launch()
 
         let week = app.tabBars.buttons["Week"]
-        XCTAssertTrue(week.waitForExistence(timeout: 10))
+        XCTAssertTrue(week.waitForExistence(timeout: UIWait.appear))
         week.tap()
         let badge = app.buttons["season-phase-badge-week"]
-        XCTAssertTrue(badge.waitForExistence(timeout: 10))
+        XCTAssertTrue(badge.waitForExistence(timeout: UIWait.appear))
         badge.tap()
 
         let editMonths = app.buttons["year-calendar-edit-months"]
-        XCTAssertTrue(editMonths.waitForExistence(timeout: 6))
+        XCTAssertTrue(editMonths.waitForExistence(timeout: UIWait.appear))
         editMonths.tap()
 
         let eventPrep = app.buttons["season-chip-alpine-skiing-event_prep"]
-        XCTAssertTrue(eventPrep.waitForExistence(timeout: 6))
+        XCTAssertTrue(eventPrep.waitForExistence(timeout: UIWait.appear))
         eventPrep.tap()
 
         pick(app, menu: "season-months-start-alpine-skiing", month: "December")
         pick(app, menu: "season-months-end-alpine-skiing", month: "March")
 
         let derived = app.descendants(matching: .any)["season-derived-alpine-skiing"]
-        XCTAssertTrue(derived.waitForExistence(timeout: 6), "the derived row replaces the chips")
-        XCTAssertFalse(app.buttons["season-chip-alpine-skiing-event_prep"].exists)
-        XCTAssertFalse(app.buttons["season-chip-alpine-skiing-off_season"].exists)
-        XCTAssertEqual(derived.label, "\(expectedPhase()), from your season months, Dec to Mar")
+        XCTAssertTrue(derived.waitForExistence(timeout: UIWait.appear), "the derived row replaces the chips")
+        assertSoon(!app.buttons["season-chip-alpine-skiing-event_prep"].exists)
+        assertSoon(!app.buttons["season-chip-alpine-skiing-off_season"].exists)
+        assertSoonEqual(derived.label, "\(expectedPhase()), from your season months, Dec to Mar")
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "season-months-set"
@@ -65,13 +65,13 @@ final class SeasonMonthsUITests: XCTestCase {
         add(shot)
 
         let clear = app.buttons["season-months-clear-alpine-skiing"]
-        XCTAssertTrue(clear.waitForExistence(timeout: 4))
+        XCTAssertTrue(clear.waitForExistence(timeout: UIWait.appear))
         clear.tap()
 
         let back = app.buttons["season-chip-alpine-skiing-event_prep"]
-        XCTAssertTrue(back.waitForExistence(timeout: 6), "the manual chips return")
-        XCTAssertFalse(derived.exists)
-        XCTAssertTrue(back.isSelected, "the manual Event prep pick is restored")
+        XCTAssertTrue(back.waitForExistence(timeout: UIWait.appear), "the manual chips return")
+        assertSoon(!derived.exists)
+        assertSoon(back.isSelected, "the manual Event prep pick is restored")
     }
 
     func test_weekBadge_opensYearCalendar() {
@@ -80,10 +80,10 @@ final class SeasonMonthsUITests: XCTestCase {
         app.launch()
 
         let week = app.tabBars.buttons["Week"]
-        XCTAssertTrue(week.waitForExistence(timeout: 10))
+        XCTAssertTrue(week.waitForExistence(timeout: UIWait.appear))
         week.tap()
         let badge = app.buttons["season-phase-badge-week"]
-        XCTAssertTrue(badge.waitForExistence(timeout: 10))
+        XCTAssertTrue(badge.waitForExistence(timeout: UIWait.appear))
 
         let headerShot = XCTAttachment(screenshot: app.screenshot())
         headerShot.name = "week-header-badge"
@@ -91,10 +91,10 @@ final class SeasonMonthsUITests: XCTestCase {
         add(headerShot)
 
         badge.tap()
-        XCTAssertTrue(app.navigationBars["Your year"].waitForExistence(timeout: 6))
-        XCTAssertTrue(app.descendants(matching: .any)["year-calendar-card"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.navigationBars["Your year"].waitForExistence(timeout: UIWait.appear))
+        XCTAssertTrue(app.descendants(matching: .any)["year-calendar-card"].waitForExistence(timeout: UIWait.appear))
         let block = app.buttons["year-calendar-block-0"]
-        XCTAssertTrue(block.waitForExistence(timeout: 6))
+        XCTAssertTrue(block.waitForExistence(timeout: UIWait.appear))
 
         let sheetShot = XCTAttachment(screenshot: app.screenshot())
         sheetShot.name = "year-calendar-sheet"
@@ -103,14 +103,14 @@ final class SeasonMonthsUITests: XCTestCase {
 
         block.tap()
         let size = app.buttons["goal-size"]
-        XCTAssertTrue(size.waitForExistence(timeout: 6))
+        XCTAssertTrue(size.waitForExistence(timeout: UIWait.appear))
         size.tap()
-        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: UIWait.appear))
         app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last?.tap()
-        XCTAssertTrue(app.navigationBars["Your year"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.navigationBars["Your year"].waitForExistence(timeout: UIWait.appear))
         app.buttons["Done"].firstMatch.tap()
 
-        XCTAssertTrue(badge.waitForExistence(timeout: 6))
-        XCTAssertTrue(badge.label.contains("Muscle size focus"), "badge label was '\(badge.label)'")
+        XCTAssertTrue(badge.waitForExistence(timeout: UIWait.appear))
+        assertSoon(badge.label.contains("Muscle size focus"), "badge label was '\(badge.label)'")
     }
 }

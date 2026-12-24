@@ -13,7 +13,7 @@ final class KettleCompleteUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-supersets-demo"]
         app.launch()
 
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 8),
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear),
                       "seeded session should land in the log")
         app.buttons["log-finish"].tap()
 
@@ -22,11 +22,11 @@ final class KettleCompleteUITests: XCTestCase {
         // Scope to the alert: LogScreen's own Finish button is still behind
         // it, so an app-wide query matches two.
         let finishConfirm = app.alerts.buttons["Finish"]
-        XCTAssertTrue(finishConfirm.waitForExistence(timeout: 5),
+        XCTAssertTrue(finishConfirm.waitForExistence(timeout: UIWait.appear),
                       "open sets should raise the finish confirm")
         finishConfirm.tap()
 
-        XCTAssertTrue(app.buttons["complete-done"].waitForExistence(timeout: 8),
+        XCTAssertTrue(app.buttons["complete-done"].waitForExistence(timeout: UIWait.appear),
                       "finishing should present the complete screen (with Mr Kettle) without crashing")
 
         // Let a couple of loop frames render, then capture.

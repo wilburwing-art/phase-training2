@@ -21,31 +21,31 @@ final class SupportSportUITests: XCTestCase {
 
         // 1. Profile tab.
         let profile = app.tabBars.buttons["Profile"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        XCTAssertTrue(profile.waitForExistence(timeout: UIWait.appear))
         profile.tap()
 
         // 2. Open the Support sport row (SettingsRow button carries its label).
         let row = app.buttons.containing(
             NSPredicate(format: "label CONTAINS %@", "Support sport")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "Support sport row should exist")
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear), "Support sport row should exist")
         row.tap()
 
         // 3. Sheet starts disabled — enabling Climbing reveals the grid.
         let climbing = app.buttons["Climbing"]
-        XCTAssertTrue(climbing.waitForExistence(timeout: 5), "editor sheet should present")
+        XCTAssertTrue(climbing.waitForExistence(timeout: UIWait.appear), "editor sheet should present")
         climbing.tap()
 
         // 4. Discipline + day grid now render.
-        XCTAssertTrue(app.buttons["Trad / Alpine"].waitForExistence(timeout: 3),
+        XCTAssertTrue(app.buttons["Trad / Alpine"].waitForExistence(timeout: UIWait.appear),
                       "discipline chips should appear once enabled")
-        XCTAssertTrue(app.buttons["Big"].firstMatch.waitForExistence(timeout: 3),
+        XCTAssertTrue(app.buttons["Big"].firstMatch.waitForExistence(timeout: UIWait.appear),
                       "per-day magnitude chips should appear")
 
         // 5. Wire: set the first day (Monday) to Big → footer reflects 1 day.
         app.buttons["Big"].firstMatch.tap()
         let footer = app.staticTexts.containing(
             NSPredicate(format: "label CONTAINS %@", "day set")).firstMatch
-        XCTAssertTrue(footer.waitForExistence(timeout: 3),
+        XCTAssertTrue(footer.waitForExistence(timeout: UIWait.appear),
                       "footer should confirm a day was set")
 
         // Visual record.

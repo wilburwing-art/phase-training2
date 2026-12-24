@@ -11,13 +11,12 @@ final class ExerciseStrengthCardUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-supersets-demo"] + extra
         app.launch()
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear))
         let header = app.staticTexts["log-exercise-name-2"]   // Back Squat
-        var swipes = 0
-        while !header.isHittable && swipes < 6 { app.swipeUp(); swipes += 1 }
+        app.scrollUntilHittable(header)
         header.tap()
         // The sheet's own Done button; "Back Squat" also matches the log row.
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5), "detail sheet should open")
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: UIWait.appear), "detail sheet should open")
         return app
     }
 
@@ -25,11 +24,10 @@ final class ExerciseStrengthCardUITests: XCTestCase {
         let app = openSquatDetail(["--seed-imported-history"])
         // 100 kg x 5 = 220.5 lb x 5 -> est. max 257 lb.
         let estimate = app.staticTexts["strength-estimate"]
-        var swipes = 0
-        while !(estimate.exists && estimate.isHittable) && swipes < 4 { app.swipeUp(); swipes += 1 }
-        XCTAssertTrue(estimate.waitForExistence(timeout: 5))
-        XCTAssertEqual(estimate.label, "257 lb")
-        XCTAssertTrue(app.staticTexts["Your strength"].exists)
+        app.scrollUntilHittable(estimate)
+        XCTAssertTrue(estimate.waitForExistence(timeout: UIWait.appear))
+        assertSoonEqual(estimate.label, "257 lb")
+        assertSoon(app.staticTexts["Your strength"].exists)
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "exercise-strength-card"

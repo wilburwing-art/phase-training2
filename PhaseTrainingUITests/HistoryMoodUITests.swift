@@ -14,30 +14,29 @@ final class HistoryMoodUITests: XCTestCase {
         app.launch()
 
         let progress = app.tabBars.buttons["Progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 10))
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.appear))
         progress.tap()
         let seeAll = app.buttons["progress-see-all-sessions"]
-        var swipes = 0
-        while !seeAll.isHittable && swipes < 12 { app.swipeUp(); swipes += 1 }
+        app.scrollUntilHittable(seeAll)
         seeAll.tap()
-        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: UIWait.appear))
 
         // Newest seeded session: felt "Right", mood "better".
         let toggle = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-toggle-")).firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(toggle.waitForExistence(timeout: UIWait.appear))
         toggle.tap()
-        XCTAssertTrue(app.staticTexts["Felt right · Mood after: better"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Felt right · Mood after: better"].waitForExistence(timeout: UIWait.appear))
 
         let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-edit-")).firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertTrue(edit.waitForExistence(timeout: UIWait.appear))
         edit.tap()
         let worse = app.buttons["mood-worse"]
-        XCTAssertTrue(worse.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["mood-better"].isSelected, "the sheet opens on the saved mood")
+        XCTAssertTrue(worse.waitForExistence(timeout: UIWait.appear))
+        assertSoon(app.buttons["mood-better"].isSelected, "the sheet opens on the saved mood")
         worse.tap()
         app.buttons["Save"].tap()
 
-        XCTAssertTrue(app.staticTexts["Felt right · Mood after: worse"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["Felt right · Mood after: worse"].waitForExistence(timeout: UIWait.appear),
                       "History should show the mood set in Edit session")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "history-mood"

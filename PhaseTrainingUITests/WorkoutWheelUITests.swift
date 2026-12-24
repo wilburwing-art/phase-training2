@@ -46,17 +46,17 @@ final class WorkoutWheelUITests: XCTestCase {
         let app = launch()
 
         // Planned: the seeded push day, 5 exercises.
-        XCTAssertTrue(app.staticTexts["Bench Press"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.staticTexts["Bench Press"].waitForExistence(timeout: UIWait.appear),
                       "planned workout should be showing")
-        XCTAssertTrue(app.staticTexts["Lateral Raise"].exists,
+        assertSoon(app.staticTexts["Lateral Raise"].exists,
                       "planned workout has a 4th exercise")
-        XCTAssertTrue(app.staticTexts["Tricep Pushdown"].exists,
+        assertSoon(app.staticTexts["Tricep Pushdown"].exists,
                       "planned workout has a 5th exercise")
 
         // Swipe past the showcase stops to the first saved workout
         // ("Quick Push", 3 lifts). Order: planned, showcase, saved, samples.
         let w = wheel(app)
-        XCTAssertTrue(w.waitForExistence(timeout: 5), "the card pager should exist")
+        XCTAssertTrue(w.waitForExistence(timeout: UIWait.appear), "the card pager should exist")
         guard let swipes = swipeLeft(w, until: "Overhead Press", in: app) else {
             return XCTFail("no stop within 6 swipes showed the saved routine's Overhead Press")
         }
@@ -64,15 +64,15 @@ final class WorkoutWheelUITests: XCTestCase {
 
         // The override took effect: the 4th exercise is gone.
         let laterals = app.staticTexts["Lateral Raise"]
-        XCTAssertFalse(laterals.waitForExistence(timeout: 3),
+        assertSoon(!laterals.exists,
                        "the planned workout's 4th exercise should be gone after switching")
 
         // Swipe back to the planned session: the override clears and the
         // original workout returns.
         for _ in 0..<swipes { w.swipeRight() }
-        XCTAssertTrue(app.staticTexts["Lateral Raise"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["Lateral Raise"].waitForExistence(timeout: UIWait.appear),
                       "swiping back to the planned stop should restore the plan exactly")
-        XCTAssertTrue(app.staticTexts["Tricep Pushdown"].exists,
+        assertSoon(app.staticTexts["Tricep Pushdown"].exists,
                       "the whole planned workout should be back, not a re-derived one")
     }
 
@@ -83,8 +83,8 @@ final class WorkoutWheelUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-plan-demo"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Bench Press"].waitForExistence(timeout: 10))
-        XCTAssertTrue(wheel(app).waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["Bench Press"].waitForExistence(timeout: UIWait.appear))
+        XCTAssertTrue(wheel(app).waitForExistence(timeout: UIWait.appear),
                       "showcase stops give a user with no saved workouts a wheel")
     }
 
@@ -95,18 +95,18 @@ final class WorkoutWheelUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-plan-demo"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Bench Press"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Bench Press"].waitForExistence(timeout: UIWait.appear))
         let w = wheel(app)
-        XCTAssertTrue(w.waitForExistence(timeout: 5))
+        XCTAssertTrue(w.waitForExistence(timeout: UIWait.appear))
         w.swipeLeft()
-        XCTAssertTrue(app.staticTexts["Barbell Bench Press"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["Barbell Bench Press"].waitForExistence(timeout: UIWait.appear),
                       "the first showcase stop should put Upper Body Strength in today's list")
-        XCTAssertFalse(app.staticTexts["Tricep Pushdown"].waitForExistence(timeout: 3),
+        assertSoon(!app.staticTexts["Tricep Pushdown"].exists,
                        "the planned day's exercises should be gone after switching")
 
         w.swipeRight()
-        XCTAssertTrue(app.staticTexts["Tricep Pushdown"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["Tricep Pushdown"].waitForExistence(timeout: UIWait.appear),
                       "swiping back should restore the planned day")
-        XCTAssertTrue(app.staticTexts["Bench Press"].exists)
+        assertSoon(app.staticTexts["Bench Press"].exists)
     }
 }

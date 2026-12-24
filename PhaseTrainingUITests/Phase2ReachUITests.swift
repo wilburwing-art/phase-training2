@@ -14,16 +14,15 @@ final class Phase2ReachUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-progress-demo"]
         app.launch()
         let progress = app.tabBars.buttons["Progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 10))
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.appear))
         progress.tap()
 
         let link = app.buttons["progress-history-check"]
-        var swipes = 0
-        while !(link.exists && link.isHittable) && swipes < 10 { app.swipeUp(); swipes += 1 }
-        XCTAssertTrue(link.exists, "a native-only history with a break shows the check")
-        XCTAssertTrue(link.label.contains("break"), link.label)
+        app.scrollUntilHittable(link)
+        assertSoon(link.exists, "a native-only history with a break shows the check")
+        assertSoon(link.label.contains("break"), link.label)
         link.tap()
-        XCTAssertTrue(app.staticTexts["BREAKS LONGER THAN 8 WEEKS"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["BREAKS LONGER THAN 8 WEEKS"].waitForExistence(timeout: UIWait.appear))
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "history-check-from-progress"
         shot.lifetime = .keepAlways
@@ -34,15 +33,13 @@ final class Phase2ReachUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-supersets-demo"]
         app.launch()
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear))
 
-        app.staticTexts["log-exercise-name-0"].press(forDuration: 1.0)
-        let item = app.buttons["Plate calculator"]
-        XCTAssertTrue(item.waitForExistence(timeout: 3), "Bench Press is a barbell lift")
-        item.tap()
+        // Bench Press is a barbell lift, so its menu has the calculator.
+        app.openMenu(on: app.staticTexts["log-exercise-name-0"], item: "Plate calculator").tap()
         let field = app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertEqual(field.value as? String, "135", "the next set's weight is pre-filled")
+        XCTAssertTrue(field.waitForExistence(timeout: UIWait.appear))
+        assertSoonEqual(field.value as? String, "135", "the next set's weight is pre-filled")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "plate-from-log"
         shot.lifetime = .keepAlways
@@ -52,9 +49,9 @@ final class Phase2ReachUITests: XCTestCase {
         // DB Row needs no bar, so its menu has no plate calculator. Checked
         // last: an open context menu covers the rows around it.
         let row = app.staticTexts["log-exercise-name-1"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear))
         row.press(forDuration: 1.0)
-        XCTAssertTrue(app.buttons["Show details"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Plate calculator"].exists)
+        XCTAssertTrue(app.buttons["Show details"].waitForExistence(timeout: UIWait.appear))
+        assertSoon(!app.buttons["Plate calculator"].exists)
     }
 }

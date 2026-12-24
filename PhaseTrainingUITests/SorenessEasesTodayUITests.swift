@@ -17,26 +17,24 @@ final class SorenessEasesTodayUITests: XCTestCase {
         app.launch()
 
         let progress = app.tabBars.buttons["Progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 10))
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.appear))
         progress.tap()
 
         let pill = app.buttons["progress-soreness-checkin"]
-        var swipes = 0
-        while !pill.exists && swipes < 8 { app.swipeUp(); swipes += 1 }
-        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        app.scrollUntilHittable(pill)
+        XCTAssertTrue(pill.waitForExistence(timeout: UIWait.appear))
         pill.tap()
 
         app.buttons["soreness-energy-normal"].tap()
         app.buttons["soreness-severity-mild"].tap()
         let quads = app.buttons["soreness-area-quads"]
-        swipes = 0
-        while !quads.isHittable && swipes < 4 { app.swipeUp(); swipes += 1 }
+        app.scrollUntilHittable(quads)
         quads.tap()
         app.buttons["soreness-save"].tap()
 
         app.tabBars.buttons["Today"].tap()
         let caption = app.staticTexts["Eased for sore quads."]
-        XCTAssertTrue(caption.waitForExistence(timeout: 5), "Today should say the workout was eased")
+        XCTAssertTrue(caption.waitForExistence(timeout: UIWait.appear), "Today should say the workout was eased")
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "soreness-eased-today"

@@ -22,40 +22,40 @@ final class BuildAndStartWorkoutUITests: XCTestCase {
 
         // Library tab → Workouts segment.
         let library = app.tabBars.buttons["Library"]
-        XCTAssertTrue(library.waitForExistence(timeout: 10), "Library tab should exist")
+        XCTAssertTrue(library.waitForExistence(timeout: UIWait.appear), "Library tab should exist")
         library.tap()
 
         let workoutsSegment = app.buttons["Workouts"]
-        XCTAssertTrue(workoutsSegment.waitForExistence(timeout: 5), "Workouts segment should exist")
+        XCTAssertTrue(workoutsSegment.waitForExistence(timeout: UIWait.appear), "Workouts segment should exist")
         workoutsSegment.tap()
 
         // Build a workout (fresh blank routine → CustomRoutineEditSheet).
         let buildCTA = app.buttons["library-create-custom"]
-        XCTAssertTrue(buildCTA.waitForExistence(timeout: 5), "Build a workout CTA should exist")
+        XCTAssertTrue(buildCTA.waitForExistence(timeout: UIWait.appear), "Build a workout CTA should exist")
         buildCTA.tap()
 
         // Add two exercises via the picker (picker auto-dismisses on pick).
         for i in 0..<2 {
             let addButton = app.buttons["Add exercise"]
-            XCTAssertTrue(addButton.waitForExistence(timeout: 5), "Add exercise button should exist (iteration \(i))")
+            XCTAssertTrue(addButton.waitForExistence(timeout: UIWait.appear), "Add exercise button should exist (iteration \(i))")
             addButton.tap()
 
             let firstPickerRow = app.staticTexts
                 .matching(NSPredicate(format: "identifier BEGINSWITH 'picker-row-name-'"))
                 .firstMatch
-            XCTAssertTrue(firstPickerRow.waitForExistence(timeout: 5), "Picker should show at least one exercise (iteration \(i))")
+            XCTAssertTrue(firstPickerRow.waitForExistence(timeout: UIWait.appear), "Picker should show at least one exercise (iteration \(i))")
             firstPickerRow.tap()
         }
 
         // Start workout — the Phase 1 action under test.
         let startButton = app.buttons["custom-routine-start"]
-        XCTAssertTrue(startButton.waitForExistence(timeout: 5), "Start workout button should exist")
+        XCTAssertTrue(startButton.waitForExistence(timeout: UIWait.appear), "Start workout button should exist")
         startButton.tap()
 
         // Proof of the full chain: the live LogScreen's finish control appears.
         // That only happens if the active session was created, the sheet
         // dismissed, the tab switched to Today, and TodayTab routed to .log.
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear),
                       "Starting a built workout should route into the live log (cross-tab)")
     }
 }

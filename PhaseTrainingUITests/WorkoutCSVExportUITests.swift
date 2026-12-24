@@ -12,21 +12,20 @@ final class WorkoutCSVExportUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-progress-demo"]
         app.launch()
         let profile = app.tabBars.buttons["Profile"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        XCTAssertTrue(profile.waitForExistence(timeout: UIWait.appear))
         profile.tap()
         let data = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Data")).firstMatch
-        var swipes = 0
-        while !data.isHittable && swipes < 10 { app.swipeUp(); swipes += 1 }
+        app.scrollUntilHittable(data)
         data.tap()
 
         let export = app.buttons["profile-export-csv"]
-        XCTAssertTrue(export.waitForExistence(timeout: 5))
-        XCTAssertTrue(export.isEnabled, "seeded sessions make the export available")
+        XCTAssertTrue(export.waitForExistence(timeout: UIWait.appear))
+        assertSoon(export.isEnabled, "seeded sessions make the export available")
         export.tap()
 
         // UIActivityViewController names its list ActivityListView.
         let sheet = app.otherElements["ActivityListView"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 8), "the share sheet appears with the CSV")
+        XCTAssertTrue(sheet.waitForExistence(timeout: UIWait.appear), "the share sheet appears with the CSV")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "csv-export-share"
         shot.lifetime = .keepAlways

@@ -25,7 +25,7 @@ class ProgressUITestCase: XCTestCase {
 
     func openProgress(in app: XCUIApplication) {
         let progress = app.tabBars.buttons["Progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 10), "Progress tab should exist")
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.appear), "Progress tab should exist")
         progress.tap()
     }
 

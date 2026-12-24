@@ -16,19 +16,19 @@ final class SupportOnboardingUITests: XCTestCase {
 
         // Welcome → Sports.
         let welcomeNext = app.buttons["onboarding-continue-welcome"]
-        XCTAssertTrue(welcomeNext.waitForExistence(timeout: 10), "onboarding should present")
+        XCTAssertTrue(welcomeNext.waitForExistence(timeout: UIWait.appear), "onboarding should present")
         welcomeNext.tap()
 
         // Sports → Seasons (ski is pre-seeded as the primary sport).
         let sportsNext = app.buttons["onboarding-continue-sports"]
-        XCTAssertTrue(sportsNext.waitForExistence(timeout: 5))
+        XCTAssertTrue(sportsNext.waitForExistence(timeout: UIWait.appear))
         sportsNext.tap()
 
         // The two-sport section appears for a ski primary.
-        XCTAssertTrue(app.staticTexts["TRAIN TWO SPORTS?"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["TRAIN TWO SPORTS?"].waitForExistence(timeout: UIWait.appear),
                       "ski-primary users should see the support-sport section in onboarding")
         // And its controls are the shared editor.
-        XCTAssertTrue(app.buttons["Climbing"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Climbing"].firstMatch.waitForExistence(timeout: UIWait.appear))
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "onboarding-support-section"

@@ -11,36 +11,35 @@ final class VoiceSettingsUITests: XCTestCase {
         app.launch()
 
         let profile = app.tabBars.buttons["Profile"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        XCTAssertTrue(profile.waitForExistence(timeout: UIWait.appear))
         profile.tap()
 
         let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Voice")).firstMatch
-        var swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 8 { app.swipeUp(); swipes += 1 }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "Voice row should exist")
-        XCTAssertTrue(row.label.contains("Cues off"), row.label)
+        app.scrollUntilHittable(row)
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear), "Voice row should exist")
+        assertSoon(row.label.contains("Cues off"), row.label)
         row.tap()
 
         let cues = app.switches["voice.cues"]
-        XCTAssertTrue(cues.waitForExistence(timeout: 5))
-        XCTAssertEqual(cues.value as? String, "0")
-        XCTAssertFalse(app.buttons["voice.level.full"].exists, "levels stay hidden while cues are off")
-        XCTAssertTrue(app.buttons["voice.pick.automatic"].exists)
-        XCTAssertTrue(app.buttons["voice.sample"].exists)
+        XCTAssertTrue(cues.waitForExistence(timeout: UIWait.appear))
+        assertSoonEqual(cues.value as? String, "0")
+        assertSoon(!app.buttons["voice.level.full"].exists, "levels stay hidden while cues are off")
+        assertSoon(app.buttons["voice.pick.automatic"].exists)
+        assertSoon(app.buttons["voice.sample"].exists)
 
         cues.switches.firstMatch.tap()
-        XCTAssertEqual(cues.value as? String, "1")
+        assertSoonEqual(cues.value as? String, "1")
         let full = app.buttons["voice.level.full"]
-        XCTAssertTrue(full.waitForExistence(timeout: 5))
+        XCTAssertTrue(full.waitForExistence(timeout: UIWait.appear))
         full.tap()
-        XCTAssertTrue(full.isSelected)
+        assertSoon(full.isSelected)
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "voice-settings-sheet"
         add(shot)
 
         app.buttons["Done"].tap()
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        XCTAssertTrue(row.label.contains("Cues on"), row.label)
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear))
+        assertSoon(row.label.contains("Cues on"), row.label)
     }
 }

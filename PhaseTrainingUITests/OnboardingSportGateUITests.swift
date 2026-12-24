@@ -17,17 +17,17 @@ final class OnboardingSportGateUITests: XCTestCase {
 
         // Welcome → Sports.
         let welcomeNext = app.buttons["onboarding-continue-welcome"]
-        XCTAssertTrue(welcomeNext.waitForExistence(timeout: 10), "onboarding should present")
+        XCTAssertTrue(welcomeNext.waitForExistence(timeout: UIWait.appear), "onboarding should present")
         welcomeNext.tap()
 
         // Newly-plannable outdoor sports appear as primary-sport options.
-        XCTAssertTrue(app.buttons["onboarding-sport-snowboarding"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons["onboarding-sport-snowboarding"].waitForExistence(timeout: UIWait.appear),
                       "snowboarding should be selectable")
-        XCTAssertTrue(app.buttons["onboarding-sport-mountain-biking"].exists,
+        assertSoon(app.buttons["onboarding-sport-mountain-biking"].exists,
                       "mountain biking should be selectable")
         // Engine-supported sports are still there.
-        XCTAssertTrue(app.buttons["onboarding-sport-climbing"].exists, "climbing should still be selectable")
+        assertSoon(app.buttons["onboarding-sport-climbing"].exists, "climbing should still be selectable")
         // A family-row sport with routines is offered (11e 1.1).
-        XCTAssertTrue(app.buttons["onboarding-sport-golf"].exists, "golf is plannable through its family row")
+        assertSoon(app.buttons["onboarding-sport-golf"].exists, "golf is plannable through its family row")
     }
 }

@@ -29,77 +29,71 @@ final class ArcDeloadNoticeUITests: XCTestCase {
     func test_weekNotice_showsAndDeclineRemovesIt() {
         let app = launch()
 
-        XCTAssertTrue(deloadLabels(app).firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(deloadLabels(app).firstMatch.waitForExistence(timeout: UIWait.appear),
                       "Today eyebrow should end in DELOAD")
 
         let weekTab = app.tabBars.buttons["Week"]
-        XCTAssertTrue(weekTab.waitForExistence(timeout: 10))
+        XCTAssertTrue(weekTab.waitForExistence(timeout: UIWait.appear))
         weekTab.tap()
 
         let notice = app.staticTexts["arc-deload-notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 5), "arc deload notice should show on Week")
-        XCTAssertEqual(notice.label, "Three hard weeks in a row, so this week is lighter")
+        XCTAssertTrue(notice.waitForExistence(timeout: UIWait.appear), "arc deload notice should show on Week")
+        assertSoonEqual(notice.label, "Three hard weeks in a row, so this week is lighter")
         let decline = app.buttons["arc-deload-decline"]
-        XCTAssertTrue(decline.exists)
-        XCTAssertTrue(decline.isHittable)
-        XCTAssertFalse(app.buttons["arc-deload-test-week"].exists,
+        assertSoon(decline.exists)
+        assertSoon(decline.isHittable)
+        assertSoon(!app.buttons["arc-deload-test-week"].exists,
                        "no test-week button without the opt-in")
 
         for idx in 0..<7 {
             let row = app.descendants(matching: .any)["week-day-row-\(idx)"]
-            XCTAssertTrue(row.waitForExistence(timeout: 5), "week-day-row-\(idx) missing")
-            XCTAssertTrue(row.isHittable, "week-day-row-\(idx) not hittable with the notice showing")
+            XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear), "week-day-row-\(idx) missing")
+            assertSoon(row.isHittable, "week-day-row-\(idx) not hittable with the notice showing")
         }
         attachScreenshot("week-arc-deload")
 
         decline.tap()
-        let gone = NSPredicate(format: "exists == false")
-        let expectation = XCTNSPredicateExpectation(predicate: gone, object: notice)
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 5), .completed,
-                       "declining should remove the notice")
+        XCTAssertTrue(notice.waitForNonExistence(timeout: UIWait.appear), "declining should remove the notice")
         attachScreenshot("week-after-decline")
 
         app.tabBars.buttons["Today"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
-        XCTAssertEqual(deloadLabels(app).count, 0, "Today should no longer read DELOAD")
+        assertSoon(app.tabBars.buttons["Today"].isSelected)
+        assertSoonEqual(deloadLabels(app).count, 0, "Today should no longer read DELOAD")
     }
 
     func test_optIn_offersTestWeekAndSwitches() {
         let app = launch()
 
         let profileTab = app.tabBars.buttons["Profile"]
-        XCTAssertTrue(profileTab.waitForExistence(timeout: 10))
+        XCTAssertTrue(profileTab.waitForExistence(timeout: UIWait.appear))
         profileTab.tap()
         let toggle = app.switches["profile-test-weeks-toggle"]
-        var swipes = 0
-        while !(toggle.exists && toggle.isHittable) && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
-        }
-        XCTAssertTrue(toggle.exists, "profile-test-weeks-toggle missing")
+        app.scrollUntilHittable(toggle)
+        assertSoon(toggle.exists, "profile-test-weeks-toggle missing")
         toggle.tap()
+        assertSoonEqual(toggle.value as? String, "1", "the tap should turn Test weeks on")
         attachScreenshot("profile-test-weeks-on")
 
         app.tabBars.buttons["Week"].tap()
         let notice = app.staticTexts["arc-deload-notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertEqual(notice.label, "Three hard weeks in a row, so this week is lighter")
+        XCTAssertTrue(notice.waitForExistence(timeout: UIWait.appear))
+        assertSoonEqual(notice.label, "Three hard weeks in a row, so this week is lighter")
         let testWeek = app.buttons["arc-deload-test-week"]
-        XCTAssertTrue(testWeek.waitForExistence(timeout: 5), "test week button should show when opted in")
-        XCTAssertTrue(testWeek.isHittable)
-        XCTAssertTrue(app.buttons["arc-deload-decline"].isHittable)
+        XCTAssertTrue(testWeek.waitForExistence(timeout: UIWait.appear), "test week button should show when opted in")
+        assertSoon(testWeek.isHittable)
+        assertSoon(app.buttons["arc-deload-decline"].isHittable)
         attachScreenshot("week-opted-in-light")
 
         testWeek.tap()
         let lightWeek = app.buttons["arc-deload-light-week"]
-        XCTAssertTrue(lightWeek.waitForExistence(timeout: 5), "light week button should replace test week")
-        XCTAssertEqual(app.staticTexts["arc-deload-notice"].label,
+        XCTAssertTrue(lightWeek.waitForExistence(timeout: UIWait.appear), "light week button should replace test week")
+        assertSoonEqual(app.staticTexts["arc-deload-notice"].label,
                        "Three hard weeks in a row, so this week tests your main lifts")
         attachScreenshot("week-test-week")
 
         lightWeek.tap()
-        XCTAssertTrue(app.buttons["arc-deload-test-week"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["arc-deload-notice"].label,
+        XCTAssertTrue(app.buttons["arc-deload-test-week"].waitForExistence(timeout: UIWait.appear))
+        assertSoonEqual(app.staticTexts["arc-deload-notice"].label,
                        "Three hard weeks in a row, so this week is lighter")
         attachScreenshot("week-back-to-light")
     }

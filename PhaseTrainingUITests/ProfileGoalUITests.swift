@@ -10,22 +10,21 @@ final class ProfileGoalUITests: XCTestCase {
         app.launch()
 
         let profile = app.tabBars.buttons["Profile"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        XCTAssertTrue(profile.waitForExistence(timeout: UIWait.appear))
         profile.tap()
 
         let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Plan setup")).firstMatch
-        var swipes = 0
-        while !row.isHittable && swipes < 6 { app.swipeUp(); swipes += 1 }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "Plan setup row should exist")
+        app.scrollUntilHittable(row)
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear), "Plan setup row should exist")
         row.tap()
 
         let goalRow = app.buttons["setup-checklist-row-goal"]
-        XCTAssertTrue(goalRow.waitForExistence(timeout: 5))
-        XCTAssertTrue(goalRow.label.contains("Sport performance"), goalRow.label)
+        XCTAssertTrue(goalRow.waitForExistence(timeout: UIWait.appear))
+        assertSoon(goalRow.label.contains("Sport performance"), goalRow.label)
         goalRow.tap()
 
         let strength = app.buttons["goal-strength"]
-        XCTAssertTrue(strength.waitForExistence(timeout: 5))
+        XCTAssertTrue(strength.waitForExistence(timeout: UIWait.appear))
         strength.tap()
 
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -34,7 +33,7 @@ final class ProfileGoalUITests: XCTestCase {
         add(shot)
 
         app.buttons["Done"].tap()
-        XCTAssertTrue(goalRow.waitForExistence(timeout: 5))
-        XCTAssertTrue(goalRow.label.contains("Strength"), goalRow.label)
+        XCTAssertTrue(goalRow.waitForExistence(timeout: UIWait.appear))
+        assertSoon(goalRow.label.contains("Strength"), goalRow.label)
     }
 }

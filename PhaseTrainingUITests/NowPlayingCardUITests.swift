@@ -14,13 +14,13 @@ final class NowPlayingCardUITests: XCTestCase {
 
         // The supersets seed is an ACTIVE session, so TodayTab routes
         // straight to the Log screen on launch (same landing LogFlowTests uses).
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear),
                       "should land in LogScreen with the seeded session")
 
         let toggle = app.buttons["now-playing-toggle"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "media card should be on the Log screen")
-        XCTAssertEqual(toggle.label, "Pause")
-        XCTAssertTrue(app.staticTexts["Blinding Lights"].firstMatch.exists)
+        XCTAssertTrue(toggle.waitForExistence(timeout: UIWait.appear), "media card should be on the Log screen")
+        assertSoonEqual(toggle.label, "Pause")
+        assertSoon(app.staticTexts["Blinding Lights"].firstMatch.exists)
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "log-now-playing"
@@ -28,8 +28,8 @@ final class NowPlayingCardUITests: XCTestCase {
         add(shot)
 
         toggle.tap()
-        XCTAssertEqual(toggle.label, "Play")
-        XCTAssertTrue(app.buttons["now-playing-next"].exists)
+        assertSoonEqual(toggle.label, "Play")
+        assertSoon(app.buttons["now-playing-next"].exists)
     }
 
     /// The last thing in the scroll content ends above the card's dock, so no
@@ -40,21 +40,20 @@ final class NowPlayingCardUITests: XCTestCase {
                                 "--ui-test-fake-now-playing"]
         app.launch()
 
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear))
         let card = app.descendants(matching: .any)["now-playing-card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 5), "media card should show")
+        XCTAssertTrue(card.waitForExistence(timeout: UIWait.appear), "media card should show")
 
         let last = app.buttons["log-add-exercise"]
-        let scroll = app.scrollViews.firstMatch
         var previousY = CGFloat.nan
-        for _ in 0..<12 {
+        for _ in 0..<30 {
             let y = last.exists ? last.frame.minY : -1
             if y == previousY { break }
             previousY = y
-            scroll.swipeUp()
+            app.dragUp()
         }
 
-        XCTAssertTrue(last.exists && last.isHittable, "last scroll element should be hittable")
+        assertSoon(last.exists && last.isHittable, "last scroll element should be hittable")
         XCTAssertLessThanOrEqual(last.frame.maxY, card.frame.minY,
                                  "last row maxY \(last.frame.maxY) should clear card minY \(card.frame.minY)")
 

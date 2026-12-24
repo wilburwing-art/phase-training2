@@ -21,18 +21,14 @@ final class SorenessReachabilityUITests: XCTestCase {
         app.launch()
 
         let progress = app.tabBars.buttons["Progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 10), "Progress tab should exist")
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.appear), "Progress tab should exist")
         progress.tap()
 
         // The pill sits under the RECOVERY header, below the fold on most
         // devices, so scroll it into view before asserting.
         let pill = app.buttons["progress-soreness-checkin"]
-        var swipes = 0
-        while !pill.exists && swipes < 8 {
-            app.swipeUp()
-            swipes += 1
-        }
-        XCTAssertTrue(pill.waitForExistence(timeout: 5),
+        app.scrollUntilHittable(pill)
+        XCTAssertTrue(pill.waitForExistence(timeout: UIWait.appear),
                       "soreness check-in should be reachable from Progress")
 
         pill.tap()
@@ -41,7 +37,7 @@ final class SorenessReachabilityUITests: XCTestCase {
         // own content rather than on the pill disappearing.
         let sheetMarker = app.staticTexts["OVERALL SORENESS"]
         let anySheet = app.sheets.firstMatch
-        XCTAssertTrue(sheetMarker.waitForExistence(timeout: 5) || anySheet.waitForExistence(timeout: 5),
+        XCTAssertNotNil(app.firstToAppear([sheetMarker, anySheet]),
                       "tapping the pill should present SorenessCheckInSheet")
     }
 
@@ -55,16 +51,12 @@ final class SorenessReachabilityUITests: XCTestCase {
         app.launch()
 
         let progress = app.tabBars.buttons["Progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 10), "Progress tab should exist")
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.appear), "Progress tab should exist")
         progress.tap()
 
         let pill = app.buttons["progress-soreness-checkin"]
-        var swipes = 0
-        while !pill.exists && swipes < 8 {
-            app.swipeUp()
-            swipes += 1
-        }
-        XCTAssertTrue(pill.waitForExistence(timeout: 5),
+        app.scrollUntilHittable(pill)
+        XCTAssertTrue(pill.waitForExistence(timeout: UIWait.appear),
                       "soreness check-in should be reachable on a populated Progress tab")
     }
 }

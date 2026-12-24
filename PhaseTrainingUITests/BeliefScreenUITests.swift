@@ -39,7 +39,7 @@ final class BeliefScreenUITests: XCTestCase {
 
         let test = any(app, "belief-scorecard-test-bench")
         XCTAssertTrue(scrollTo(test, in: app), "bench scorecard row missing" + dump(app))
-        XCTAssertTrue(test.label.contains("Tested"),
+        assertSoon(test.label.contains("Tested"),
                       "scorecard row label should say Tested, got '\(test.label)'" + dump(app))
 
         XCTAssertTrue(scrollTo(any(app, "belief-add-correction"), in: app),
@@ -59,7 +59,7 @@ final class BeliefScreenUITests: XCTestCase {
     func test_beliefRow_paywallWhenProRequired() throws {
         let app = launch(extra: ["--seed-body-only-demo", "--ui-test-require-pro"])
         let row = openRow(in: app)
-        XCTAssertTrue(row.label.contains("Pro"), "locked row should say Pro, got '\(row.label)'")
+        assertSoon(row.label.contains("Pro"), "locked row should say Pro, got '\(row.label)'")
         row.tap()
 
         let paywall = ["paywall-restore", "paywall-unconfigured", "paywall-terms"].map { any(app, $0) }
@@ -67,8 +67,8 @@ final class BeliefScreenUITests: XCTestCase {
         while Date() < deadline, !paywall.contains(where: { $0.exists }) {
             Thread.sleep(forTimeInterval: 0.3)
         }
-        XCTAssertTrue(paywall.contains(where: { $0.exists }), "paywall should open" + dump(app))
-        XCTAssertFalse(any(app, "belief-screen").exists, "the page must stay closed behind the paywall")
+        assertSoon(paywall.contains(where: { $0.exists }), "paywall should open" + dump(app))
+        assertSoon(!any(app, "belief-screen").exists, "the page must stay closed behind the paywall")
     }
 
     // MARK: - Helpers
@@ -87,35 +87,31 @@ final class BeliefScreenUITests: XCTestCase {
     @discardableResult
     private func openRow(in app: XCUIApplication) -> XCUIElement {
         let progress = app.tabBars.buttons["Progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 10), "Progress tab should exist")
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.appear), "Progress tab should exist")
         progress.tap()
         let row = any(app, "progress-belief-row")
         XCTAssertTrue(scrollTo(row, in: app), "belief row should render" + dump(app))
         // The stack is not lazy, so the row exists long before it is on screen.
-        var swipes = 0
-        while !row.isHittable && swipes < 14 {
-            app.swipeUp()
-            swipes += 1
-        }
+        app.scrollUntilHittable(row)
         return row
     }
 
     private func openBeliefPage(in app: XCUIApplication) {
         let row = openRow(in: app)
-        XCTAssertTrue(row.isHittable && row.isEnabled, "belief row not tappable" + dump(app))
+        assertSoon(row.isHittable && row.isEnabled, "belief row not tappable" + dump(app))
         row.tap()
-        XCTAssertTrue(any(app, "belief-screen").waitForExistence(timeout: 8),
+        XCTAssertTrue(any(app, "belief-screen").waitForExistence(timeout: UIWait.appear),
                       "belief page should open" + dump(app))
     }
 
     @discardableResult
-    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 14) -> Bool {
-        var swipes = 0
-        while !element.exists && swipes < maxSwipes {
-            app.swipeUp()
-            swipes += 1
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, maxDrags: Int = 30) -> Bool {
+        var drags = 0
+        while !element.exists && drags < maxDrags {
+            app.dragUp()
+            drags += 1
         }
-        return element.waitForExistence(timeout: 3)
+        return element.waitForExistence(timeout: UIWait.appear)
     }
 
     private func dump(_ app: XCUIApplication) -> String {

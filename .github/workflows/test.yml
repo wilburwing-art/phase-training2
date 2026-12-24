@@ -217,7 +217,7 @@ jobs:
             case "$UI_CLASS" in
               *[!A-Za-z0-9_/]*) echo "::error::ui_class must be a class name"; exit 1 ;;
             esac
-            m=$(jq -cn --arg c "$UI_CLASS" '[{shard: "class", tests: ("-only-testing:PhaseTrainingUITests/" + $c)}]')
+            m=$(jq -cn --arg c "$UI_CLASS" '[{shard: "class", tests: ("-only-testing:PhaseTrainingUITests/AAWarmUpUITests -only-testing:PhaseTrainingUITests/" + $c)}]')
           else
             m=$(jq -c . .github/ui-shards.json)
           fi
@@ -250,6 +250,9 @@ jobs:
     # cases. Setup, build and warm-up took 10 to 13 minutes in those runs.
     name: ui-tests (${{ matrix.shard }})
     # Shard lists live in .github/ui-shards.json.
+    # Every shard runs AAWarmUpUITests, which sorts first: the first two cases
+    # on a fresh simulator flaked in 80 of 1,120 runs, cases from the 21st on
+    # in 6 of 6,867 (2026-11-19 to 2026-12-24). A new named shard lists it too.
     strategy:
       fail-fast: false
       matrix:
@@ -266,7 +269,9 @@ jobs:
 
       - name: Crash-retry script tests
         # Unit tests for the runner-crash parser the next step calls.
-        run: python3 scripts/quality/test_ui_crash_retry.py
+        run: |
+          python3 scripts/quality/test_ui_crash_retry.py
+          python3 scripts/quality/test_flake_scripts.py
 
       - name: Start the simulator boot
         # simctl boot returns in about 5 s and the data migration that
@@ -393,6 +398,28 @@ jobs:
           [ "$status" -eq 0 ] && exit 0
           python3 scripts/quality/ui_crash_retry.py --annotate build/RetryResults.xcresult || true
           exit "$status"
+
+      - name: Collect flake evidence
+        # Retries turn a flake green, and a green shard uploads no bundle, so
+        # 34 of 35 flaky cases had to be diagnosed from one line of text
+        # (2026-12-24). Keeps the activity log, screenshots and recording of
+        # every case with a failed try. Never changes the shard's result.
+        if: always()
+        continue-on-error: true
+        run: |
+          for name in TestResults RetryResults; do
+            [ -d "build/$name.xcresult" ] || continue
+            python3 scripts/quality/flake_evidence.py "build/$name.xcresult" "build/flake-evidence/$name"
+          done
+
+      - name: Upload flake evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flake-evidence-${{ matrix.shard }}
+          path: build/flake-evidence
+          if-no-files-found: ignore
+          retention-days: 30
 
       # The three tap-budget steps read TapBudgetTests' markers, so they
       # run only on the shard that runs that suite.

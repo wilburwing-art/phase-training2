@@ -13,19 +13,19 @@ final class LogPastDateUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-supersets-demo"]
         app.launch()
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear))
 
         let chip = app.buttons["log-logged-for"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5))
-        XCTAssertTrue(chip.label.contains("today"), chip.label)
+        XCTAssertTrue(chip.waitForExistence(timeout: UIWait.appear))
+        assertSoon(chip.label.contains("today"), chip.label)
         chip.tap()
 
         // The sheet opens on yesterday at 5:30 PM, 60 min.
         let save = app.buttons["logged-for-save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertTrue(save.waitForExistence(timeout: UIWait.appear))
         save.tap()
-        XCTAssertTrue(chip.waitForExistence(timeout: 5))
-        XCTAssertTrue(chip.label.contains("60 min"), chip.label)
+        XCTAssertTrue(chip.waitForExistence(timeout: UIWait.appear))
+        assertSoon(chip.label.contains("60 min"), chip.label)
 
         let logAll = app.buttons["log-all-workout"]
         if logAll.exists {
@@ -35,7 +35,7 @@ final class LogPastDateUITests: XCTestCase {
         app.buttons["log-finish"].tap()
 
         // DURATION reads the picked hour, not the few seconds this test took.
-        XCTAssertTrue(app.staticTexts["1:00:00"].waitForExistence(timeout: 8),
+        XCTAssertTrue(app.staticTexts["1:00:00"].waitForExistence(timeout: UIWait.appear),
                       "Complete should show the picked 60 min")
 
         let shot = XCTAttachment(screenshot: app.screenshot())

@@ -29,9 +29,9 @@ final class ProgressScreenUITests: ProgressUITestCase {
         openProgress(in: app)
 
         // Above the fold.
-        XCTAssertTrue(app.staticTexts["WEEK"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["WEEK"].waitForExistence(timeout: UIWait.appear),
                       "stat strip should render" + elementDump(app))
-        XCTAssertTrue(app.staticTexts["TOTAL"].exists)
+        assertSoon(app.staticTexts["TOTAL"].exists)
 
         // Each card, scrolling as we go. Order matches ProgressScreen.content.
         for title in [
@@ -69,12 +69,12 @@ final class ProgressScreenUITests: ProgressUITestCase {
                       ("body", "Body"), ("recovery", "Recovery"),
                       ("history", "History")]
         let headers = groups.map { app.staticTexts["progress-group-\($0.0)"] }
-        XCTAssertTrue(headers[0].waitForExistence(timeout: 5),
+        XCTAssertTrue(headers[0].waitForExistence(timeout: UIWait.appear),
                       "This week header should render" + elementDump(app))
         var lastY = -CGFloat.greatestFiniteMagnitude
         for (header, group) in zip(headers, groups) {
-            XCTAssertTrue(header.exists, "\(group.1) header should render" + elementDump(app))
-            XCTAssertEqual(header.label, group.1)
+            assertSoon(header.exists, "\(group.1) header should render" + elementDump(app))
+            assertSoonEqual(header.label, group.1)
             XCTAssertGreaterThan(header.frame.minY, lastY,
                                  "\(group.1) should sit below the group before it")
             lastY = header.frame.minY
@@ -88,12 +88,12 @@ final class ProgressScreenUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let card = app.descendants(matching: .any)["year-calendar-card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 5),
+        XCTAssertTrue(card.waitForExistence(timeout: UIWait.appear),
                       "the year calendar card should render" + elementDump(app))
         let block = app.descendants(matching: .any)["year-calendar-block-0"]
-        XCTAssertTrue(block.exists, "the card should list its first block" + elementDump(app))
+        assertSoon(block.exists, "the card should list its first block" + elementDump(app))
         let thisWeek = app.staticTexts["progress-group-this-week"]
-        XCTAssertTrue(thisWeek.exists)
+        assertSoon(thisWeek.exists)
         XCTAssertLessThan(block.frame.minY, thisWeek.frame.minY,
                           "the year sits above the This week group")
 
@@ -103,10 +103,10 @@ final class ProgressScreenUITests: ProgressUITestCase {
         add(shot)
 
         let edit = app.buttons["year-calendar-edit-months"]
-        XCTAssertTrue(edit.exists, "the card should offer the Seasons editor")
-        XCTAssertEqual(edit.label, "Set your season phase", "the seed has no primary sport")
+        assertSoon(edit.exists, "the card should offer the Seasons editor")
+        assertSoonEqual(edit.label, "Set your season phase", "the seed has no primary sport")
         edit.tap()
-        XCTAssertTrue(app.navigationBars["Seasons"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.navigationBars["Seasons"].waitForExistence(timeout: UIWait.appear),
                       "the button should open the Seasons sheet" + elementDump(app))
     }
 
@@ -120,12 +120,12 @@ final class ProgressScreenUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let edit = app.buttons["year-calendar-edit-months"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the card should offer the Seasons editor")
+        XCTAssertTrue(edit.waitForExistence(timeout: UIWait.appear), "the card should offer the Seasons editor")
         edit.tap()
         pickMonth(app, menu: "season-months-start-alpine-skiing", month: "December")
         pickMonth(app, menu: "season-months-end-alpine-skiing", month: "March")
         let done = app.buttons["Done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 4), "the Seasons sheet should have Done")
+        XCTAssertTrue(done.waitForExistence(timeout: UIWait.appear), "the Seasons sheet should have Done")
         done.tap()
 
         let offSeason = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Off-season'")).firstMatch
@@ -133,8 +133,8 @@ final class ProgressScreenUITests: ProgressUITestCase {
         offSeason.tap()
 
         let size = app.buttons["goal-size"]
-        XCTAssertTrue(size.waitForExistence(timeout: 6), "the phase sheet should offer Muscle size" + elementDump(app))
-        XCTAssertTrue(app.staticTexts["WHAT IT BUILDS"].exists)
+        XCTAssertTrue(size.waitForExistence(timeout: UIWait.appear), "the phase sheet should offer Muscle size" + elementDump(app))
+        assertSoon(app.staticTexts["WHAT IT BUILDS"].exists)
         size.tap()
         let open = XCTAttachment(screenshot: app.screenshot())
         open.name = "phase-sheet-open"
@@ -143,8 +143,8 @@ final class ProgressScreenUITests: ProgressUITestCase {
 
         app.buttons["Done"].tap()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Off-season'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 6))
-        XCTAssertTrue(row.label.contains("Muscle size focus"), "row label was: \(row.label)")
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear))
+        assertSoon(row.label.contains("Muscle size focus"), "row label was: \(row.label)")
         let after = XCTAttachment(screenshot: app.screenshot())
         after.name = "year-calendar-after-pick"
         after.lifetime = .keepAlways
@@ -162,26 +162,26 @@ final class ProgressScreenUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let edit = app.buttons["year-calendar-edit-months"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the card should offer the Seasons editor")
+        XCTAssertTrue(edit.waitForExistence(timeout: UIWait.appear), "the card should offer the Seasons editor")
         edit.tap()
         let eventPrep = app.buttons["season-chip-alpine-skiing-event_prep"]
-        XCTAssertTrue(eventPrep.waitForExistence(timeout: 6), "the Event prep chip should show" + elementDump(app))
+        XCTAssertTrue(eventPrep.waitForExistence(timeout: UIWait.appear), "the Event prep chip should show" + elementDump(app))
         eventPrep.tap()
-        XCTAssertTrue(eventPrep.isSelected, "the Event prep pick should land")
+        assertSoon(eventPrep.isSelected, "the Event prep pick should land")
 
         pickMonth(app, menu: "season-months-start-alpine-skiing", month: "December")
         pickMonth(app, menu: "season-months-end-alpine-skiing", month: "March")
         let derived = app.descendants(matching: .any)["season-derived-alpine-skiing"]
-        XCTAssertTrue(derived.waitForExistence(timeout: 6),
+        XCTAssertTrue(derived.waitForExistence(timeout: UIWait.appear),
                       "both months should land and replace the chips" + elementDump(app))
     }
 
     private func pickMonth(_ app: XCUIApplication, menu id: String, month: String) {
         let menu = app.buttons[id]
-        XCTAssertTrue(menu.waitForExistence(timeout: 6), "'\(id)' should appear")
+        XCTAssertTrue(menu.waitForExistence(timeout: UIWait.appear), "'\(id)' should appear")
         menu.tap()
         let item = app.buttons[month]
-        XCTAssertTrue(item.waitForExistence(timeout: 4), "'\(month)' should be in the menu")
+        XCTAssertTrue(item.waitForExistence(timeout: UIWait.appear), "'\(month)' should be in the menu")
         item.tap()
     }
 
@@ -192,7 +192,7 @@ final class ProgressScreenUITests: ProgressUITestCase {
         openProgress(in: app)
 
         XCTAssertTrue(scrollTo(app.staticTexts["VOLUME / WEEK"], in: app))
-        XCTAssertFalse(app.staticTexts["SETS / WEEK"].exists,
+        assertSoon(!(app.staticTexts["SETS / WEEK"].exists),
                        "Weighted sets were logged, so the fallback series must not be used")
     }
 
@@ -203,9 +203,9 @@ final class ProgressScreenUITests: ProgressUITestCase {
         let app = launch(seed: "--seed-progress-demo")
         openProgress(in: app)
 
-        XCTAssertTrue(app.staticTexts["TRAINING DAYS"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["TRAINING DAYS"].waitForExistence(timeout: UIWait.appear),
                       "heatmap card should render" + elementDump(app))
-        XCTAssertFalse(app.buttons["progress-heatmap-next"].isEnabled,
+        assertSoon(!app.buttons["progress-heatmap-next"].isEnabled,
                        "cannot page past the current month")
         add(XCTAttachment(screenshot: app.screenshot()))
 
@@ -218,7 +218,7 @@ final class ProgressScreenUITests: ProgressUITestCase {
                              "a seeded session day should be tappable" + elementDump(app))
 
         trainedDays.element(boundBy: trainedDays.count - 1).tap()
-        XCTAssertTrue(app.navigationBars["Edit session"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.navigationBars["Edit session"].waitForExistence(timeout: UIWait.appear),
                       "tapping a trained day should open its session" + elementDump(app))
         add(XCTAttachment(screenshot: app.screenshot()))
     }
@@ -233,7 +233,7 @@ final class ProgressScreenUITests: ProgressUITestCase {
         seeAll.tap()
 
         // Assert on the sheet's own content rather than the button vanishing.
-        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: UIWait.appear),
                       "See all sessions should present HistoryScreen" + elementDump(app))
     }
 
@@ -243,16 +243,16 @@ final class ProgressScreenUITests: ProgressUITestCase {
         openProgress(in: app)
 
         let history = app.buttons["progress-header-history"]
-        XCTAssertTrue(history.waitForExistence(timeout: 5),
+        XCTAssertTrue(history.waitForExistence(timeout: UIWait.appear),
                       "header History should show on first paint" + elementDump(app))
-        XCTAssertTrue(history.isHittable, "header History should be on screen")
+        assertSoon(history.isHittable, "header History should be on screen")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "progress-header-history"
         shot.lifetime = .keepAlways
         add(shot)
         history.tap()
 
-        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: UIWait.appear),
                       "header History should present HistoryScreen" + elementDump(app))
     }
 
@@ -265,9 +265,9 @@ final class ProgressScreenUITests: ProgressUITestCase {
 
         let eyebrow = app.staticTexts["PROGRESS"]
         let history = app.buttons["progress-header-history"]
-        XCTAssertTrue(eyebrow.waitForExistence(timeout: 5),
+        XCTAssertTrue(eyebrow.waitForExistence(timeout: UIWait.appear),
                       "the header should render" + elementDump(app))
-        XCTAssertTrue(history.exists, "header History should render" + elementDump(app))
+        assertSoon(history.exists, "header History should render" + elementDump(app))
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "progress-header-largest-text"
         shot.lifetime = .keepAlways
@@ -278,7 +278,7 @@ final class ProgressScreenUITests: ProgressUITestCase {
         XCTAssertGreaterThan(eyebrow.frame.height, 24, "the text size should apply")
         XCTAssertFalse(eyebrow.frame.intersects(history.frame),
                        "PROGRESS \(eyebrow.frame) and HISTORY \(history.frame) should not overlap")
-        XCTAssertTrue(history.isHittable, "header History should be on screen")
+        assertSoon(history.isHittable, "header History should be on screen")
     }
 
     /// History search narrows the list, a session saves to the Library once,
@@ -292,21 +292,19 @@ final class ProgressScreenUITests: ProgressUITestCase {
         seeAll.tap()
 
         let search = app.textFields["history-search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 5),
+        XCTAssertTrue(search.waitForExistence(timeout: UIWait.appear),
                       "History should show a search field" + elementDump(app))
-        XCTAssertTrue(app.staticTexts["7 SESSIONS"].exists, "seed has seven sessions")
+        assertSoon(app.staticTexts["7 SESSIONS"].exists, "seed has seven sessions")
 
-        search.tap()
-        search.typeText("zzzz")
-        XCTAssertTrue(app.staticTexts["NO MATCHES"].waitForExistence(timeout: 3),
+        search.tapAndType("zzzz")
+        XCTAssertTrue(app.staticTexts["NO MATCHES"].waitForExistence(timeout: UIWait.appear),
                       "a query matching nothing should say so" + elementDump(app))
-        XCTAssertTrue(app.staticTexts["0 SESSIONS"].exists)
+        assertSoon(app.staticTexts["0 SESSIONS"].exists)
         add(XCTAttachment(screenshot: app.screenshot()))
 
         app.buttons["history-clear-filters"].tap()
-        search.tap()
-        search.typeText("squat\n")
-        XCTAssertTrue(app.staticTexts["7 SESSIONS"].waitForExistence(timeout: 3),
+        search.tapAndType("squat\n")
+        XCTAssertTrue(app.staticTexts["7 SESSIONS"].waitForExistence(timeout: UIWait.appear),
                       "every seeded session has a squat" + elementDump(app))
 
         let toggles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'history-toggle-'"))
@@ -315,7 +313,7 @@ final class ProgressScreenUITests: ProgressUITestCase {
 
         let save = app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH 'history-save-routine-'")).firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 3),
+        XCTAssertTrue(save.waitForExistence(timeout: UIWait.appear),
                       "an expanded session should offer Save as routine" + elementDump(app))
         add(XCTAttachment(screenshot: app.screenshot()))
         save.tap()
@@ -323,14 +321,14 @@ final class ProgressScreenUITests: ProgressUITestCase {
         // "Saved to Library" title is read through `label`.
         let saved = NSPredicate(format: "label CONTAINS 'saved to Library' AND isEnabled == false")
         expectation(for: saved, evaluatedWith: save)
-        waitForExpectations(timeout: 3)
+        waitForExpectations(timeout: UIWait.appear)
         add(XCTAttachment(screenshot: app.screenshot()))
 
         app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH 'history-repeat-'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear),
                       "Repeat should open Log" + elementDump(app))
-        XCTAssertTrue(app.staticTexts["log-exercise-name-0"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["log-exercise-name-0"].waitForExistence(timeout: UIWait.appear))
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -346,7 +344,7 @@ final class ProgressScreenUITests: ProgressUITestCase {
         // app.sheets.firstMatch (same reason the soreness test asserts on
         // its marker text with the sheets query only as a fallback).
         let sheetTitle = app.navigationBars["Body weight"]
-        let didPresent = sheetTitle.waitForExistence(timeout: 5) || app.sheets.firstMatch.exists
+        let didPresent = app.firstToAppear([sheetTitle, app.sheets.firstMatch]) != nil
         XCTAssertTrue(didPresent,
                       "tapping the body weight card should present its log sheet" + elementDump(app))
     }
@@ -361,24 +359,24 @@ final class ProgressScreenUITests: ProgressUITestCase {
 
         let sessions = element(labeled: "Sessions per week")
         XCTAssertTrue(scrollTo(sessions, in: app), "sessions chart should be one element" + elementDump(app))
-        XCTAssertTrue((sessions.value as? String ?? "").hasPrefix("This week"),
+        assertSoon((sessions.value as? String ?? "").hasPrefix("This week"),
                       "sessions value: \(String(describing: sessions.value))")
 
         let volumeLabel = element(labeled: "Volume per week").exists ? "Volume per week" : "Sets per week"
         let volume = element(labeled: volumeLabel)
         XCTAssertTrue(scrollTo(volume, in: app), "volume chart should be one element" + elementDump(app))
-        XCTAssertTrue((volume.value as? String ?? "").hasPrefix("This week"),
+        assertSoon((volume.value as? String ?? "").hasPrefix("This week"),
                       "volume value: \(String(describing: volume.value))")
 
         let card = app.buttons["progress-body-weight-card"]
         XCTAssertTrue(scrollToTap(card, in: app), "body weight card should be reachable")
-        XCTAssertTrue(card.label.contains("since the first entry"),
+        assertSoon(card.label.contains("since the first entry"),
                       "card label should speak the change, got: \(card.label)")
-        XCTAssertTrue(app.staticTexts["BODY WEIGHT"].exists, "card title keeps its own static text")
+        assertSoon(app.staticTexts["BODY WEIGHT"].exists, "card title keeps its own static text")
 
         card.tap()
         let chart = element(labeled: "Body weight over time")
-        XCTAssertTrue(chart.waitForExistence(timeout: 5), "log sheet chart should be one element" + elementDump(app))
+        XCTAssertTrue(chart.waitForExistence(timeout: UIWait.appear), "log sheet chart should be one element" + elementDump(app))
         let value = chart.value as? String ?? ""
         XCTAssertTrue(value.contains(" to ") || value.contains("1 entry"), "chart value: \(value)")
     }
@@ -396,7 +394,7 @@ final class ProgressScreenUITests: ProgressUITestCase {
                       "body weight card should render before the first session"
                         + elementDump(app))
         XCTAssertTrue(scrollTo(app.staticTexts["BODY COMPOSITION"], in: app))
-        XCTAssertFalse(app.staticTexts["Nothing yet."].exists,
+        assertSoon(!app.staticTexts["Nothing yet."].exists,
                        "The tab must not collapse to the empty state when body data exists")
     }
 
@@ -406,11 +404,11 @@ final class ProgressScreenUITests: ProgressUITestCase {
         let app = launch(seed: nil)
         openProgress(in: app)
 
-        XCTAssertTrue(app.staticTexts["Nothing yet."].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts["Nothing yet."].waitForExistence(timeout: UIWait.appear),
                       "A fresh install should see the Progress empty state" + elementDump(app))
         // The check-in is offered in the empty branch too — a new user is
         // exactly who might record soreness first.
-        XCTAssertTrue(app.buttons["progress-soreness-checkin"].exists)
+        assertSoon(app.buttons["progress-soreness-checkin"].exists)
     }
 
     // MARK: - Helpers
@@ -420,13 +418,13 @@ final class ProgressScreenUITests: ProgressUITestCase {
     @discardableResult
     private func scrollTo(_ element: XCUIElement,
                           in app: XCUIApplication,
-                          maxSwipes: Int = 12) -> Bool {
-        var swipes = 0
-        while !element.exists && swipes < maxSwipes {
-            app.swipeUp()
-            swipes += 1
+                          maxDrags: Int = 30) -> Bool {
+        var drags = 0
+        while !element.exists && drags < maxDrags {
+            app.dragUp()
+            drags += 1
         }
-        return element.waitForExistence(timeout: 3)
+        return element.waitForExistence(timeout: UIWait.appear)
     }
 
     /// Drag until `element` can take a tap: whole frame between the status bar
@@ -437,7 +435,7 @@ final class ProgressScreenUITests: ProgressUITestCase {
     private func scrollToTap(_ element: XCUIElement,
                              in app: XCUIApplication,
                              maxDrags: Int = 20) -> Bool {
-        guard element.waitForExistence(timeout: 5) else { return false }
+        guard element.waitForExistence(timeout: UIWait.appear) else { return false }
         let window = app.windows.firstMatch.frame
         let top = window.minY + 70
         let bottom = app.tabBars.firstMatch.frame.minY - 12

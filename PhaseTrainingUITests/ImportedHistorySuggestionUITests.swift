@@ -14,12 +14,11 @@ final class ImportedHistorySuggestionUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset",
                                 "--seed-supersets-demo", "--seed-imported-history"]
         app.launch()
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear))
 
         let pill = app.staticTexts["SUGGESTED · 225 lbs · from history"]
-        var swipes = 0
-        while !(pill.exists && pill.isHittable) && swipes < 8 { app.swipeUp(); swipes += 1 }
-        XCTAssertTrue(pill.waitForExistence(timeout: 5),
+        app.scrollUntilHittable(pill)
+        XCTAssertTrue(pill.waitForExistence(timeout: UIWait.appear),
                       "Back Squat should show the history suggestion")
 
         let shot = XCTAttachment(screenshot: app.screenshot())

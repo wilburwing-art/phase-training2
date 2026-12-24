@@ -13,12 +13,11 @@ final class RepAwareSuggestionUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset",
                                 "--seed-rep-gap", "--seed-supersets-demo"]
         app.launch()
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear))
 
         let pill = app.staticTexts["SUGGESTED · 215 lbs · for 5 reps"]
-        var swipes = 0
-        while !(pill.exists && pill.isHittable) && swipes < 8 { app.swipeUp(); swipes += 1 }
-        XCTAssertTrue(pill.exists, "the old rule would say 190 lbs (+5)")
+        app.scrollUntilHittable(pill)
+        assertSoon(pill.exists, "the old rule would say 190 lbs (+5)")
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "rep-aware-pill"

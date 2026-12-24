@@ -15,23 +15,23 @@ final class StoreScreenshotUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-plan-demo"]
         app.launch()
 
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: UIWait.appear))
         attach(app, "01-today")
 
         app.tabBars.buttons["Week"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Week"].isSelected)
+        assertSoon(app.tabBars.buttons["Week"].isSelected)
         attach(app, "02-week")
 
         app.tabBars.buttons["Library"].tap()
         let core = app.buttons["library-tile-core"]
-        XCTAssertTrue(core.waitForExistence(timeout: 5))
+        XCTAssertTrue(core.waitForExistence(timeout: UIWait.appear))
         attach(app, "03-library")
         core.tap()
         let rollout = app.staticTexts["Ab Wheel Rollout"].firstMatch
-        XCTAssertTrue(rollout.waitForExistence(timeout: 5))
+        XCTAssertTrue(rollout.waitForExistence(timeout: UIWait.appear))
         attach(app, "04-library-core")
         rollout.tap()
-        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: UIWait.appear))
         attach(app, "05-exercise-detail")
     }
 
@@ -41,8 +41,8 @@ final class StoreScreenshotUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-supersets-demo",
                                 "--ui-test-fake-now-playing"]
         app.launch()
-        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["now-playing-toggle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["log-finish"].waitForExistence(timeout: UIWait.appear))
+        XCTAssertTrue(app.buttons["now-playing-toggle"].waitForExistence(timeout: UIWait.appear))
         attach(app, "06-log")
     }
 
@@ -52,9 +52,9 @@ final class StoreScreenshotUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-progress-demo"]
         app.launch()
         let progress = app.tabBars.buttons["Progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 10))
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.appear))
         progress.tap()
-        XCTAssertTrue(progress.isSelected)
+        assertSoon(progress.isSelected)
         attach(app, "07-progress")
     }
 

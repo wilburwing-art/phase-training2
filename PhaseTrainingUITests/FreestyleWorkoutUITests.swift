@@ -18,33 +18,33 @@ final class FreestyleWorkoutUITests: XCTestCase {
         // the seeded plan and the weekday, so accept either path.
         let freestyle = app.buttons["today-freestyle"]
         let trainAnyway = app.buttons["today-train-anyway"]
-        XCTAssertTrue(freestyle.waitForExistence(timeout: 10) || trainAnyway.exists,
-                      "Today offers Freestyle directly or via Train anyway")
+        XCTAssertNotNil(app.firstToAppear([freestyle, trainAnyway]),
+                        "Today offers Freestyle directly or via Train anyway")
         if freestyle.exists {
-            XCTAssertFalse(trainAnyway.exists, "the two never show together")
+            assertSoon(!trainAnyway.exists, "the two never show together")
             freestyle.tap()
         } else {
             trainAnyway.tap()
             let row = app.buttons["override-freestyle"]
-            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertTrue(row.waitForExistence(timeout: UIWait.appear))
             row.tap()
         }
 
         let pickerRow = app.staticTexts.matching(
             NSPredicate(format: "identifier BEGINSWITH 'picker-row-name-'")
         ).firstMatch
-        XCTAssertTrue(pickerRow.waitForExistence(timeout: 5),
+        XCTAssertTrue(pickerRow.waitForExistence(timeout: UIWait.appear),
                       "an empty session opens the picker without a second tap")
         let picked = pickerRow.label
         pickerRow.tap()
 
         let first = app.staticTexts["log-exercise-name-0"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5))
-        XCTAssertTrue(first.label.localizedCaseInsensitiveContains(picked) || picked.isEmpty,
+        XCTAssertTrue(first.waitForExistence(timeout: UIWait.appear))
+        assertSoon(first.label.localizedCaseInsensitiveContains(picked) || picked.isEmpty,
                       "\(first.label) vs \(picked)")
-        XCTAssertFalse(app.staticTexts["log-exercise-name-1"].exists)
-        XCTAssertTrue(app.buttons["log-finish"].exists)
-        XCTAssertTrue(app.buttons["log-add-exercise"].exists || { app.swipeUp(); return app.buttons["log-add-exercise"].exists }())
+        assertSoon(!app.staticTexts["log-exercise-name-1"].exists)
+        assertSoon(app.buttons["log-finish"].exists)
+        XCTAssertTrue(app.scrollUntilHittable(app.buttons["log-add-exercise"]))
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "freestyle-first-exercise"

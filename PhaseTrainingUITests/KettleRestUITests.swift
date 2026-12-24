@@ -13,7 +13,7 @@ final class KettleRestUITests: XCTestCase {
         app.launchArguments += ["--ui-test-onboarded", "--ui-test-reset", "--seed-rest-day-demo"]
         app.launch()
 
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: UIWait.appear),
                       "a rest day should present Today (with the stretching Kettle) without crashing")
     }
 }
