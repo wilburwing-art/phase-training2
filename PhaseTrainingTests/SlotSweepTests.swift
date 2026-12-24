@@ -152,15 +152,16 @@ final class SlotSweepTests: XCTestCase {
         tally.over.append((cell, share))
     }
 
-    /// An injury rules out every horizontal press the kit allows. The other
-    /// press slots fall back to those, so the week owes no press balance.
+    /// An injury leaves at most one of the horizontal presses the kit allows.
+    /// The other press slots fall back to those and a day uses a movement once,
+    /// so the week owes no press balance.
     private func cannotPress(_ profile: DemographicProfile) -> Bool {
         let presses = Set(CoachDatabase.shared.slotMovements(.horizontalPush).map(\.exerciseId))
         let required = CoachDatabase.shared.requiredEquipmentSlugs(forExerciseIds: presses)
         let owned = presses.filter {
             profile.allowedEquipmentSlugs.isEmpty || (required[$0] ?? []).isSubset(of: profile.allowedEquipmentSlugs)
         }
-        return !owned.isEmpty && owned.isSubset(of: profile.excludedExerciseIds)
+        return owned.subtracting(profile.excludedExerciseIds).count < min(2, owned.count)
     }
 
     /// The hard checks a served session fails, read off what the user is shown.

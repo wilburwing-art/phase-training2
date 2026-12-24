@@ -712,6 +712,36 @@ final class SlotServingTests: XCTestCase {
         }
     }
 
+    /// Item 4.24: an AC sprain or a dislocation leaves one press, which fills
+    /// one of a day's press slots and cannot carry the week's push floor.
+    func test_injuryThatLeavesOnePress_stillBuildsTheDay() {
+        let home: [Equipment] = [.dumbbells, .bench]
+        let weeks = [
+            memory("mountaineering", season: .inSeason, days: 4, minutes: 45),
+            memory("mountaineering", season: .preSeason, gear: home, experience: .beginner, days: 3, minutes: 30),
+            memory("alpine-skiing", season: .maintenance, focus: .size, days: 2),
+            memory(focus: .strength, gear: home, experience: .beginner, days: 3, minutes: 75),
+            memory(gear: home, experience: .beginner, days: 3, minutes: 30),
+        ]
+        for injury in ["ac-joint-sprain", "shoulder-dislocation"] {
+            for m in weeks {
+                var hurt = m
+                hurt.userInjuries = [UserInjury(slug: injury)]
+                let excluded = DemographicProfile.from(hurt).excludedExerciseIds
+                let presses = Set([SlotKind.horizontalPush, .inclinePush, .verticalPush]
+                    .flatMap { CoachDatabase.shared.slotMovements($0) }.map(\.exerciseId))
+                XCTAssertEqual(presses.subtracting(excluded).count, 1, injury)
+                let served = week(hurt)
+                let label = "\(m.primarySport?.slug ?? "no sport") \(m.sessionMinutes)min \(injury)"
+                XCTAssertTrue(served.contains(where: isGenerated), label)
+                for workout in served {
+                    XCTAssertNil(workout.fallbackChecks, "\(label): \(workout.title)")
+                    XCTAssertTrue(excluded.isDisjoint(with: ids(workout)), label)
+                }
+            }
+        }
+    }
+
     /// Item 4.22: no biceps movement works without equipment, so a pull day that
     /// requires one changes to Pull + core.
     func test_bodyweightSkier_pullDayChangesToPullAndCore() {

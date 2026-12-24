@@ -141,16 +141,22 @@ private struct Server {
         let plans = (0..<total).map(plan)
         days = plans.indices.map { day in plans[day].map { .generated($0) } ?? .sport(request.sportDay(day)) }
 
-        let presses = plans.compactMap { $0 }.flatMap { [$0.template, $0.easing, $0.pressing].compactMap { $0 } }
-            .flatMap { template in
-                template.slots.filter { [.horizontalPush, .inclinePush, .verticalPush].contains($0.kind) }
-                    .map { SlotFiller.context($0, template) }
+        // Read a template at a time: the one press an injury leaves fills one
+        // slot, and the template's other press slots stay empty.
+        var presses = 0, emptied = 0
+        for template in plans.compactMap({ $0 }).flatMap({ [$0.template, $0.easing, $0.pressing].compactMap { $0 } }) {
+            var used: Set<Int> = []
+            for slot in template.slots where [.horizontalPush, .inclinePush, .verticalPush].contains(slot.kind) {
+                let context = SlotFiller.context(slot, template)
+                presses += 1
+                if SlotFiller.isEmptiedByInjury(context, for: rested, excluding: used) { emptied += 1 }
+                if let press = SlotFiller.fill(context, for: rested, excluding: used).movement { used.insert(press.exerciseId) }
             }
-        let emptied = presses.filter { SlotFiller.isEmptiedByInjury($0, for: rested) }
-        if !emptied.isEmpty {
+        }
+        if emptied > 0 {
             judgedPress = .none
             // Nothing left to press with, so no change of day can help.
-            if emptied.count == presses.count { press = .none }
+            if emptied == presses { press = .none }
         }
     }
 

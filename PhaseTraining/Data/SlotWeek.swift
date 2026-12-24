@@ -213,6 +213,7 @@ enum SlotWeek {
         private var muscles: [MuscleBucket: Double]
         /// Muscles the written days alone take past the ceiling.
         private let outOfReach: Set<MuscleBucket>
+        private let hasWrittenDay: Bool
         private(set) var push: Int
         private(set) var pull: Int
 
@@ -222,6 +223,7 @@ enum SlotWeek {
             let written = days.flatMap { day -> [GeneratedExercise] in
                 if case .written(let rows) = day { return rows } else { return [] }
             }
+            hasWrittenDay = days.contains { if case .written = $0 { return true } else { return false } }
             let writtenSets = SetLedger.planned(rows: written)
             muscles = writtenSets.muscleSets
             outOfReach = Set(MuscleBucket.allCases.filter {
@@ -346,7 +348,9 @@ enum SlotWeek {
         /// first down to the set floor, then by dropping an optional slot whose
         /// prime mover is the muscle over. Only then does a main slot give sets,
         /// or go if it is optional: a beginner's presses alone can pass the
-        /// triceps ceiling. The lead keeps its sets.
+        /// triceps ceiling. A lead gives sets last, and only in a week with no
+        /// written day: an injury that leaves one press puts it in every press
+        /// slot of the week.
         ///
         /// Where the written days alone are over, no cut can bring the week
         /// inside, so accessory slots go to the set floor and no further.
@@ -357,7 +361,7 @@ enum SlotWeek {
                 .max(by: { excess($0) < excess($1) }) {
                 let moves = items.indices.compactMap { index -> Move? in
                     let item = items[index]
-                    guard !item.isFixed, item.slot.tier != .lead, let credit = item.credit[bucket], item.sets > 0 else { return nil }
+                    guard !item.isFixed, item.slot.tier != .lead || !hasWrittenDay, let credit = item.credit[bucket], item.sets > 0 else { return nil }
                     let isAccessory = item.slot.tier == .accessory
                     if outOfReach.contains(bucket), !isAccessory { return nil }
                     if item.sets > SlotSessionFit.setFloor { return Move(item: index, by: -1) }
