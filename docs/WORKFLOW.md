@@ -12,6 +12,7 @@ the copies in `~/.claude/commands/`. Update this doc when they change.
 - **`/feedback`**: reads App Store reviews, TestFlight feedback and pasted email and writes a list of tasks for what survives.
 - **`/next`**: does the next task on the list, commits it, and stops.
 - **`/retro`**: reviews recent sessions and proposes fixes to the commands themselves. Runs weekly, Monday 08:00.
+- **`/flakes`**: finds the tests that flaked in the last week of CI, including ones a retry turned green, and fixes the causes. Runs weekly, Monday 09:00.
 
 ```
 idea ──/roadmap──> ROADMAP.md ──/spec──> PLAN-<track>.md + backlog ─┐
@@ -27,6 +28,7 @@ app code ──/gaps────────────────────
 | `/spec <section>` | The roadmap section, PLAN-next-gen.md, project skills | `PLAN-<track>.md`, `docs/PLAN-backlog-<YYYY-MM>-<track>.md`, a pointer line in ROADMAP, a line added to QUEUE | All 4 together |
 | `/gaps [lens]` | The code, through 8 lenses (feature, signals, competitive, reach, screens, accessibility, generator, coverage) | `docs/PLAN-gap-backlog-<YYYY-MM>[b,c..].md`, a line added to QUEUE | Both |
 | `/feedback [raw=<file>] [out=<dir>]` | `feedback/raw/*.json` from `scripts/asc/pull_feedback.py`, pasted email, the code, every backlog | `docs/PLAN-feedback-<YYYY-MM>[b,c..].md` (paraphrases, no review text), a line added to QUEUE | Both |
+| `/flakes [days]` | `test` workflow logs (`scripts/quality/flake_report.py`), `flake-evidence-*` artifacts | Test or app code, `docs/retro/<date>-flakes.md` | Code only, to `main`, after a UI run on branch `flakes` |
 | `/next` | `docs/QUEUE.md` | Code, `docs/briefs/<item>.md`, the item's checkbox, queue upkeep | Item, tick and queue together |
 | `/retro` | The last `/next`, `/gaps` and `/spec` transcripts, git history | `docs/retro/<date>.md` | Edits nothing else |
 

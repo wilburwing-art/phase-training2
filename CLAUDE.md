@@ -17,6 +17,8 @@ iOS training app (SwiftUI) with a watchOS companion. Targets: `PhaseTraining`, `
 - Two test runs on one simulator restart each other. Run one at a time.
 - Boot the simulator before testing: `xcrun simctl bootstatus <UDID> -b`. On a shut-down simulator xcodebuild cold-boots it per run, and those runs fail with `Application failed preflight checks` or `code 6922` (11e 1.27).
 - `SubscriptionStoreFlowTests` (StoreKit test mode) runs only on the `iPhone 17 Pro iOS 26.2` simulator. On iOS 26.3 to 26.5 it skips (FB22237318).
+- UI tests wait, scroll, type and open menus through `UITestSupport.swift`. Its header lists the flake shapes seen in CI.
+- A new named shard in `.github/ui-shards.json` lists `AAWarmUpUITests` first.
 
 ## Exercise catalog
 
@@ -52,5 +54,6 @@ iOS training app (SwiftUI) with a watchOS companion. Targets: `PhaseTraining`, `
 - `/next` ticks an item only after it runs the item's named test classes itself and they pass. A red main CI run is the next item.
 - Before a push, `/next` sends the diff to the `reviewer` agent (`REVIEW.md` says what matters). `scripts/review/risk_tier.py` sets the risk tier. High-risk commits wait at the release until the owner runs `scripts/review/release_gate.py approve`; agents never do.
 - `/retro` runs weekly (Monday 08:00, launchd `com.wilburwing.phase-training-retro`) and writes `docs/retro/<date>.md`. It edits nothing else.
+- `/flakes` runs weekly (Monday 09:00, launchd `com.wilburwing.phase-training-flakes`, `scripts/quality/flakes_weekly.sh`): finds tests that flaked in CI, fixes the cause, proves it on a CI UI run, pushes to `main`.
 - Repo commands in `.claude/commands/` win over `~/.claude/commands/`; the home copies defer to them.
 - Push straight to `main`, commit the backlog doc by named path.
