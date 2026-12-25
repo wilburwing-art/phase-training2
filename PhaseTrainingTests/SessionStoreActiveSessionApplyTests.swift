@@ -586,6 +586,23 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         }
     }
 
+    /// A session started later from the plan the card edited (4.36).
+    func testSessionStartedAfterACardSwapCarriesNoOldHold() throws {
+        let store = storeWithPushUpNote()
+        func started(_ changes: WorkoutChange...) throws -> LoggedExercise {
+            let planned = workout([gex("ex-0", 11, "Fat-Grip Dead Hang", sets: 5, reps: "8s hold", rest: 180)])
+            let diff = WorkoutDiffBuilder.diff(
+                for: CoachWorkoutProposal(dateString: "2026-12-24", changes: changes, reasoning: nil), workout: planned)
+            return try XCTUnwrap(store.createSession(from: diff.after.toWorkoutTemplate(id: "gen-test")).exercises.first)
+        }
+        let pushUp = try started(swapToPushUp)
+        XCTAssertEqual(pushUp.name, "Push-Up")
+        XCTAssertNil(pushUp.repsLabel)
+        XCTAssertEqual(pushUp.targetReps, 8)
+        let plank = try started(WorkoutChange(op: "swap", fromName: "Fat-Grip Dead Hang", toName: "Front Plank"))
+        XCTAssertEqual(plank.repsLabel, "8s hold")
+    }
+
     // MARK: - Added rows (workout generator 4.35)
 
     func testPickedRowShowsTheExercisesLastNote() throws {

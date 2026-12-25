@@ -186,4 +186,70 @@ final class WorkoutDiffBuilderTests: XCTestCase {
         XCTAssertEqual(diff.after.exercises[2].reps, "8-10")
         XCTAssertEqual(diff.after.exercises[2].repBand, 8...10)
     }
+
+    // MARK: - Hold text on a swap (workout generator 4.36)
+
+    /// The reps text of a slot written as `reps` after a card swaps its
+    /// exercise to `name`.
+    private func swappedSlot(reps: String, to name: String, band: ClosedRange<Int>? = nil) -> GeneratedExercise {
+        var w = fixtureWorkout()
+        w.exercises[0].exerciseId = 303
+        w.exercises[0].name = "Fat-Grip Dead Hang"
+        w.exercises[0].reps = reps
+        w.exercises[0].repBand = band
+        return WorkoutDiffBuilder.diff(
+            for: proposal([WorkoutChange(op: "swap", fromName: "Fat-Grip Dead Hang", toName: name)]),
+            workout: w).after.exercises[0]
+    }
+
+    func testSwapFromAHoldToARepExerciseTakesItsOwnDose() {
+        for hold in ["8s hold", "20-45 sec", "6 hangs (7s on / 3s off)"] {
+            let slot = swappedSlot(reps: hold, to: "Push-Up", band: 8...12)
+            XCTAssertEqual(slot.name, "Push-Up")
+            XCTAssertEqual(slot.reps, "8-15", hold)
+            XCTAssertNil(slot.repBand, hold)
+            XCTAssertEqual(slot.sets, 5, hold)
+            XCTAssertEqual(slot.restSeconds, 180, hold)
+        }
+    }
+
+    func testSwapFromAHoldToATimedDrillTakesItsOwnTime() {
+        XCTAssertEqual(swappedSlot(reps: "8s hold", to: "Jump Rope").reps, "60s")
+    }
+
+    func testSwapFromAHoldToAnExerciseTheCatalogLacksTakesPlainReps() {
+        let slot = swappedSlot(reps: "8s hold", to: "Zorblax Press")
+        XCTAssertEqual(slot.exerciseId, 0)
+        XCTAssertEqual(slot.reps, "8-12")
+    }
+
+    func testSwapBetweenHoldsKeepsTheHold() {
+        for hold in ["Front Plank", "Plank", "Reverse Plank", "L-Sit", "Wall Sit",
+                     "Hangboard Repeaters (Endurance Variant)"] {
+            XCTAssertEqual(swappedSlot(reps: "8s hold", to: hold).reps, "8s hold", hold)
+        }
+    }
+
+    func testSwapFromAHoldToATimedStrengthLiftTakesItsOwnTime() {
+        XCTAssertEqual(swappedSlot(reps: "8s hold", to: "Lateral Step-Up").reps, "25 sec per side")
+    }
+
+    /// A circuit interval on a rep exercise is not a hold.
+    func testSwapInACircuitKeepsTheInterval() {
+        var w = fixtureWorkout()
+        w.exercises[0].exerciseId = ExerciseLookupCache.shared.exerciseID(forName: "Goblet Squat") ?? 0
+        w.exercises[0].name = "Goblet Squat"
+        w.exercises[0].reps = "45 s"
+        let after = WorkoutDiffBuilder.diff(
+            for: proposal([WorkoutChange(op: "swap", fromName: "Goblet Squat", toName: "Push-Up")]),
+            workout: w).after.exercises[0]
+        XCTAssertEqual(after.name, "Push-Up")
+        XCTAssertEqual(after.reps, "45 s")
+    }
+
+    func testSwapFromAPlainDoseKeepsIt() {
+        XCTAssertEqual(swappedSlot(reps: "5", to: "Push-Up").reps, "5")
+        XCTAssertEqual(swappedSlot(reps: "8 per side", to: "Push-Up").reps, "8 per side")
+        XCTAssertEqual(swappedSlot(reps: "5", to: "Front Plank").reps, "5")
+    }
 }

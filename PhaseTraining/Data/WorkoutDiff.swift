@@ -99,6 +99,7 @@ enum WorkoutDiffBuilder {
             // ids. The lookup walks canonical name, then shorthand, slug and
             // aliases, so "Goblet Squat" resolves the way the model writes it.
             let resolved = ExerciseLookupCache.shared.exercise(forName: to)
+            let ownReps = repsReplacingHold(existing, with: resolved)
             workout.exercises[idx] = GeneratedExercise(
                 id: existing.id,                      // keep slot id so SessionStore session id mapping holds
                 exerciseId: resolved?.id ?? 0,        // 0 only when the catalog has no match
@@ -109,9 +110,10 @@ enum WorkoutDiffBuilder {
                 pattern: resolved == nil ? existing.pattern : nil,
                 isCompound: resolved?.isCompound ?? existing.isCompound,
                 // The DOSE is what the user asked to keep — they asked to swap
-                // the movement, not to re-prescribe it.
+                // the movement, not to re-prescribe it. The one exception is
+                // hold text on an exercise that is not a hold.
                 sets: existing.sets,
-                reps: existing.reps,
+                reps: ownReps ?? existing.reps,
                 restSeconds: existing.restSeconds,
                 // notes/rpe/tempo describe the exercise being replaced. notes
                 // in particular can carry a progressive-overload target ("target:
@@ -122,7 +124,7 @@ enum WorkoutDiffBuilder {
                 tempo: nil,
                 source: existing.source,
                 supersetGroup: existing.supersetGroup,
-                repBand: existing.repBand
+                repBand: ownReps == nil ? existing.repBand : nil
             )
 
         case "adjust":
@@ -141,5 +143,18 @@ enum WorkoutDiffBuilder {
         default:
             break
         }
+    }
+
+    /// The new exercise's own reps when `old` is a slot of hold text ("8s
+    /// hold") and the new exercise is not a hold, else nil (workout generator
+    /// 4.36). A circuit's "45 s" of Goblet Squat is work, so it carries over.
+    private static func repsReplacingHold(_ old: GeneratedExercise, with new: Exercise?) -> String? {
+        guard HoldProtocol.parse(old.reps) != nil else { return nil }
+        let text = old.reps.lowercased()
+        let db = CoachDatabase.shared
+        guard text.contains("hold") || text.contains("hang") || db.isHold(exerciseId: old.exerciseId) else { return nil }
+        if let new, db.isHold(exerciseId: new.id) { return nil }
+        guard let own = new?.defaultReps, !own.isEmpty else { return "8-12" }
+        return own
     }
 }

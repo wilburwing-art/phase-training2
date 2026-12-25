@@ -1773,6 +1773,22 @@ final class CoachDatabase {
         return out
     } }
 
+    /// True for a position held for time: a hang, a plank, a wall sit. Drills
+    /// done for time (Jump Rope) and carries are not holds.
+    func isHold(exerciseId: Int) -> Bool { withLock {
+        guard let db else { return false }
+        let sql = "SELECT default_reps FROM exercises WHERE id = ? AND contraction_type = 'isometric'"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            logReadFailure("isHold prepare", db: db)
+            return false
+        }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_int64(stmt, 1, Int64(exerciseId))
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return false }
+        return HoldProtocol.parse(text(stmt, 0)) != nil
+    } }
+
     func exercises(forRoutineId routineId: Int) -> [RoutineExercise] { withLock {
         if let hit = routineExercisesCache[routineId] { return hit }
         let out = readRoutineExercises(forRoutineId: routineId)
