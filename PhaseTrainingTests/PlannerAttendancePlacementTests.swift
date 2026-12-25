@@ -942,6 +942,28 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                                        plan.days.filter { $0.kind == .lift }.count, l)
                         dragged += 1
                     }
+
+                    // Workout generator 4.39: a focus on the weak day while the
+                    // wheel shows a saved workout there. The return rests it.
+                    for profile in [false, true] {
+                        let (store, plan) = placed()
+                        var edited = memory
+                        XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: "a"))
+                        store.setLiftFocus(.push, on: plan.days[from].date, memory: edited, today: today)
+                        if profile {
+                            edited.sessionMinutes = 45
+                            store.generate(from: edited, today: today)
+                        }
+                        XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: nil))
+                        let returned = store.plan!.days.map(\.kind)
+                        store.generate(from: edited, today: today)
+                        let l = "\(name), focus on the weak day, profile \(profile)"
+                        XCTAssertEqual(returned[from], .rest, l)
+                        XCTAssertEqual(store.plan!.days[from].kind, .rest, l)
+                        if !profile { XCTAssertEqual(store.plan!.days.map(\.kind), returned, l) }
+                        XCTAssertEqual(store.plan!.days.filter { $0.kind == .lift }.count,
+                                       plan.days.filter { $0.kind == .lift }.count, l)
+                    }
                 }
             }
         }

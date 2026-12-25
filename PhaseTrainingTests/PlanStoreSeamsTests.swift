@@ -1208,6 +1208,234 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertGreaterThan(drags, 0, "nothing to drag")
     }
 
+    /// Workout generator 4.39: a saved workout tried on a rest or sport day,
+    /// then dragged, given a focus or both. The planned stop shows that day,
+    /// with its sport, before and after a rebuild, and the week keeps its lift
+    /// count.
+    func test_savedWorkoutOffARestOrSportDay_staysThatDayAfterTheWheelsReturn() throws {
+        enum Step: String { case drag, focus }
+        var returns: [DayKind: Int] = [:]
+        var failures: [String] = []
+        for slug in ["trail-running", "alpine-skiing"] {
+            for lifts in 2...3 {
+                let planned = makeStore().generate(from: try sportMemory(slug, .offSeason, lifts: lifts), today: monday()).days
+                for i in planned.indices where planned[i].kind == .rest || planned[i].kind == .sport {
+                    for steps in [[Step.focus], [.drag], [.drag, .focus], [.focus, .drag]] {
+                        for t in planned.indices where t != i && (steps.contains(.drag) || t == (i + 1) % 7) {
+                            // A profile change deals the week anew with the pin counted.
+                            for profile in [false, true] {
+                                var memory = try sportMemory(slug, .offSeason, lifts: lifts)
+                                let store = makeStore()
+                                store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+                                _ = store.generate(from: memory, today: monday())
+                                XCTAssertTrue(store.switchWorkout(on: planned[i].date, to: "a"))
+                                var at = i
+                                for step in steps {
+                                    switch step {
+                                    case .focus:
+                                        store.setLiftFocus(.push, on: planned[at].date, memory: memory, today: monday())
+                                    case .drag:
+                                        store.swap(sourceDate: planned[i].date, targetDate: planned[t].date,
+                                                   memory: memory, today: monday())
+                                        at = t
+                                    }
+                                }
+                                if profile {
+                                    memory.sessionMinutes = memory.sessionMinutes == 45 ? 60 : 45
+                                    _ = store.generate(from: memory, today: monday())
+                                }
+                                let l = "\(slug) \(lifts) lifts, \(planned[i].kind) \(i) \(steps.map(\.rawValue)) to \(at), profile \(profile)"
+                                XCTAssertEqual(day(store, planned[at].date)?.title, "Saved a", "\(l): fixture")
+                                XCTAssertTrue(store.switchWorkout(on: planned[at].date, to: nil))
+                                let returned = try XCTUnwrap(store.plan).days
+                                _ = store.generate(from: memory, today: monday())
+                                let after = try XCTUnwrap(store.plan).days
+                                returns[planned[i].kind, default: 0] += 1
+                                for (when, days) in [("returned", returned), ("rebuilt", after)]
+                                where days[at].kind != planned[i].kind || days[at].sport?.slug != planned[i].sport?.slug {
+                                    failures.append("\(l), \(when): \(days[at].kind) \(days[at].sport?.slug ?? "-")")
+                                }
+                                if !profile, after.map(\.kind) != returned.map(\.kind) {
+                                    failures.append("\(l): \(returned.map(\.kind)) -> \(after.map(\.kind))")
+                                }
+                                let counts = [planned, after].map { $0.filter { $0.kind == .lift }.count }
+                                if counts[0] != counts[1] { failures.append("\(l): \(counts) lifts") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(returns[.rest] ?? 0, 0, "no rest day")
+        XCTAssertGreaterThan(returns[.sport] ?? 0, 0, "no sport day")
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) failures in \(returns):\n" + failures.prefix(30).joined(separator: "\n"))
+    }
+
+    /// Workout generator 4.39: an event or a day off stays on its day when the
+    /// saved workout there is dragged away. The planned stop is then the one the
+    /// new day had, before and after a rebuild. A second drag gives the week it
+    /// gives when the wheel put the workout on that day itself.
+    func test_savedWorkoutDraggedOffABookedDay_givesTheNewDayItsOwnStopBack() throws {
+        var returns = 0
+        var failures: [String] = []
+        for booking in ["race", "sport", "travel", "off"] {
+            for lifts in 2...3 {
+                let memory = try sportMemory("trail-running", .offSeason, lifts: lifts)
+                func booked(_ from: Date) -> PlanStore {
+                    let store = makeStore()
+                    store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+                    _ = store.generate(from: memory, today: monday())
+                    store.updateOverrides(memory: memory, today: monday()) { o in
+                        switch booking {
+                        case "race":   o.events.append(WeekEvent(date: from, title: "Race", kind: .race, sport: nil))
+                        case "sport":  o.events.append(WeekEvent(date: from, title: "Run", kind: .sportSession,
+                                                                 sport: memory.primarySport))
+                        case "travel": o.events.append(WeekEvent(date: from, title: "Trip", kind: .outOfTown, sport: nil))
+                        default:       o.unavailableDays.insert(Weekday.from(date: from, calendar: .current))
+                        }
+                    }
+                    return store
+                }
+                let from = try XCTUnwrap(makeStore().generate(from: memory, today: monday()).days.last { $0.kind == .rest }).date
+                let before = try XCTUnwrap(booked(from).plan).days
+                let s = try XCTUnwrap(before.firstIndex { $0.date == from })
+                for t in before.indices where t != s {
+                    for second in [Int?.none] + before.indices.filter({ $0 != s && $0 != t }).map(Optional.some) {
+                        let store = booked(from)
+                        XCTAssertTrue(store.switchWorkout(on: from, to: "a"))
+                        store.swap(sourceDate: from, targetDate: before[t].date, memory: memory, today: monday())
+                        let at = second ?? t
+                        if let second {
+                            store.swap(sourceDate: before[t].date, targetDate: before[second].date, memory: memory, today: monday())
+                        }
+                        let l = "\(booking) \(lifts) lifts, \(s) to \(t) to \(at)"
+                        XCTAssertEqual(day(store, before[at].date)?.title, "Saved a", "\(l): fixture")
+                        XCTAssertTrue(store.switchWorkout(on: before[at].date, to: nil))
+                        let returned = try XCTUnwrap(store.plan).days
+                        _ = store.generate(from: memory, today: monday())
+                        let after = try XCTUnwrap(store.plan).days
+                        returns += 1
+                        // The planner may move another lift while the saved
+                        // workout is there, so the other days are not compared.
+                        func liftDays(_ days: [DayPlan]) -> Int { days.filter { $0.kind == .lift }.count }
+                        var wanted = before
+                        if let second {
+                            let direct = booked(from)
+                            XCTAssertTrue(direct.switchWorkout(on: before[t].date, to: "a"))
+                            direct.swap(sourceDate: before[t].date, targetDate: before[second].date,
+                                        memory: memory, today: monday())
+                            XCTAssertTrue(direct.switchWorkout(on: before[second].date, to: nil))
+                            wanted = direct.generate(from: memory, today: monday()).days
+                        }
+                        let kinds = "\(wanted.map { "\($0.kind)" }) \(returned.map { "\($0.kind)" }) \(after.map { "\($0.kind)" })"
+                        if after[at].kind != before[t].kind || after[at].sport?.slug != before[t].sport?.slug
+                            || after[s].kind != before[s].kind || liftDays(after) != liftDays(wanted)
+                            || returned.map(\.kind) != after.map(\.kind) {
+                            failures.append("\(l): \(kinds)")
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(returns, 0)
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) failures in \(returns):\n" + failures.prefix(30).joined(separator: "\n"))
+    }
+
+    /// Workout generator 4.39: the day the saved workout lands on keeps its own
+    /// focus, length and session, and the day off holds no hidden lift.
+    func test_savedWorkoutDraggedOffADayOff_keepsTheNewDaysOwnSession() throws {
+        var checked = 0
+        for lifts in 2...3 {
+            for focus in [false, true] {
+                let memory = try sportMemory("trail-running", .offSeason, lifts: lifts)
+                let planned = makeStore().generate(from: memory, today: monday()).days
+                for s in planned.indices where planned[s].kind == .rest {
+                    for t in planned.indices where planned[t].kind == .lift {
+                        let store = makeStore()
+                        store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+                        _ = store.generate(from: memory, today: monday())
+                        if focus { store.setLiftFocus(.push, on: planned[t].date, memory: memory, today: monday()) }
+                        store.updateOverrides(memory: memory, today: monday()) { o in
+                            o.unavailableDays.insert(Weekday.from(date: planned[s].date, calendar: .current))
+                            o.setDetails(DayDetails(kind: .lift, minutes: 35), for: planned[t].date)
+                        }
+                        let before = try XCTUnwrap(store.plan).days
+                        guard before[t].kind == .lift else { continue }
+                        XCTAssertTrue(store.switchWorkout(on: planned[s].date, to: "a"))
+                        store.swap(sourceDate: planned[s].date, targetDate: planned[t].date, memory: memory, today: monday())
+                        XCTAssertEqual(day(store, planned[t].date)?.title, "Saved a", "fixture")
+                        XCTAssertTrue(store.switchWorkout(on: planned[t].date, to: nil))
+                        _ = store.generate(from: memory, today: monday())
+
+                        let l = "\(lifts) lifts, focus \(focus), \(s) to \(t)"
+                        let after = try XCTUnwrap(store.plan).days
+                        XCTAssertEqual(after[t].title, before[t].title, l)
+                        XCTAssertEqual(after[t].liftIndex, before[t].liftIndex, l)
+                        XCTAssertEqual(after[t].durationMinutes, 35, l)
+                        XCTAssertEqual(store.overrides.override(on: planned[t].date)?.liftFocus, focus ? .push : nil, l)
+                        XCTAssertNil(store.overrides.override(on: planned[s].date), l)
+                        store.updateOverrides(memory: memory, today: monday()) {
+                            $0.unavailableDays.remove(Weekday.from(date: planned[s].date, calendar: .current))
+                        }
+                        // The same week with the day off and no saved workout.
+                        let control = makeStore()
+                        _ = control.generate(from: memory, today: monday())
+                        if focus { control.setLiftFocus(.push, on: planned[t].date, memory: memory, today: monday()) }
+                        for off in [true, false] {
+                            control.updateOverrides(memory: memory, today: monday()) { o in
+                                let weekday = Weekday.from(date: planned[s].date, calendar: .current)
+                                if off { o.unavailableDays.insert(weekday) } else { o.unavailableDays.remove(weekday) }
+                            }
+                        }
+                        XCTAssertEqual(store.plan?.days.filter { $0.kind == .lift }.count,
+                                       control.plan?.days.filter { $0.kind == .lift }.count, "\(l), day on again")
+                        checked += 1
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 0)
+    }
+
+    /// Workout generator 4.39: a focus on a day whose saved workout was cleared
+    /// is the user's own lift. The wheel's return leaves its pin.
+    func test_focusAfterAClearedSavedWorkout_outlastsTheWheelsReturn() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+        let rest = try XCTUnwrap(store.generate(from: memory, today: monday()).days.last { $0.kind == .rest }).date
+        XCTAssertTrue(store.switchWorkout(on: rest, to: "a"))
+        store.updateOverrides(memory: memory, today: monday()) { $0.clearDate(rest) }
+        store.setLiftFocus(.push, on: rest, memory: memory, today: monday())
+        XCTAssertTrue(store.switchWorkout(on: rest, to: "a"))
+        XCTAssertTrue(store.switchWorkout(on: rest, to: nil))
+        _ = store.generate(from: memory, today: monday())
+        XCTAssertEqual(day(store, rest)?.kind, .lift)
+        XCTAssertEqual(store.overrides.override(on: rest)?.liftFocus, .push)
+    }
+
+    /// Workout generator 4.39: the stop keeps a sport the user picked over the
+    /// one the week trains.
+    func test_savedWorkoutDraggedOffAnotherSportsDay_keepsThatSport() throws {
+        let memory = try sportMemory("trail-running", .offSeason, lifts: 2)
+        let store = makeStore()
+        store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+        let days = store.generate(from: memory, today: monday()).days
+        let from = try XCTUnwrap(days.last { $0.kind == .sport }).date
+        let to = try XCTUnwrap(days.first { $0.kind == .lift }).date
+        store.updateOverrides(memory: memory, today: monday()) {
+            $0.dayOverrides[Calendar.current.startOfDay(for: from)] = .sport(sportSlug: "climbing")
+        }
+        XCTAssertEqual(day(store, from)?.sport?.slug, "climbing", "fixture")
+        XCTAssertTrue(store.switchWorkout(on: from, to: "a"))
+        store.swap(sourceDate: from, targetDate: to, memory: memory, today: monday())
+        XCTAssertTrue(store.switchWorkout(on: to, to: nil))
+        XCTAssertEqual(day(store, to)?.sport?.slug, "climbing")
+        _ = store.generate(from: memory, today: monday())
+        XCTAssertEqual(day(store, to)?.kind, .sport)
+        XCTAssertEqual(day(store, to)?.sport?.slug, "climbing")
+    }
+
     /// Workout generator 4.34: two saved workouts dragged off rest days, one
     /// before the week was dealt anew and one after, both returned with no
     /// rebuild in between. The week still gets its planned lifts.

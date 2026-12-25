@@ -245,6 +245,9 @@ struct DisplacedPlan: Codable, Hashable {
     var workout: GeneratedWorkout?
     var reason: String?
     var routineId: Int?
+    /// The sport of a sport day, which a rebuild drops from a day pinned as a
+    /// lift (workout generator 4.39).
+    var sportSlug: String?
     /// The pins written for a lift that left this day by itself, when the day
     /// was displaced (user model 2.27). Restoring the day drops them, unless
     /// the user edited one of their days since (workout generator 4.30).
@@ -262,12 +265,17 @@ struct DisplacedPlan: Codable, Hashable {
     /// them then. A week dealt anew has them in its target, so
     /// `PlanStore.generate` clears this (workout generator 4.33).
     var heldWithPins: Bool?
-    /// Set when a drag moved the saved workout and pinned its new day as a
-    /// lift while this stop is a rest day. True while the held week counts that
-    /// pin on top of its planned lifts; false once `PlanStore.generate` dealt
-    /// the week anew with the pin in its target. Restoring the day pins it at
-    /// rest (workout generator 4.34).
+    /// Set when a drag or a focus pinned the saved workout's day as a lift
+    /// while this stop is a rest or sport day. True while the held week counts
+    /// that pin on top of its planned lifts; false once `PlanStore.generate`
+    /// dealt the week anew with the pin in its target. Restoring the day pins
+    /// it as the stop's kind (workout generator 4.34 and 4.39).
     var dragPinOnTop: Bool?
+
+    /// Note a lift pin written over this stop, unless one is noted already.
+    mutating func notePinOnTop() {
+        if kind == .rest || kind == .sport, dragPinOnTop == nil { dragPinOnTop = true }
+    }
 
     /// Whether `deal` was made before `movedLiftPins`, so its lift target does
     /// not count them. A deal made after them has no kind for a pinned day, and
@@ -276,6 +284,18 @@ struct DisplacedPlan: Codable, Hashable {
         (movedLiftPins ?? []).contains {
             $0.kind.asKind == .lift && deal.kind(on: $0.date, calendar: calendar) != nil
         }
+    }
+}
+
+extension DisplacedPlan {
+    /// The stop `day` is before a saved workout goes on it.
+    init(of day: DayPlan) {
+        kind = day.kind
+        title = day.title
+        workout = day.generatedWorkout
+        reason = day.generatedReason
+        routineId = day.routineId
+        sportSlug = day.kind == .sport ? day.sport?.slug : nil
     }
 }
 

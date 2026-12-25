@@ -50,7 +50,7 @@ extension PlanStore {
         guard let idx = plan.days.firstIndex(where: { cal.isDate($0.date, inSameDayAs: date) })
         else { return false }
         let key = cal.startOfDay(for: date)
-        displace(plan.days[idx], key: key)
+        displace(plan.days[idx], key: key, to: &overrides)
         overrides.customRoutineByDate[key] = sampleId
         plan.days[idx].generatedWorkout = workout
         plan.days[idx].title = title
@@ -74,7 +74,7 @@ extension PlanStore {
         if let routineId {
             guard let custom = customStore?.routines.first(where: { $0.id == routineId })
             else { return false }
-            displace(plan.days[idx], key: key)
+            displace(plan.days[idx], key: key, to: &overrides)
             overrides.customRoutineByDate[key] = routineId
             plan.days[idx].generatedWorkout = composeWorkout(fromCustom: custom)
             plan.days[idx].title = custom.name.isEmpty ? "Custom workout" : custom.name
@@ -90,6 +90,7 @@ extension PlanStore {
                 plan.days[idx].generatedWorkout = displaced.workout
                 plan.days[idx].generatedReason = displaced.reason
                 plan.days[idx].routineId = displaced.routineId
+                if let slug = displaced.sportSlug { plan.days[idx].sport = Sport.resolve(slug: slug) }
                 // Before the drop, which can put a saved workout and its own
                 // stash back on this day.
                 overrides.displacedPlanByDate?.removeValue(forKey: key)
@@ -113,19 +114,17 @@ extension PlanStore {
     /// 2.27), and the stash keeps those pins, what they replaced, and where the
     /// lift's saved workout and details were, so the planned stop can take
     /// them back.
-    private func displace(_ day: DayPlan, key: Date) {
-        guard overrides.displacedPlanByDate?[key] == nil else { return }
-        let before = overrides
-        let (pinned, origins) = keepMovedLifts(off: day.date, to: &overrides)
+    func displace(_ day: DayPlan, key: Date, to o: inout WeekOverrides) {
+        guard o.displacedPlanByDate?[key] == nil else { return }
+        let before = o
+        let (pinned, origins) = keepMovedLifts(off: day.date, to: &o)
         let replaced = pinned.compactMap { before.movedLiftPin(on: $0.date) }
-        var stash = overrides.displacedPlanByDate ?? [:]
-        stash[key] = DisplacedPlan(kind: day.kind, title: day.title,
-                                   workout: day.generatedWorkout,
-                                   reason: day.generatedReason,
-                                   routineId: day.routineId,
-                                   movedLiftPins: pinned.isEmpty ? nil : pinned,
-                                   replacedPins: replaced.isEmpty ? nil : replaced,
-                                   movedLiftOrigins: origins.isEmpty ? nil : origins)
-        overrides.displacedPlanByDate = stash
+        var stash = o.displacedPlanByDate ?? [:]
+        var stop = DisplacedPlan(of: day)
+        stop.movedLiftPins = pinned.isEmpty ? nil : pinned
+        stop.replacedPins = replaced.isEmpty ? nil : replaced
+        stop.movedLiftOrigins = origins.isEmpty ? nil : origins
+        stash[key] = stop
+        o.displacedPlanByDate = stash
     }
 }

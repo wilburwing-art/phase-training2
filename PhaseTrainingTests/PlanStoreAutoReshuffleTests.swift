@@ -1200,6 +1200,43 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(store.overrides.override(on: to)?.liftFocus, .pull)
     }
 
+    /// Workout generator 4.39: a focus set on the missed day while the wheel
+    /// shows a saved workout there. The return rests that day, and a rebuild
+    /// changes nothing. A focus the missed lift already had stays its own.
+    func test_focusOnTheWheelsMissedDay_leavesNoExtraLiftAfterTheReturn() throws {
+        for ownFocus in [false, true] {
+            // An own focus and a profile change bring the lift back on the
+            // missed day with no edit at all (workout generator 4.48).
+            for profile in ownFocus ? [false] : [false, true] {
+                var memory = rebuildMemory()
+                let store = freshStore(today: monday())
+                store.customStore = savedA()
+                let missed = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift }).date
+                if ownFocus { store.setLiftFocus(.push, on: missed, memory: memory, today: monday()) }
+                let now = cal.date(byAdding: .day, value: 1, to: missed)!
+                XCTAssertEqual(store.autoApplyMissedReshuffles(now: now).count, 1, "fixture")
+                let before = kinds(store)
+
+                XCTAssertTrue(store.switchWorkout(on: missed, to: "a"))
+                store.setLiftFocus(.pull, on: missed, memory: memory, today: now)
+                if profile {
+                    memory.sessionMinutes = 45
+                    store.generate(from: memory, today: now)
+                }
+                XCTAssertTrue(store.switchWorkout(on: missed, to: nil))
+                let returned = kinds(store)
+                store.generate(from: memory, today: now)
+
+                let l = "own focus \(ownFocus), profile \(profile): \(before) -> \(returned) -> \(kinds(store))"
+                XCTAssertEqual(dayOn(missed, in: store)?.kind, .rest, l)
+                XCTAssertEqual(kinds(store).filter { $0 == .lift }.count, before.filter { $0 == .lift }.count, l)
+                if !profile {
+                    XCTAssertEqual(kinds(store), returned, l)
+                }
+            }
+        }
+    }
+
     private func savedA() -> CustomRoutineStore {
         let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "auto-drag-\(UUID())")!,
                                           userDB: UserDatabase(path: ":memory:"))
