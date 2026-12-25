@@ -88,12 +88,13 @@ extension PlanStore {
     }
 
     /// Take back the pins `keepMovedLifts` wrote, when Today's wheel returns
-    /// to the planned stop on `restored`. A pin that changed since is the
+    /// to the planned stop on `restored`, and put back what they `replaced`
+    /// (workout generator 4.32). A pin that changed since is the
     /// user's edit and stays (workout generator 4.30). An edit that still books
     /// its day stops the move from replaying, so the other pins stay too and
     /// `restored` rests, or a rebuild would set the lift there again.
-    func dropMovedLiftPins(_ pins: [MovedLiftPin], restoring restored: Date, in plan: WeekPlan,
-                           to o: inout WeekOverrides) {
+    func dropMovedLiftPins(_ pins: [MovedLiftPin], replaced: [MovedLiftPin], restoring restored: Date,
+                           in plan: WeekPlan, to o: inout WeekOverrides) {
         let cal = Calendar.current
         let unchanged = pins.filter { o.movedLiftPin(on: $0.date, calendar: cal) == $0 }
         if pins.contains(where: { !unchanged.contains($0) && o.booksKind(on: $0.date, calendar: cal) }) {
@@ -104,7 +105,9 @@ extension PlanStore {
         }
         for pin in unchanged {
             o.dayOverrides = o.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: pin.date) }
-            o.setKeptLiftIndex(nil, for: pin.date, calendar: cal)
+            let earlier = replaced.first { cal.isDate($0.date, inSameDayAs: pin.date) }
+            if let earlier { o.dayOverrides[cal.startOfDay(for: pin.date)] = earlier.kind }
+            o.setKeptLiftIndex(earlier?.liftIndex, for: pin.date, movedReason: earlier?.movedReason, calendar: cal)
         }
     }
 

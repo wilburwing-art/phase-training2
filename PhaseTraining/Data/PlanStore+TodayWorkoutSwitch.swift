@@ -90,7 +90,8 @@ extension PlanStore {
                 plan.days[idx].generatedWorkout = displaced.workout
                 plan.days[idx].generatedReason = displaced.reason
                 plan.days[idx].routineId = displaced.routineId
-                dropMovedLiftPins(displaced.movedLiftPins ?? [], restoring: date, in: plan, to: &overrides)
+                dropMovedLiftPins(displaced.movedLiftPins ?? [], replaced: displaced.replacedPins ?? [],
+                                  restoring: date, in: plan, to: &overrides)
                 overrides.displacedPlanByDate?.removeValue(forKey: key)
             }
             // No stash means nothing was displaced through this path, so the
@@ -108,16 +109,20 @@ extension PlanStore {
     /// between two saved workouts must not overwrite the stash with another
     /// saved workout, or the planned stop is lost. A lift that left the day by
     /// itself is pinned on its new day, or a rebuild would lose it (user model
-    /// 2.27), and the stash keeps those pins so the planned stop can drop them.
+    /// 2.27), and the stash keeps those pins, and what they replaced, so the
+    /// planned stop can take them back.
     private func displace(_ day: DayPlan, key: Date) {
         guard overrides.displacedPlanByDate?[key] == nil else { return }
+        let before = overrides
         let pinned = keepMovedLifts(off: day.date, to: &overrides)
+        let replaced = pinned.compactMap { before.movedLiftPin(on: $0.date) }
         var stash = overrides.displacedPlanByDate ?? [:]
         stash[key] = DisplacedPlan(kind: day.kind, title: day.title,
                                    workout: day.generatedWorkout,
                                    reason: day.generatedReason,
                                    routineId: day.routineId,
-                                   movedLiftPins: pinned.isEmpty ? nil : pinned)
+                                   movedLiftPins: pinned.isEmpty ? nil : pinned,
+                                   replacedPins: replaced.isEmpty ? nil : replaced)
         overrides.displacedPlanByDate = stash
     }
 }

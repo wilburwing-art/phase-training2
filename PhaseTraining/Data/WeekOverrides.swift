@@ -249,9 +249,14 @@ struct DisplacedPlan: Codable, Hashable {
     /// was displaced (user model 2.27). Restoring the day drops them, unless
     /// the user edited one of their days since (workout generator 4.30).
     var movedLiftPins: [MovedLiftPin]?
+    /// What the days in `movedLiftPins` held before, such as a focus on a day
+    /// the lift has since left. Restoring the day puts them back (workout
+    /// generator 4.32).
+    var replacedPins: [MovedLiftPin]?
 }
 
-/// What displacing a day pinned on another date, as written.
+/// The pin another date held when a day was displaced: the one displacing
+/// wrote there, or the one it replaced.
 struct MovedLiftPin: Codable, Hashable {
     var date: Date
     var kind: DayKindOverride

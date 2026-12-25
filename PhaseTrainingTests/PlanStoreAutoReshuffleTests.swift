@@ -998,6 +998,53 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(returned.dropFirst(), edited.dropFirst(), "only the missed Monday changes")
     }
 
+    /// Workout generator 4.32: a lift with a focus that was missed and moved
+    /// twice. A saved workout tried on either day it left and taken back leaves
+    /// the week as it was, focus included.
+    func test_focusOnADayTheLiftLeft_survivesTheWheelsReturn() throws {
+        for wheelOnSecond in [false, true] {
+            let memory = rebuildMemory()
+            let store = freshStore(today: monday())
+            let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "auto-left-\(UUID())")!,
+                                              userDB: UserDatabase(path: ":memory:"))
+            routines.routines = [CustomRoutine(
+                id: "a", name: "Saved a",
+                exercises: [CustomRoutineExercise(id: "x", exerciseId: 101, name: "X", position: 0, sets: 3,
+                                                  reps: "8", rest: "90s", notes: nil, supersetGroup: nil)],
+                createdAt: monday())]
+            store.customStore = routines
+            let first = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift }).date
+            store.setLiftFocus(.push, on: first, memory: memory, today: monday())
+            func move(_ missed: Date) throws -> (to: Date, now: Date) {
+                let now = cal.date(byAdding: .day, value: 1, to: missed)!
+                let entry = try XCTUnwrap(store.autoApplyMissedReshuffles(now: now).first {
+                    cal.isDate($0.date, inSameDayAs: missed)
+                })
+                guard case .reshuffledTo(let to) = entry.resolution else {
+                    throw NSError(domain: "fixture: expected a move, got \(entry.resolution)", code: 1)
+                }
+                return (to, now)
+            }
+            let second = try move(first).to
+            let (last, now) = try move(second)
+            let l = "wheel on second \(wheelOnSecond)"
+            let before = kinds(store)
+            let title = dayOn(last, in: store)?.title
+            let overrides = store.overrides
+            let wheel = wheelOnSecond ? second : first
+
+            XCTAssertTrue(store.switchWorkout(on: wheel, to: "a"))
+            XCTAssertEqual(store.overrides.override(on: last)?.liftFocus, .push, "\(l): fixture, the wheel pins it")
+            XCTAssertTrue(store.switchWorkout(on: wheel, to: nil))
+
+            XCTAssertEqual(store.overrides.dayOverrides, overrides.dayOverrides, l)
+            XCTAssertEqual(store.overrides.keptLiftIndexByDate, overrides.keptLiftIndexByDate, l)
+            store.generate(from: memory, today: now)
+            XCTAssertEqual(kinds(store), before, l)
+            XCTAssertEqual(dayOn(last, in: store)?.title, title, l)
+        }
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no
