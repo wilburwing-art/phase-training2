@@ -90,8 +90,10 @@ extension PlanStore {
                 plan.days[idx].generatedWorkout = displaced.workout
                 plan.days[idx].generatedReason = displaced.reason
                 plan.days[idx].routineId = displaced.routineId
-                dropMovedLiftPins(of: displaced, restoring: date, in: &plan, to: &overrides)
+                // Before the drop, which can put a saved workout and its own
+                // stash back on this day.
                 overrides.displacedPlanByDate?.removeValue(forKey: key)
+                dropMovedLiftPins(of: displaced, restoring: date, in: &plan, to: &overrides)
             }
             // No stash means nothing was displaced through this path, so the
             // day is already the planner's. Leave it alone rather than
@@ -108,12 +110,13 @@ extension PlanStore {
     /// between two saved workouts must not overwrite the stash with another
     /// saved workout, or the planned stop is lost. A lift that left the day by
     /// itself is pinned on its new day, or a rebuild would lose it (user model
-    /// 2.27), and the stash keeps those pins, and what they replaced, so the
-    /// planned stop can take them back.
+    /// 2.27), and the stash keeps those pins, what they replaced, and where the
+    /// lift's saved workout and details were, so the planned stop can take
+    /// them back.
     private func displace(_ day: DayPlan, key: Date) {
         guard overrides.displacedPlanByDate?[key] == nil else { return }
         let before = overrides
-        let pinned = keepMovedLifts(off: day.date, to: &overrides)
+        let (pinned, origins) = keepMovedLifts(off: day.date, to: &overrides)
         let replaced = pinned.compactMap { before.movedLiftPin(on: $0.date) }
         var stash = overrides.displacedPlanByDate ?? [:]
         stash[key] = DisplacedPlan(kind: day.kind, title: day.title,
@@ -121,7 +124,8 @@ extension PlanStore {
                                    reason: day.generatedReason,
                                    routineId: day.routineId,
                                    movedLiftPins: pinned.isEmpty ? nil : pinned,
-                                   replacedPins: replaced.isEmpty ? nil : replaced)
+                                   replacedPins: replaced.isEmpty ? nil : replaced,
+                                   movedLiftOrigins: origins.isEmpty ? nil : origins)
         overrides.displacedPlanByDate = stash
     }
 }

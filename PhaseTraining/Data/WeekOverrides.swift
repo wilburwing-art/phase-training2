@@ -253,6 +253,10 @@ struct DisplacedPlan: Codable, Hashable {
     /// the lift has since left. Restoring the day puts them back (workout
     /// generator 4.32).
     var replacedPins: [MovedLiftPin]?
+    /// Where the saved workout and the session details of each lift in
+    /// `movedLiftPins` were before. Restoring the day moves them back (workout
+    /// generator 4.37).
+    var movedLiftOrigins: [MovedLiftOrigin]?
     /// True while the held week counts `movedLiftPins` on top of its planned
     /// lifts: an edit held a deal made before them. Restoring the day keeps
     /// them then. A week dealt anew has them in its target, so
@@ -264,6 +268,15 @@ struct DisplacedPlan: Codable, Hashable {
     /// the week anew with the pin in its target. Restoring the day pins it at
     /// rest (workout generator 4.34).
     var dragPinOnTop: Bool?
+
+    /// Whether `deal` was made before `movedLiftPins`, so its lift target does
+    /// not count them. A deal made after them has no kind for a pinned day, and
+    /// neither has the rebuild of a held one: `heldWithPins` tells that apart.
+    func pinsPostdate(_ deal: WeekDeal, calendar: Calendar) -> Bool {
+        (movedLiftPins ?? []).contains {
+            $0.kind.asKind == .lift && deal.kind(on: $0.date, calendar: calendar) != nil
+        }
+    }
 }
 
 /// The pin another date held when a day was displaced: the one displacing
@@ -273,6 +286,18 @@ struct MovedLiftPin: Codable, Hashable {
     var kind: DayKindOverride
     var liftIndex: Int?
     var movedReason: String?
+    /// The saved workout the day held, so one put on or taken off since reads
+    /// as the user's edit (workout generator 4.37).
+    var savedWorkoutId: String?
+}
+
+/// What pinning a lift that moved by itself brought to its new day `to`: the
+/// dates its saved workout and its session details came from. nil when it had
+/// none, or `to` held them already.
+struct MovedLiftOrigin: Codable, Hashable {
+    var to: Date
+    var savedFrom: Date?
+    var detailsFrom: Date?
 }
 
 // MARK: - Day details
@@ -406,10 +431,7 @@ extension WeekOverrides {
         guard let deal = plan.deal else { return }
         displacedPlanByDate = displacedPlanByDate?.mapValues { stash in
             var stash = stash
-            let predates = (stash.movedLiftPins ?? []).contains {
-                $0.kind.asKind == .lift && deal.kind(on: $0.date, calendar: calendar) != nil
-            }
-            if predates { stash.heldWithPins = true }
+            if stash.pinsPostdate(deal, calendar: calendar) { stash.heldWithPins = true }
             return stash
         }
     }
@@ -545,7 +567,8 @@ extension WeekOverrides {
     func movedLiftPin(on date: Date, calendar: Calendar = .current) -> MovedLiftPin? {
         override(on: date, calendar: calendar).map {
             MovedLiftPin(date: date, kind: $0, liftIndex: keptLiftIndex(on: date, calendar: calendar),
-                         movedReason: movedReason(on: date, calendar: calendar))
+                         movedReason: movedReason(on: date, calendar: calendar),
+                         savedWorkoutId: customRoutineId(for: date, calendar: calendar))
         }
     }
 

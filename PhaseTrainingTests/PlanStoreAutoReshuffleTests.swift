@@ -1211,6 +1211,241 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         return routines
     }
 
+    // MARK: - 4.37 The wheel's return when the moved lift was a saved workout
+
+    private struct MovedSavedLift {
+        var store: PlanStore
+        var memory: TrainingMemory
+        /// The days the lift left, oldest first.
+        var left: [Date]
+        var to: Date
+        var now: Date
+        var entryId: UUID
+    }
+
+    /// A week whose first lift held "Saved a", with a coach's length when
+    /// `minutes` is set, and was missed and moved by itself once or twice.
+    private func movedSavedLift(twice: Bool, minutes: Int?) throws -> MovedSavedLift {
+        let memory = rebuildMemory()
+        let store = freshStore(today: monday())
+        let routines = savedA()
+        routines.routines += ["b", "c"].map { id in
+            CustomRoutine(id: id, name: "Saved \(id)", exercises: routines.routines[0].exercises, createdAt: monday())
+        }
+        store.customStore = routines
+        let first = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift }).date
+        store.updateOverrides(memory: memory, today: monday()) { $0.customRoutineByDate[first] = "a" }
+        if let minutes {
+            let id = try XCTUnwrap(dayOn(first, in: store)).id
+            store.applyAccepted(try XCTUnwrap(store.propose([.shorten(dayId: id, toMinutes: minutes)])))
+        }
+        var w = MovedSavedLift(store: store, memory: memory, left: [], to: first, now: monday(), entryId: UUID())
+        for _ in 0..<(twice ? 2 : 1) {
+            w.left.append(w.to)
+            w.now = cal.date(byAdding: .day, value: 1, to: w.to)!
+            let entry = try XCTUnwrap(store.autoApplyMissedReshuffles(now: w.now).first {
+                cal.isDate($0.date, inSameDayAs: w.to)
+            })
+            guard case .reshuffledTo(let to) = entry.resolution else {
+                throw NSError(domain: "fixture: expected a move, got \(entry.resolution)", code: 1)
+            }
+            w.to = to
+            w.entryId = entry.id
+        }
+        XCTAssertEqual(dayOn(w.to, in: store)?.title, "Saved a", "fixture")
+        return w
+    }
+
+    private func titles(_ store: PlanStore) -> [String] {
+        (store.plan?.days ?? []).sorted { $0.date < $1.date }.map(\.title)
+    }
+
+    private func lifts(_ store: PlanStore) -> Int { kinds(store).filter { $0 == .lift }.count }
+
+    func test_wheelsReturn_putsTheMovedSavedWorkoutBack() throws {
+        for minutes in [nil, 30] {
+            for (twice, wheel) in [(false, 0), (true, 0), (true, 1)] {
+                for rebuildAway in [false, true] {
+                    let w = try movedSavedLift(twice: twice, minutes: minutes)
+                    let l = "minutes \(minutes ?? 0), twice \(twice), wheel \(wheel), rebuilt \(rebuildAway)"
+                    let kindsBefore = kinds(w.store), titlesBefore = titles(w.store), before = w.store.overrides
+
+                    XCTAssertTrue(w.store.switchWorkout(on: w.left[wheel], to: "b"))
+                    if rebuildAway { w.store.generate(from: w.memory, today: w.now) }
+                    XCTAssertEqual(dayOn(w.left[wheel], in: w.store)?.title, "Saved b", l)
+                    XCTAssertEqual(dayOn(w.to, in: w.store)?.title, "Saved a", l)
+                    XCTAssertTrue(w.store.switchWorkout(on: w.left[wheel], to: nil))
+
+                    for step in ["return", "rebuild"] {
+                        // A rebuild while the wheel is away deals the other days
+                        // around its workout, which the next rebuild undoes.
+                        if !rebuildAway || step == "rebuild" {
+                            XCTAssertEqual(kinds(w.store), kindsBefore, "\(l), \(step)")
+                            XCTAssertEqual(titles(w.store), titlesBefore, "\(l), \(step)")
+                        }
+                        XCTAssertEqual(dayOn(w.to, in: w.store)?.durationMinutes, minutes, "\(l), \(step)")
+                        XCTAssertEqual(w.store.overrides.customRoutineByDate, before.customRoutineByDate, "\(l), \(step)")
+                        XCTAssertEqual(w.store.overrides.dayOverrides, before.dayOverrides, "\(l), \(step)")
+                        XCTAssertEqual(w.store.overrides.detailsByDate, before.detailsByDate, "\(l), \(step)")
+                        w.store.generate(from: w.memory, today: w.now)
+                    }
+                }
+            }
+        }
+    }
+
+    func test_undoAfterTheWheelsReturn_keepsTheLengthOnTheMissedDay() throws {
+        let w = try movedSavedLift(twice: false, minutes: 30)
+        let missed = w.left[0]
+        XCTAssertTrue(w.store.switchWorkout(on: missed, to: "b"))
+        XCTAssertTrue(w.store.switchWorkout(on: missed, to: nil))
+
+        XCTAssertTrue(w.store.undoAutoReshuffle(entryId: w.entryId, now: w.now))
+        w.store.generate(from: w.memory, today: w.now)
+
+        XCTAssertEqual(dayOn(missed, in: w.store)?.title, "Saved a", "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(missed, in: w.store)?.durationMinutes, 30)
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .rest, "\(kinds(w.store))")
+    }
+
+    func test_editWhileTheWheelIsAway_keepsTheMovedSavedWorkoutAndTheLiftCount() throws {
+        enum Edit: CaseIterable { case focusElsewhere, focusMoved, otherSaved, savedRemoved }
+        enum Profile: CaseIterable { case same, changedBefore, changedAfter }
+        for edit in Edit.allCases {
+            for (twice, wheel) in [(false, 0), (true, 0), (true, 1)] {
+                for profile in Profile.allCases {
+                    var w = try movedSavedLift(twice: twice, minutes: nil)
+                    let planned = lifts(w.store)
+                    let l = "\(edit), twice \(twice), wheel \(wheel), profile \(profile)"
+                    func changeProfile() {
+                        w.memory.sessionMinutes = 45
+                        w.store.generate(from: w.memory, today: w.now)
+                    }
+
+                    XCTAssertTrue(w.store.switchWorkout(on: w.left[wheel], to: "b"))
+                    if profile == .changedBefore { changeProfile() }
+                    switch edit {
+                    case .focusElsewhere:
+                        let other = try XCTUnwrap(w.store.plan?.days.last {
+                            $0.kind == .lift && $0.date >= cal.startOfDay(for: w.now) && !cal.isDate($0.date, inSameDayAs: w.to)
+                        }).date
+                        w.store.setLiftFocus(.push, on: other, memory: w.memory, today: w.now)
+                    case .focusMoved:
+                        w.store.setLiftFocus(.push, on: w.to, memory: w.memory, today: w.now)
+                    case .otherSaved:
+                        w.store.scheduleSavedWorkout("c", on: w.to, memory: w.memory, today: w.now)
+                    case .savedRemoved:
+                        w.store.updateOverrides(memory: w.memory, today: w.now) { $0.setSavedWorkout(nil, for: w.to) }
+                    }
+                    if profile == .changedAfter { changeProfile() }
+                    XCTAssertTrue(w.store.switchWorkout(on: w.left[wheel], to: nil))
+                    w.store.generate(from: w.memory, today: w.now)
+
+                    XCTAssertEqual(lifts(w.store), planned, "\(l): \(kinds(w.store))")
+                    XCTAssertEqual(dayOn(w.left[wheel], in: w.store)?.kind, .rest, "\(l): \(kinds(w.store))")
+                    let expected: String? = switch edit {
+                    case .focusElsewhere, .focusMoved: "Saved a"
+                    case .otherSaved: "Saved c"
+                    case .savedRemoved: nil
+                    }
+                    XCTAssertEqual(titles(w.store).filter { $0.hasPrefix("Saved") }, expected.map { [$0] } ?? [], l)
+                    XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .lift, "\(l): \(kinds(w.store))")
+                }
+            }
+        }
+    }
+
+    /// A rebuild while the wheel is away gives the moved lift's day a new id.
+    /// Dragging it right after the return still takes the saved workout along.
+    func test_dragAfterTheWheelsReturn_takesTheMovedSavedWorkout() throws {
+        for (twice, wheel) in [(false, 0), (true, 0), (true, 1)] {
+            let w = try movedSavedLift(twice: twice, minutes: 30)
+            let l = "twice \(twice), wheel \(wheel)"
+            XCTAssertTrue(w.store.switchWorkout(on: w.left[wheel], to: "b"))
+            w.store.generate(from: w.memory, today: w.now)
+            XCTAssertTrue(w.store.switchWorkout(on: w.left[wheel], to: nil))
+            let target = try XCTUnwrap(w.store.plan?.days.last {
+                $0.kind == .rest && $0.date >= cal.startOfDay(for: w.now)
+            }).date
+
+            w.store.swap(sourceDate: w.to, targetDate: target, memory: w.memory, today: w.now)
+
+            XCTAssertEqual(dayOn(target, in: w.store)?.title, "Saved a", "\(l): \(titles(w.store))")
+            XCTAssertEqual(dayOn(target, in: w.store)?.durationMinutes, 30, l)
+            for day in w.left { XCTAssertEqual(dayOn(day, in: w.store)?.kind, .rest, "\(l): \(kinds(w.store))") }
+        }
+    }
+
+    /// The wheel's workout dragged off the day it was put on, and back to it.
+    func test_wheelsWorkoutDragged_keepsTheMovedSavedWorkoutAndTheLiftCount() throws {
+        var drags = 0
+        for (twice, wheel) in [(false, 0), (true, 0), (true, 1)] {
+            for minutes in [nil, 30] {
+                for (rebuildFirst, profile, back) in [
+                    (false, false, false), (false, true, false), (false, false, true), (false, true, true),
+                    (true, false, false), (true, true, false), (true, false, true), (true, true, true),
+                ] {
+                    for offset in 0..<7 {
+                        var w = try movedSavedLift(twice: twice, minutes: minutes)
+                        let planned = lifts(w.store)
+                        let target = try XCTUnwrap(w.store.plan).days[offset].date
+                        guard target >= cal.startOfDay(for: w.now) else { continue }
+                        let l = "twice \(twice), wheel \(wheel), minutes \(minutes ?? 0), rebuilt first \(rebuildFirst), profile \(profile), back \(back), to \(offset)"
+
+                        XCTAssertTrue(w.store.switchWorkout(on: w.left[wheel], to: "b"))
+                        if rebuildFirst { w.store.generate(from: w.memory, today: w.now) }
+                        w.store.swap(sourceDate: w.left[wheel], targetDate: target, memory: w.memory, today: w.now)
+                        if back {
+                            w.store.swap(sourceDate: target, targetDate: w.left[wheel], memory: w.memory, today: w.now)
+                        }
+                        if profile {
+                            w.memory.sessionMinutes = 45
+                            w.store.generate(from: w.memory, today: w.now)
+                        }
+                        let shown = back ? w.left[wheel] : target
+                        XCTAssertEqual(dayOn(shown, in: w.store)?.title, "Saved b", "\(l): fixture")
+                        XCTAssertTrue(w.store.switchWorkout(on: shown, to: nil))
+                        w.store.generate(from: w.memory, today: w.now)
+
+                        XCTAssertEqual(lifts(w.store), planned, "\(l): \(kinds(w.store))")
+                        XCTAssertEqual(titles(w.store).filter { $0.hasPrefix("Saved") }, ["Saved a"], l)
+                        XCTAssertEqual(w.store.plan?.days.first { $0.title == "Saved a" }?.durationMinutes, minutes, l)
+                        drags += 1
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(drags, 0, "nothing to drag")
+    }
+
+    /// A stash written before 4.37 has neither new key. It decodes, and its
+    /// return keeps the moved saved workout where it is.
+    func test_stashFromBeforeTheMovedSavedWorkout_decodes() throws {
+        let w = try movedSavedLift(twice: false, minutes: nil)
+        let planned = lifts(w.store)
+        XCTAssertTrue(w.store.switchWorkout(on: w.left[0], to: "b"))
+
+        var dropped: Set<String> = []
+        func strip(_ json: Any) -> Any {
+            if let list = json as? [Any] { return list.map(strip) }
+            guard let dict = json as? [String: Any] else { return json }
+            let new: Set = ["movedLiftOrigins", "savedWorkoutId"]
+            dropped.formUnion(new.intersection(dict.keys))
+            return dict.filter { !new.contains($0.key) }.mapValues(strip)
+        }
+        let json = try JSONSerialization.jsonObject(with: PlanStore.encoder().encode(w.store.overrides))
+        let old = try PlanStore.decoder().decode(WeekOverrides.self, from: JSONSerialization.data(withJSONObject: strip(json)))
+        XCTAssertEqual(dropped, ["movedLiftOrigins", "savedWorkoutId"], "fixture")
+        XCTAssertEqual(old.customRoutineByDate, w.store.overrides.customRoutineByDate)
+        XCTAssertEqual(old.displacedPlanByDate?.values.first?.movedLiftPins?.count, 1)
+
+        w.store.overrides = old
+        XCTAssertTrue(w.store.switchWorkout(on: w.left[0], to: nil))
+        w.store.generate(from: w.memory, today: w.now)
+        XCTAssertEqual(lifts(w.store), planned, "\(kinds(w.store))")
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.title, "Saved a")
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no
