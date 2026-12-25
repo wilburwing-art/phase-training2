@@ -76,23 +76,35 @@ extension PlanStore {
     /// A saved workout turns its day into a lift, which stops a lift that left
     /// that day by itself from moving there again on a rebuild, and the held
     /// week has its new day at rest. Pin it there first (user model 2.27).
-    /// Returns the dates whose pin changed.
-    func keepMovedLifts(off date: Date, to o: inout WeekOverrides) -> [Date] {
+    /// Returns the pins it wrote.
+    func keepMovedLifts(off date: Date, to o: inout WeekOverrides) -> [MovedLiftPin] {
         let cal = Calendar.current
         guard let plan, let day = plan.days.first(where: { cal.isDate($0.date, inSameDayAs: date) })
         else { return [] }
         let before = o.dayOverrides
         pinMovedLifts(off: [day], in: plan, to: &o)
-        return o.dayOverrides.filter { before[$0.key] != $0.value }.map(\.key)
+        return o.dayOverrides.keys.filter { before[$0] != o.dayOverrides[$0] }.sorted()
+            .compactMap { o.movedLiftPin(on: $0, calendar: cal) }
     }
 
     /// Take back the pins `keepMovedLifts` wrote, when Today's wheel returns
-    /// to the planned stop.
-    func dropMovedLiftPins(_ dates: [Date], to o: inout WeekOverrides) {
+    /// to the planned stop on `restored`. A pin that changed since is the
+    /// user's edit and stays (workout generator 4.30). An edit that still books
+    /// its day stops the move from replaying, so the other pins stay too and
+    /// `restored` rests, or a rebuild would set the lift there again.
+    func dropMovedLiftPins(_ pins: [MovedLiftPin], restoring restored: Date, in plan: WeekPlan,
+                           to o: inout WeekOverrides) {
         let cal = Calendar.current
-        for date in dates {
-            o.dayOverrides = o.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: date) }
-            o.setKeptLiftIndex(nil, for: date, calendar: cal)
+        let unchanged = pins.filter { o.movedLiftPin(on: $0.date, calendar: cal) == $0 }
+        if pins.contains(where: { !unchanged.contains($0) && o.booksKind(on: $0.date, calendar: cal) }) {
+            let rests = plan.days.first { cal.isDate($0.date, inSameDayAs: restored) }?.kind == .rest
+            if rests, !o.booksKind(on: restored, calendar: cal) { pinRest(restored, to: &o) }
+            o.hold(plan, calendar: cal)
+            return
+        }
+        for pin in unchanged {
+            o.dayOverrides = o.dayOverrides.filter { !cal.isDate($0.key, inSameDayAs: pin.date) }
+            o.setKeptLiftIndex(nil, for: pin.date, calendar: cal)
         }
     }
 

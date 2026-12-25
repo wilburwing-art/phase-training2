@@ -828,6 +828,41 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                     XCTAssertNil(store.overrides.override(on: plan.days[to].date), l)
                     XCTAssertEqual(store.plan!.days.map(\.kind), plan.days.map(\.kind), l)
                     XCTAssertEqual(store.plan!.attendanceMoves, plan.attendanceMoves, l)
+
+                    // Workout generator 4.30: an edit to the lift's new day,
+                    // made while the wheel is away, outlives the return. The
+                    // lift does not come back on the weak day beside it.
+                    func checkReturn(_ edit: String, _ kind: DayKind, focus: LiftFocus? = nil,
+                                     _ act: (PlanStore, DayPlan) throws -> Void) rethrows {
+                        let (store, plan) = placed()
+                        XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: "a"))
+                        try act(store, store.plan!.days[to])
+                        let edited = store.overrides
+                        XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: nil))
+                        let date = plan.days[to].date
+                        let l = "\(name), \(edit), then back"
+                        XCTAssertEqual(store.overrides.override(on: date), edited.override(on: date), l)
+                        XCTAssertEqual(store.overrides.keptLiftIndex(on: date), edited.keptLiftIndex(on: date), l)
+                        XCTAssertEqual(store.plan!.days[from].kind, .rest, l)
+                        store.generate(from: memory, today: today)
+                        let after = store.plan!.days
+                        let k = "\(l): \(after.map(\.kind))"
+                        XCTAssertEqual(after[from].kind, .rest, k)
+                        XCTAssertEqual(after[to].kind, kind, k)
+                        XCTAssertEqual(store.overrides.override(on: date)?.liftFocus, focus, k)
+                        for i in after.indices where i != from && i != to {
+                            XCTAssertEqual(after[i].kind, plan.days[i].kind, "\(k), day \(i)")
+                        }
+                    }
+                    checkReturn("focus", .lift, focus: .push) { store, day in
+                        store.setLiftFocus(.push, on: day.date, memory: memory, today: today)
+                    }
+                    try checkReturn("coach rest", .rest) { store, day in
+                        store.applyAccepted(try XCTUnwrap(store.propose([.removeSession(dayId: day.id)])))
+                    }
+                    try checkReturn("coach event", .event) { store, day in
+                        store.applyAccepted(try XCTUnwrap(store.propose([.protectDay(dayId: day.id, eventTitle: "Race")])))
+                    }
                 }
             }
         }

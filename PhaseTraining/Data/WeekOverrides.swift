@@ -245,9 +245,18 @@ struct DisplacedPlan: Codable, Hashable {
     var workout: GeneratedWorkout?
     var reason: String?
     var routineId: Int?
-    /// Dates a lift that left this day by itself was pinned on when the day
-    /// was displaced (user model 2.27). Restoring the day drops those pins.
-    var pinnedLifts: [Date]?
+    /// The pins written for a lift that left this day by itself, when the day
+    /// was displaced (user model 2.27). Restoring the day drops them, unless
+    /// the user edited one of their days since (workout generator 4.30).
+    var movedLiftPins: [MovedLiftPin]?
+}
+
+/// What displacing a day pinned on another date, as written.
+struct MovedLiftPin: Codable, Hashable {
+    var date: Date
+    var kind: DayKindOverride
+    var liftIndex: Int?
+    var movedReason: String?
 }
 
 // MARK: - Day details
@@ -505,6 +514,14 @@ extension WeekOverrides {
             return v
         }
         return nil
+    }
+
+    /// The pin `date` holds now, to compare with one written earlier.
+    func movedLiftPin(on date: Date, calendar: Calendar = .current) -> MovedLiftPin? {
+        override(on: date, calendar: calendar).map {
+            MovedLiftPin(date: date, kind: $0, liftIndex: keptLiftIndex(on: date, calendar: calendar),
+                         movedReason: movedReason(on: date, calendar: calendar))
+        }
     }
 
     /// Mutate to clear every per-date trace for `date`.

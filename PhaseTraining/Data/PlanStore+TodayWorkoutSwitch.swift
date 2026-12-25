@@ -90,7 +90,7 @@ extension PlanStore {
                 plan.days[idx].generatedWorkout = displaced.workout
                 plan.days[idx].generatedReason = displaced.reason
                 plan.days[idx].routineId = displaced.routineId
-                dropMovedLiftPins(displaced.pinnedLifts ?? [], to: &overrides)
+                dropMovedLiftPins(displaced.movedLiftPins ?? [], restoring: date, in: plan, to: &overrides)
                 overrides.displacedPlanByDate?.removeValue(forKey: key)
             }
             // No stash means nothing was displaced through this path, so the
@@ -108,7 +108,7 @@ extension PlanStore {
     /// between two saved workouts must not overwrite the stash with another
     /// saved workout, or the planned stop is lost. A lift that left the day by
     /// itself is pinned on its new day, or a rebuild would lose it (user model
-    /// 2.27), and the stash keeps those pins so the planned stop drops them.
+    /// 2.27), and the stash keeps those pins so the planned stop can drop them.
     private func displace(_ day: DayPlan, key: Date) {
         guard overrides.displacedPlanByDate?[key] == nil else { return }
         let pinned = keepMovedLifts(off: day.date, to: &overrides)
@@ -117,7 +117,7 @@ extension PlanStore {
                                    workout: day.generatedWorkout,
                                    reason: day.generatedReason,
                                    routineId: day.routineId,
-                                   pinnedLifts: pinned.isEmpty ? nil : pinned)
+                                   movedLiftPins: pinned.isEmpty ? nil : pinned)
         overrides.displacedPlanByDate = stash
     }
 }

@@ -969,6 +969,35 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(dayOn(w.to, in: w.store)?.generatedReason, missedNote(w.entry.date))
     }
 
+    /// Workout generator 4.30: a focus set on the moved lift's new day while
+    /// the wheel shows a saved workout on the missed day outlives the return to
+    /// the planned stop, and the lift does not come back on the missed day.
+    func test_focusOnTheMovedLift_survivesTheWheelsReturn() throws {
+        let w = try movedWeek()
+        let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "auto-return-\(UUID())")!,
+                                          userDB: UserDatabase(path: ":memory:"))
+        routines.routines = [CustomRoutine(
+            id: "a", name: "Saved a",
+            exercises: [CustomRoutineExercise(id: "x", exerciseId: 101, name: "X", position: 0, sets: 3,
+                                              reps: "8", rest: "90s", notes: nil, supersetGroup: nil)],
+            createdAt: monday())]
+        w.store.customStore = routines
+
+        XCTAssertTrue(w.store.switchWorkout(on: w.entry.date, to: "a"))
+        w.store.setLiftFocus(.push, on: w.to, memory: w.memory, today: w.now)
+        let edited = kinds(w.store)
+        XCTAssertTrue(w.store.switchWorkout(on: w.entry.date, to: nil))
+        let returned = kinds(w.store)
+        w.store.generate(from: w.memory, today: w.now)
+
+        XCTAssertEqual(w.store.overrides.override(on: w.to)?.liftFocus, .push)
+        XCTAssertEqual(dayOn(w.entry.date, in: w.store)?.kind, .rest)
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.kind, .lift)
+        // The rebuild gives the week the user was looking at.
+        XCTAssertEqual(kinds(w.store), returned)
+        XCTAssertEqual(returned.dropFirst(), edited.dropFirst(), "only the missed Monday changes")
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no
