@@ -258,6 +258,12 @@ struct DisplacedPlan: Codable, Hashable {
     /// them then. A week dealt anew has them in its target, so
     /// `PlanStore.generate` clears this (workout generator 4.33).
     var heldWithPins: Bool?
+    /// Set when a drag moved the saved workout and pinned its new day as a
+    /// lift while this stop is a rest day. True while the held week counts that
+    /// pin on top of its planned lifts; false once `PlanStore.generate` dealt
+    /// the week anew with the pin in its target. Restoring the day pins it at
+    /// rest (workout generator 4.34).
+    var dragPinOnTop: Bool?
 }
 
 /// The pin another date held when a day was displaced: the one displacing

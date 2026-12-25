@@ -90,7 +90,7 @@ extension PlanStore {
                 plan.days[idx].generatedWorkout = displaced.workout
                 plan.days[idx].generatedReason = displaced.reason
                 plan.days[idx].routineId = displaced.routineId
-                dropMovedLiftPins(of: displaced, restoring: date, in: plan, to: &overrides)
+                dropMovedLiftPins(of: displaced, restoring: date, in: &plan, to: &overrides)
                 overrides.displacedPlanByDate?.removeValue(forKey: key)
             }
             // No stash means nothing was displaced through this path, so the

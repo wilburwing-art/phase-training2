@@ -1121,6 +1121,96 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         }
     }
 
+    /// Workout generator 4.34: the wheel's saved workout, dragged off the missed
+    /// day, takes that day's rest with it. The planned stop shows the rest day
+    /// and a rebuild adds no lift, also when the week was dealt anew in between
+    /// or the missed lift had a focus.
+    func test_savedWorkoutDraggedOffTheMissedDay_leavesNoExtraLiftAfterTheWheelsReturn() throws {
+        var drags = 0
+        for focus in [false, true] {
+            // An edit after the profile change holds the week dealt anew.
+            for (profile, edit, later) in [(false, false, false), (true, false, false), (true, true, false),
+                                           (false, false, true), (true, false, true)] {
+                for offset in 0..<7 {
+                    var memory = rebuildMemory()
+                    let store = freshStore(today: monday())
+                    store.customStore = savedA()
+                    let missed = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift }).date
+                    if focus { store.setLiftFocus(.push, on: missed, memory: memory, today: monday()) }
+                    let now = cal.date(byAdding: .day, value: 1, to: missed)!
+                    XCTAssertEqual(store.autoApplyMissedReshuffles(now: now).count, 1, "fixture")
+                    let planned = kinds(store).filter { $0 == .lift }.count
+                    let target = try XCTUnwrap(store.plan).days[offset].date
+                    guard target >= cal.startOfDay(for: now) else { continue }
+
+                    XCTAssertTrue(store.switchWorkout(on: missed, to: "a"))
+                    store.swap(sourceDate: missed, targetDate: target, memory: memory, today: now)
+                    if profile {
+                        memory.sessionMinutes = 45
+                        store.generate(from: memory, today: now)
+                    }
+                    func focusAnotherLift() throws {
+                        let other = try XCTUnwrap(store.plan?.days.last {
+                            $0.kind == .lift && !cal.isDate($0.date, inSameDayAs: target)
+                        }).date
+                        store.setLiftFocus(.pull, on: other, memory: memory, today: now)
+                    }
+                    if edit { try focusAnotherLift() }
+                    let l = "focus \(focus), profile \(profile), edit \(edit), later \(later), dragged to \(offset)"
+                    XCTAssertEqual(dayOn(target, in: store)?.title, "Saved a", "\(l): fixture")
+                    XCTAssertTrue(store.switchWorkout(on: target, to: nil))
+                    let returned = kinds(store)
+                    if later { try focusAnotherLift() }
+                    store.generate(from: memory, today: now)
+
+                    XCTAssertEqual(returned[offset], .rest, l)
+                    XCTAssertEqual(kinds(store)[offset], .rest, "\(l): \(kinds(store))")
+                    XCTAssertEqual(kinds(store).filter { $0 == .lift }.count, planned, "\(l): \(returned) -> \(kinds(store))")
+                    if !profile { XCTAssertEqual(kinds(store), returned, l) }
+                    drags += 1
+                }
+            }
+        }
+        XCTAssertGreaterThan(drags, 0, "nothing to drag")
+    }
+
+    /// Workout generator 4.34: a focus on the missed day, and another on the
+    /// moved lift while the wheel is away. The return keeps the moved lift, so
+    /// the missed day rests.
+    func test_focusOnBothDays_leavesNoExtraLiftAfterTheWheelsReturn() throws {
+        let memory = rebuildMemory()
+        let store = freshStore(today: monday())
+        store.customStore = savedA()
+        let missed = try XCTUnwrap(store.generate(from: memory, today: monday()).days.first { $0.kind == .lift }).date
+        store.setLiftFocus(.push, on: missed, memory: memory, today: monday())
+        let now = cal.date(byAdding: .day, value: 1, to: missed)!
+        guard case .reshuffledTo(let to)? = store.autoApplyMissedReshuffles(now: now).first?.resolution else {
+            return XCTFail("fixture: expected a move")
+        }
+        let planned = kinds(store).filter { $0 == .lift }.count
+
+        XCTAssertTrue(store.switchWorkout(on: missed, to: "a"))
+        store.setLiftFocus(.pull, on: to, memory: memory, today: now)
+        XCTAssertTrue(store.switchWorkout(on: missed, to: nil))
+        let returned = kinds(store)
+        store.generate(from: memory, today: now)
+
+        XCTAssertEqual(kinds(store), returned)
+        XCTAssertEqual(returned.filter { $0 == .lift }.count, planned)
+        XCTAssertEqual(store.overrides.override(on: to)?.liftFocus, .pull)
+    }
+
+    private func savedA() -> CustomRoutineStore {
+        let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "auto-drag-\(UUID())")!,
+                                          userDB: UserDatabase(path: ":memory:"))
+        routines.routines = [CustomRoutine(
+            id: "a", name: "Saved a",
+            exercises: [CustomRoutineExercise(id: "x", exerciseId: 101, name: "X", position: 0, sets: 3,
+                                              reps: "8", rest: "90s", notes: nil, supersetGroup: nil)],
+            createdAt: monday())]
+        return routines
+    }
+
     // MARK: - 10. Old payloads
 
     /// The bytes an earlier build wrote under `pt_missed_workouts`, with no

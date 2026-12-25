@@ -1074,6 +1074,80 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertEqual(day(store, rest.date)?.generatedWorkout?.exercises.map(\.exerciseId), planned)
     }
 
+    /// Workout generator 4.34: a saved workout tried on a rest day and dragged
+    /// away takes the rest day with it. The planned stop shows it before and
+    /// after a rebuild, and the week keeps its lift count.
+    func test_swap_savedWorkoutOffARestDay_restsAgainAfterTheWheelsReturn() throws {
+        let week = makeStore().generate(from: skiMemory(), today: monday())
+        let rest = try XCTUnwrap(week.days.last { $0.kind == .rest })
+        var drags = 0
+        // A profile change deals the week anew with the dragged workout's day
+        // counted, so the rebuild after the return deals the lift it owes.
+        for profile in [false, true] {
+            for target in week.days where target.date != rest.date && target.kind != .event {
+                var memory = skiMemory()
+                let store = makeStore()
+                store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101)])
+                store.generate(from: memory, today: monday())
+                XCTAssertTrue(store.switchWorkout(on: rest.date, to: "a"))
+                store.swap(sourceDate: rest.date, targetDate: target.date, memory: memory, today: monday())
+                XCTAssertEqual(day(store, target.date)?.title, "Saved a", "fixture")
+                if profile {
+                    memory.sessionMinutes = memory.sessionMinutes == 45 ? 60 : 45
+                    store.generate(from: memory, today: monday())
+                }
+                XCTAssertTrue(store.switchWorkout(on: target.date, to: nil))
+                let returned = store.plan?.days.map(\.kind)
+                store.generate(from: memory, today: monday())
+
+                let after = store.plan?.days.map(\.kind)
+                let l = "profile \(profile), \(target.kind) \(target.date)"
+                XCTAssertEqual(day(store, target.date)?.kind, .rest, l)
+                if !profile { XCTAssertEqual(after, returned, l) }
+                XCTAssertEqual(after?.filter { $0 == .lift }.count, week.days.filter { $0.kind == .lift }.count, l)
+                drags += 1
+            }
+        }
+        XCTAssertGreaterThan(drags, 0, "nothing to drag")
+    }
+
+    /// Workout generator 4.34: two saved workouts dragged off rest days, one
+    /// before the week was dealt anew and one after, both returned with no
+    /// rebuild in between. The week still gets its planned lifts.
+    func test_swap_twoSavedWorkoutsOffRestDays_keepTheLiftCountAfterBothReturns() throws {
+        var memory = skiMemory()
+        let store = makeStore()
+        store.customStore = customStore(with: [savedRoutine("a", exerciseId: 101), savedRoutine("b", exerciseId: 102)])
+        let week = store.generate(from: memory, today: monday())
+        let planned = week.days.filter { $0.kind == .lift }.count
+        func dragOntoALift(_ id: String) throws -> Date {
+            let days = try XCTUnwrap(store.plan).days
+            let rest = try XCTUnwrap(days.last { $0.kind == .rest }).date
+            let lift = try XCTUnwrap(days.last { $0.kind == .lift && $0.generatedReason != "Your saved workout" }).date
+            XCTAssertTrue(store.switchWorkout(on: rest, to: id))
+            store.swap(sourceDate: rest, targetDate: lift, memory: memory, today: monday())
+            return lift
+        }
+        let first = try dragOntoALift("a")
+        memory.sessionMinutes = memory.sessionMinutes == 45 ? 60 : 45
+        store.generate(from: memory, today: monday())
+        let second = try dragOntoALift("b")
+        XCTAssertEqual(day(store, first)?.title, "Saved a", "fixture")
+        XCTAssertEqual(day(store, second)?.title, "Saved b", "fixture")
+
+        let built = try XCTUnwrap(store.plan?.deal?.liftCount)
+        XCTAssertTrue(store.switchWorkout(on: first, to: nil))
+        XCTAssertTrue(store.switchWorkout(on: second, to: nil))
+        // A one-day rebuild before the next deal (a soreness check-in) reads
+        // the count the lifts shown were built with.
+        XCTAssertEqual(store.plan?.deal?.liftCount, built)
+        store.generate(from: memory, today: monday())
+
+        XCTAssertEqual(day(store, first)?.kind, .rest)
+        XCTAssertEqual(day(store, second)?.kind, .rest)
+        XCTAssertEqual(store.plan?.days.filter { $0.kind == .lift }.count, planned)
+    }
+
     func test_swap_savedWorkoutDraggedThereAndBack() throws {
         let memory = skiMemory()
         let store = makeStore()

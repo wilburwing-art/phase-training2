@@ -95,16 +95,27 @@ extension PlanStore {
     /// `restored` rests, or a rebuild would set the lift there again. The same
     /// goes for an edit to another day that held the week with the pins in it:
     /// without them the held lift count is one too high (workout generator 4.33).
+    ///
+    /// A drag pins the day it puts the saved workout on as a lift. When the
+    /// stop under it is a rest day, that pin gives way to rest, and the week is
+    /// held without it or, when it was dealt with the pin in its target, dealt
+    /// again (workout generator 4.34). The plan's deal loses its profile hash
+    /// then, so an edit before the next rebuild cannot hold the week one lift
+    /// short, and a one-day rebuild still reads the week's lift count from it.
     func dropMovedLiftPins(of displaced: DisplacedPlan, restoring restored: Date,
-                           in plan: WeekPlan, to o: inout WeekOverrides) {
+                           in plan: inout WeekPlan, to o: inout WeekOverrides) {
         let cal = Calendar.current
         let pins = displaced.movedLiftPins ?? [], replaced = displaced.replacedPins ?? []
         let unchanged = pins.filter { o.movedLiftPin(on: $0.date, calendar: cal) == $0 }
         let held = displaced.heldWithPins == true
             && pins.contains { $0.kind.asKind == .lift && o.booksKind(on: $0.date, calendar: cal) }
+        let rests = plan.days.first { cal.isDate($0.date, inSameDayAs: restored) }?.kind == .rest
+        let pinnedLift = o.override(on: restored, calendar: cal)?.asKind == .lift
+            && o.events(on: restored, calendar: cal).isEmpty
+            && !o.unavailableDays.contains(Weekday.from(date: restored, calendar: cal))
         if held || pins.contains(where: { !unchanged.contains($0) && o.booksKind(on: $0.date, calendar: cal) }) {
-            let rests = plan.days.first { cal.isDate($0.date, inSameDayAs: restored) }?.kind == .rest
-            if rests, !o.booksKind(on: restored, calendar: cal) { pinRest(restored, to: &o) }
+            if rests, pinnedLift || !o.booksKind(on: restored, calendar: cal) { pinRest(restored, to: &o) }
+            if displaced.dragPinOnTop == false { plan.deal?.inputsHash = "" }
             o.hold(plan, calendar: cal)
             return
         }
@@ -113,6 +124,13 @@ extension PlanStore {
             let earlier = replaced.first { cal.isDate($0.date, inSameDayAs: pin.date) }
             if let earlier { o.dayOverrides[cal.startOfDay(for: pin.date)] = earlier.kind }
             o.setKeptLiftIndex(earlier?.liftIndex, for: pin.date, movedReason: earlier?.movedReason, calendar: cal)
+        }
+        // A lift pin no drag wrote is the moved lift's own, on its missed day.
+        // The move replays from it.
+        if rests, pinnedLift, let onTop = displaced.dragPinOnTop {
+            pinRest(restored, to: &o)
+            if !onTop { plan.deal?.inputsHash = "" }
+            o.hold(plan, calendar: cal)
         }
     }
 
@@ -379,8 +397,16 @@ extension PlanStore {
         // a lift drops any index it held.
         o.setKeptLiftIndex(keptIndex(of: target, in: plan), for: source.date, calendar: cal)
         o.setKeptLiftIndex(keptIndex(of: source, in: plan), for: target.date, calendar: cal)
-        let forTarget = savedToTarget.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
-        let forSource = savedToSource.first.flatMap { o.savedWorkout(on: $0, calendar: cal) }
+        // Both land on a day just pinned as a lift.
+        func dragged(_ saved: WeekOverrides.SavedWorkout?) -> WeekOverrides.SavedWorkout? {
+            var saved = saved
+            if let stop = saved?.displaced, stop.kind == .rest, stop.dragPinOnTop == nil {
+                saved?.displaced?.dragPinOnTop = true
+            }
+            return saved
+        }
+        let forTarget = dragged(savedToTarget.first.flatMap { o.savedWorkout(on: $0, calendar: cal) })
+        let forSource = dragged(savedToSource.first.flatMap { o.savedWorkout(on: $0, calendar: cal) })
         for date in vacated { o.setSavedWorkout(nil, for: date, calendar: cal) }
         if let forTarget { o.setSavedWorkout(forTarget, for: target.date, calendar: cal) }
         if let forSource { o.setSavedWorkout(forSource, for: source.date, calendar: cal) }

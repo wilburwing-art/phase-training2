@@ -753,7 +753,7 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         let calendar = Calendar.current
         let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
         let weekMonday = calendar.startOfDay(for: today)
-        var weeks = 0, otherEdits = 0
+        var weeks = 0, otherEdits = 0, dragged = 0
         for slug in ["alpine-skiing", "trail-running"] {
             for liftCount in [2, 3] {
                 let sport = Sport.resolve(slug: slug)
@@ -905,11 +905,32 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                             store.applyAccepted(try XCTUnwrap(store.propose([.removeSession(dayId: day.id)])))
                         }
                     }
+
+                    // Workout generator 4.34: the saved workout dragged to any
+                    // other day takes the weak day's rest with it. The return
+                    // shows that rest day, and a rebuild adds no lift there.
+                    for i in first.days.indices where i != from && first.days[i].kind != .event {
+                        let (store, plan) = placed()
+                        XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: "a"))
+                        store.swap(sourceDate: plan.days[from].date, targetDate: plan.days[i].date,
+                                   memory: memory, today: today)
+                        XCTAssertEqual(store.plan!.days[i].title, "Saved a", "\(name), dragged to \(i): fixture")
+                        XCTAssertTrue(store.switchWorkout(on: plan.days[i].date, to: nil))
+                        let returned = store.plan!.days.map(\.kind)
+                        store.generate(from: memory, today: today)
+                        let l = "\(name), dragged to \(i), then back"
+                        XCTAssertEqual(returned[i], .rest, l)
+                        XCTAssertEqual(store.plan!.days.map(\.kind), returned, l)
+                        XCTAssertEqual(returned.filter { $0 == .lift }.count,
+                                       plan.days.filter { $0.kind == .lift }.count, l)
+                        dragged += 1
+                    }
                 }
             }
         }
         XCTAssertGreaterThan(weeks, 0, "no placed week")
         XCTAssertGreaterThan(otherEdits, 0, "no edit to another day")
+        XCTAssertGreaterThan(dragged, 0, "nothing dragged")
         print("2.27: \(weeks) placed weeks")
     }
 }

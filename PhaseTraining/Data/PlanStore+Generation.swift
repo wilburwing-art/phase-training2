@@ -167,9 +167,10 @@ extension PlanStore {
             adherence: adherence,
             heldMoves: plan?.attendanceMoves ?? []
         )
-        // Workout generator 4.33: a week the planner dealt anew counts the
-        // wheel's pins in its lift target.
-        if overrides.displacedPlanByDate?.values.contains(where: { $0.heldWithPins == true }) == true {
+        // Workout generator 4.33 and 4.34: a week the planner dealt anew counts
+        // the pins under a saved workout, the wheel's and a drag's, in its
+        // lift target.
+        if overrides.displacedPlanByDate?.values.contains(where: { $0.heldWithPins == true || $0.dragPinOnTop == true }) == true {
             var clocked = memory
             clocked.planClock = today
             if Planner.heldDeal(overrides: overrides, memory: clocked, deloadWeek: arc.deloadWeek,
@@ -177,6 +178,7 @@ extension PlanStore {
                 overrides.displacedPlanByDate = overrides.displacedPlanByDate?.mapValues { stash in
                     var stash = stash
                     stash.heldWithPins = nil
+                    if stash.dragPinOnTop == true { stash.dragPinOnTop = false }
                     return stash
                 }
                 saveOverrides()
