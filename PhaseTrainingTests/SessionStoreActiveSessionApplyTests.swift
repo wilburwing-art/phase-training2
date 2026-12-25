@@ -603,20 +603,45 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         XCTAssertEqual(hangSlot(row: swapped, store: store, card: swapToPlank).repsLabel, "8s hold")
     }
 
-    /// A distance is not a hold: the live row drops it on a swap.
-    func testCardSwapOnACarryShowsNoDistance() {
-        let store = storeWithPushUpNote()
-        var carry = loggedExercise("ex-0", "Farmer's Carry", target: 3, doneCount: 1)
-        carry.repsLabel = "40-60 ft"
-        store.saveActive(ActiveSession(templateId: "gen-test", name: "Carry Day", category: "Generated",
-                                       startTime: Date(), exercises: [carry], feel: nil, note: nil))
+    /// The row a card swap leaves in a live session, the row it adds to a
+    /// session without the slot, and the row of a session started later.
+    private func rowsAfterSwap(_ from: String, reps: String, to: String) throws -> [LoggedExercise] {
+        let planned = workout([gex("ex-0", 11, from, sets: 3, reps: reps, rest: 90)])
         let diff = WorkoutDiffBuilder.diff(
             for: CoachWorkoutProposal(dateString: "2026-12-24", changes: [
-                WorkoutChange(op: "swap", fromName: "Farmer's Carry", toName: "Push-Up")], reasoning: nil),
-            workout: workout([gex("ex-0", 11, "Farmer's Carry", sets: 3, reps: "40-60 ft", rest: 90)]))
-        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
-        XCTAssertEqual(store.active?.exercises.first?.name, "Push-Up")
-        XCTAssertNil(store.active?.exercises.first?.repsLabel)
+                WorkoutChange(op: "swap", fromName: from, toName: to)], reasoning: nil),
+            workout: planned)
+        let store = storeWithPushUpNote()
+        var row = loggedExercise("ex-0", from, target: 3, doneCount: 1)
+        row.repsLabel = reps
+        func applied(to rows: [LoggedExercise]) throws -> LoggedExercise {
+            store.saveActive(ActiveSession(templateId: "gen-test", name: "Carry Day", category: "Generated",
+                                           startTime: Date(), exercises: rows, feel: nil, note: nil))
+            store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
+            return try XCTUnwrap(store.active?.exercises.first)
+        }
+        let rows = [
+            try applied(to: [row]),
+            try applied(to: []),
+            try XCTUnwrap(store.createSession(from: diff.after.toWorkoutTemplate(id: "gen-test")).exercises.first),
+        ]
+        for r in rows { XCTAssertEqual(r.name, to) }
+        return rows
+    }
+
+    /// Push-Up is not done for distance, so no row shows the carry's text (4.41).
+    func testCardSwapOnACarryShowsNoDistance() throws {
+        let rows = try rowsAfterSwap("Farmer's Carry", reps: "40-60 ft", to: "Push-Up")
+        XCTAssertEqual(rows.map(\.repsLabel), [nil, nil, nil])
+        XCTAssertEqual(rows.map(\.targetReps), [8, 8, 8])
+    }
+
+    func testCardSwapShowsThePlansTextOnEveryRow() throws {
+        let carries = try rowsAfterSwap("Farmer's Carry", reps: "40-60 ft", to: "Yoke Walk")
+        XCTAssertEqual(carries.map(\.repsLabel), ["40-60 ft", "40-60 ft", "40-60 ft"])
+        let sides = try rowsAfterSwap("Single-Leg Glute Bridge", reps: "8 per side", to: "Loaded Step-Up")
+        XCTAssertEqual(sides.map(\.repsLabel), ["8 per side", "8 per side", "8 per side"])
+        XCTAssertEqual(sides.map(\.targetReps), [8, 8, 8])
     }
 
     /// A session started later from the plan the card edited (4.36).

@@ -252,4 +252,52 @@ final class WorkoutDiffBuilderTests: XCTestCase {
         XCTAssertEqual(swappedSlot(reps: "8 per side", to: "Push-Up").reps, "8 per side")
         XCTAssertEqual(swappedSlot(reps: "5", to: "Front Plank").reps, "5")
     }
+
+    // MARK: - Distance text on a swap (workout generator 4.41)
+
+    private func swappedCarry(reps: String, to name: String, band: ClosedRange<Int>? = nil) -> GeneratedExercise {
+        var w = fixtureWorkout()
+        w.exercises[0].exerciseId = ExerciseLookupCache.shared.exerciseID(forName: "Farmer's Carry") ?? 0
+        w.exercises[0].name = "Farmer's Carry"
+        w.exercises[0].reps = reps
+        w.exercises[0].repBand = band
+        return WorkoutDiffBuilder.diff(
+            for: proposal([WorkoutChange(op: "swap", fromName: "Farmer's Carry", toName: name)]),
+            workout: w).after.exercises[0]
+    }
+
+    func testSwapFromACarryToARepExerciseTakesItsOwnDose() {
+        for distance in ["40-60 ft", "40 ft", "20-30m", "40 m", "40-60 ft per side", "30 yards"] {
+            let slot = swappedCarry(reps: distance, to: "Push-Up", band: 8...12)
+            XCTAssertEqual(slot.name, "Push-Up")
+            XCTAssertEqual(slot.reps, "8-15", distance)
+            XCTAssertNil(slot.repBand, distance)
+            XCTAssertEqual(slot.sets, 5, distance)
+            XCTAssertEqual(slot.restSeconds, 180, distance)
+        }
+    }
+
+    func testSwapFromACarryToAHoldOrTimedDrillTakesItsOwnTime() {
+        XCTAssertEqual(swappedCarry(reps: "40-60 ft", to: "Jump Rope").reps, "60s")
+        XCTAssertNotNil(HoldProtocol.parse(swappedCarry(reps: "40-60 ft", to: "Front Plank").reps))
+    }
+
+    func testSwapFromACarryToAnExerciseTheCatalogLacksTakesPlainReps() {
+        XCTAssertEqual(swappedCarry(reps: "40-60 ft", to: "Zorblax Press").reps, "8-12")
+    }
+
+    func testSwapBetweenCarriesKeepsTheDistance() {
+        for carry in ["Yoke Walk", "Sandbag Bear Hug Carry", "Farmer Carry Loaded Hike", "Bear Crawl"] {
+            let slot = swappedCarry(reps: "50 ft", to: carry)
+            XCTAssertEqual(slot.name, carry)
+            XCTAssertEqual(slot.reps, "50 ft", carry)
+        }
+    }
+
+    /// Only a length unit makes a distance.
+    func testSwapFromADoseThatIsNoDistanceKeepsIt() {
+        for dose in ["8 per side", "10-12/side", "8-12", "AMRAP", "10 min EMOM", "max"] {
+            XCTAssertEqual(swappedCarry(reps: dose, to: "Push-Up").reps, dose)
+        }
+    }
 }

@@ -99,7 +99,7 @@ enum WorkoutDiffBuilder {
             // ids. The lookup walks canonical name, then shorthand, slug and
             // aliases, so "Goblet Squat" resolves the way the model writes it.
             let resolved = ExerciseLookupCache.shared.exercise(forName: to)
-            let ownReps = repsReplacingHold(existing, with: resolved)
+            let ownReps = repsReplacingMisfit(existing, with: resolved)
             workout.exercises[idx] = GeneratedExercise(
                 id: existing.id,                      // keep slot id so SessionStore session id mapping holds
                 exerciseId: resolved?.id ?? 0,        // 0 only when the catalog has no match
@@ -110,8 +110,9 @@ enum WorkoutDiffBuilder {
                 pattern: resolved == nil ? existing.pattern : nil,
                 isCompound: resolved?.isCompound ?? existing.isCompound,
                 // The DOSE is what the user asked to keep — they asked to swap
-                // the movement, not to re-prescribe it. The one exception is
-                // hold text on an exercise that is not a hold.
+                // the movement, not to re-prescribe it. The exceptions are
+                // hold text on an exercise that is not a hold and a distance
+                // on one that is not done for distance.
                 sets: existing.sets,
                 reps: ownReps ?? existing.reps,
                 restSeconds: existing.restSeconds,
@@ -145,16 +146,36 @@ enum WorkoutDiffBuilder {
         }
     }
 
-    /// The new exercise's own reps when `old` is a slot of hold text ("8s
-    /// hold") and the new exercise is not a hold, else nil (workout generator
-    /// 4.36). A circuit's "45 s" of Goblet Squat is work, so it carries over.
-    private static func repsReplacingHold(_ old: GeneratedExercise, with new: Exercise?) -> String? {
-        guard HoldProtocol.parse(old.reps) != nil else { return nil }
-        let text = old.reps.lowercased()
-        let db = CoachDatabase.shared
-        guard text.contains("hold") || text.contains("hang") || db.isHold(exerciseId: old.exerciseId) else { return nil }
-        if let new, db.isHold(exerciseId: new.id) { return nil }
+    /// The new exercise's own reps when the text in `old` does not fit it:
+    /// hold text ("8s hold") on an exercise that is not a hold (workout
+    /// generator 4.36), or a distance ("40-60 ft") on one the catalog does not
+    /// dose by distance (4.41). Else nil. A circuit's "45 s" of Goblet Squat is
+    /// work, so it carries over.
+    private static func repsReplacingMisfit(_ old: GeneratedExercise, with new: Exercise?) -> String? {
+        let fits: Bool
+        if isDistance(old.reps) {
+            fits = isDistance(new?.defaultReps)
+        } else if isHoldText(old) {
+            fits = new.map { CoachDatabase.shared.isHold(exerciseId: $0.id) } ?? false
+        } else {
+            fits = true
+        }
+        if fits { return nil }
         guard let own = new?.defaultReps, !own.isEmpty else { return "8-12" }
         return own
+    }
+
+    private static func isHoldText(_ slot: GeneratedExercise) -> Bool {
+        guard HoldProtocol.parse(slot.reps) != nil else { return false }
+        let text = slot.reps.lowercased()
+        return text.contains("hold") || text.contains("hang")
+            || CoachDatabase.shared.isHold(exerciseId: slot.exerciseId)
+    }
+
+    /// True for a number with a length unit: "40-60 ft", "20-30m per side".
+    /// Minutes ("30-90 min") are not a distance.
+    private static func isDistance(_ reps: String?) -> Bool {
+        let unit = #"(?:ft|feet|foot|yds?|yards?|m|met(?:er|re)s?|km|mi|miles?)"#
+        return reps?.range(of: #"\d\s*"# + unit + #"\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 }

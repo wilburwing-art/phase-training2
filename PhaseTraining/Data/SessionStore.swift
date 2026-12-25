@@ -227,12 +227,12 @@ final class SessionStore: ObservableObject {
     //   - The row's name, unit and history change only when the diff changes the
     //     slot's exercise, so a Log screen swap survives a sets, reps or rest
     //     edit (workout generator 4.29).
-    //   - The hold label comes from the plan slot, and only when the row holds
-    //     the slot's exercise, so a card on a hold the lifter swapped away in
-    //     Log never brings it back (workout generator 4.31). A swap card can
-    //     carry the old reps text over: timed text stays, because the plan
-    //     keeps it only where it fits the new exercise (4.36, 4.40), and any
-    //     other carried text ("40-60 ft") is left off the row.
+    //   - The reps label ("8s hold", "8 per side") comes from the plan slot,
+    //     and only when the row holds the slot's exercise, so a card on a hold
+    //     the lifter swapped away in Log never brings it back (workout
+    //     generator 4.31). A swap card can carry the old reps text over; the
+    //     plan drops hold text and distances that do not fit the new exercise
+    //     (4.36, 4.41), so the row shows what a session started later shows.
     //   - An added slot gets a fresh LoggedExercise after the row of the slot
     //     before it, with its own last note and hold label. A slot the card
     //     edited but the session holds no row for lands here too, for example
@@ -268,12 +268,6 @@ final class SessionStore: ObservableObject {
                 && a.repBand == b.repBand
         }
 
-        func label(for gex: GeneratedExercise, prior: GeneratedExercise?) -> String? {
-            let carriedOver = prior.map { $0.name != gex.name && $0.reps == gex.reps } ?? false
-            if carriedOver && HoldProtocol.parse(gex.reps) == nil { return nil }
-            return ExerciseTemplate.nonNumeric(gex.reps)
-        }
-
         let afterIds = Set(diff.after.exercises.map(\.id))
         for gone in diff.before.exercises where !afterIds.contains(gone.id) {
             if let i = rowIndex(slot: gone.id, name: gone.name), !rows[i].sets.contains(where: \.done) {
@@ -303,7 +297,7 @@ final class SessionStore: ObservableObject {
                 }
                 if prior?.reps != gex.reps || prior?.name != gex.name {
                     let isCardsExercise = updated.name.caseInsensitiveCompare(gex.name) == .orderedSame
-                    updated.repsLabel = isCardsExercise ? label(for: gex, prior: prior) : nil
+                    updated.repsLabel = isCardsExercise ? ExerciseTemplate.nonNumeric(gex.reps) : nil
                 }
                 updated.targetSets = max(1, gex.sets)
                 if !keepsBandReps {
@@ -330,7 +324,7 @@ final class SessionStore: ObservableObject {
                     sets: (0..<target).map { LoggedSet(num: $0 + 1, weight: "", reps: "", rpe: "", done: false) },
                     prevSets: previousSets(forExerciseNamed: gex.name),
                     lastNote: lastNote(forExerciseNamed: gex.name),
-                    repsLabel: label(for: gex, prior: prior),
+                    repsLabel: ExerciseTemplate.nonNumeric(gex.reps),
                     repBand: gex.repBand
                 )
                 if n == 0 {
