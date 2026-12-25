@@ -209,10 +209,12 @@ enum Planner {
 
     /// The held deal, when it still fits: same profile, same deload answer, and
     /// a kind for every day the user has not booked. A day the user freed
-    /// since (a reset, a removed event) has none, so the week is dealt again.
+    /// since (a reset, a removed event) goes back to its dealt kind, and the
+    /// lift count with it (workout generator 4.38). One booked before the deal
+    /// was made has none, so the week is dealt again.
     static func heldDeal(overrides: WeekOverrides?, memory: TrainingMemory, deloadWeek: Bool,
                          today: Date, calendar: Calendar) -> WeekDeal? {
-        guard let overrides, let deal = overrides.heldDeal,
+        guard let overrides, var deal = overrides.heldDeal,
               deal.inputsHash == memory.planInputsHash(on: today, calendar: calendar),
               deal.deload == deloadWeek else { return nil }
         let start = today.startOfTrainingWeek(calendar: calendar)
@@ -221,7 +223,9 @@ enum Planner {
             overrides.booksKind(on: $0, calendar: calendar) || deal.gaveUp($0, calendar: calendar)
                 || deal.kind(on: $0, calendar: calendar) != nil
         }
-        return fits ? deal : nil
+        guard fits else { return nil }
+        deal.liftCount = deal.liftCount(freeing: { !overrides.booksKind(on: $0, calendar: calendar) }, calendar: calendar)
+        return deal
     }
 
     /// The deal with each lift the CNS budget moved recorded on its new day.

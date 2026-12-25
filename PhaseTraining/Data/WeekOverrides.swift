@@ -412,12 +412,14 @@ extension WeekOverrides {
     /// `deal`'s kinds. Reads a day in the planner's order: event, day off,
     /// override, deal.
     func liftCount(with deal: WeekDeal, on dates: [Date], calendar: Calendar = .current) -> Int {
-        dates.filter { date in
-            if let event = events(on: date, calendar: calendar).first { return event.kind == .outOfTown }
-            if unavailableDays.contains(Weekday.from(date: date, calendar: calendar)) { return false }
-            if let override = override(on: date, calendar: calendar) { return override.asKind == .lift }
-            return !deal.gaveUp(date, calendar: calendar) && deal.kind(on: date, calendar: calendar) == .lift
-        }.count
+        dates.filter { isLift($0, with: deal, calendar: calendar) }.count
+    }
+
+    private func isLift(_ date: Date, with deal: WeekDeal, calendar: Calendar) -> Bool {
+        if let event = events(on: date, calendar: calendar).first { return event.kind == .outOfTown }
+        if unavailableDays.contains(Weekday.from(date: date, calendar: calendar)) { return false }
+        if let override = override(on: date, calendar: calendar) { return override.asKind == .lift }
+        return !deal.gaveUp(date, calendar: calendar) && deal.kind(on: date, calendar: calendar) == .lift
     }
 
     /// Keep `plan`'s kinds on every day these overrides do not book (user
@@ -426,6 +428,10 @@ extension WeekOverrides {
         heldDeal = plan.deal.map { deal in
             var held = deal
             held.liftCount = liftCount(with: deal, on: plan.days.map(\.date), calendar: calendar)
+            held.booked = plan.days.map(\.date).filter {
+                booksKind(on: $0, calendar: calendar)
+                    && (deal.kind(on: $0, calendar: calendar) != nil || deal.gaveUp($0, calendar: calendar))
+            }.map { WeekDeal.Day(date: $0, kind: isLift($0, with: deal, calendar: calendar) ? .lift : .rest) }
             return held
         }
         guard let deal = plan.deal else { return }

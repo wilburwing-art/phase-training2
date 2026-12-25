@@ -753,7 +753,7 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         let calendar = Calendar.current
         let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
         let weekMonday = calendar.startOfDay(for: today)
-        var weeks = 0, otherEdits = 0, dragged = 0
+        var weeks = 0, otherEdits = 0, dayResets = 0, dragged = 0
         for slug in ["alpine-skiing", "trail-running"] {
             for liftCount in [2, 3] {
                 let sport = Sport.resolve(slug: slug)
@@ -864,6 +864,23 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                         store.applyAccepted(try XCTUnwrap(store.propose([.protectDay(dayId: day.id, eventTitle: "Race")])))
                     }
 
+                    // Workout generator 4.38: a focus on a rest day or a coach
+                    // rest on a lift, then a reset of that day, gives the week back.
+                    for i in first.days.indices where i != from && i != to {
+                        let (store, plan) = placed()
+                        let day = plan.days[i]
+                        if day.kind == .rest {
+                            store.setLiftFocus(.push, on: day.date, memory: memory, today: today)
+                        } else if day.kind == .lift {
+                            store.applyAccepted(try XCTUnwrap(store.propose([.removeSession(dayId: day.id)])))
+                            store.generate(from: memory, today: today)
+                        } else { continue }
+                        store.updateOverrides(memory: memory, today: today) { $0.clearDate(day.date) }
+                        XCTAssertEqual(store.plan!.days.map(\.kind), plan.days.map(\.kind),
+                                       "\(name), \(day.kind) day \(i) edited and reset")
+                        dayResets += 1
+                    }
+
                     // Workout generator 4.33: edits to other days, made while
                     // the wheel is away, hold the week with the pin and the
                     // weak day's lift both counted. The return gives the week
@@ -930,6 +947,7 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         }
         XCTAssertGreaterThan(weeks, 0, "no placed week")
         XCTAssertGreaterThan(otherEdits, 0, "no edit to another day")
+        XCTAssertGreaterThan(dayResets, 0, "no day edited and reset")
         XCTAssertGreaterThan(dragged, 0, "nothing dragged")
         print("2.27: \(weeks) placed weeks")
     }

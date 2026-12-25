@@ -413,6 +413,11 @@ struct WeekDeal: Codable, Hashable {
     var deload = false
     /// `planInputsHash` of the profile. Another profile deals again.
     var inputsHash = ""
+    /// Days with a dealt kind that an edit booked before this deal was held,
+    /// with the kind `liftCount` counts them as. Freeing one later takes its
+    /// edit out of the count (`liftCount(freeing:)`, workout generator 4.38).
+    /// Optional so older payloads load.
+    var booked: [Day]?
 
     func kind(on date: Date, calendar: Calendar) -> DayKind? {
         days.first { calendar.isDate($0.date, inSameDayAs: date) }?.kind
@@ -420,6 +425,20 @@ struct WeekDeal: Codable, Hashable {
 
     func gaveUp(_ date: Date, calendar: Calendar) -> Bool {
         givenUp.contains { calendar.isDate($0.date, inSameDayAs: date) }
+    }
+
+    /// `liftCount` once the `booked` days `isFree` picks have their dealt kinds
+    /// again. It moves only toward the count the week was dealt with. A drag
+    /// books two days and changes no count, so freeing one side leaves it.
+    func liftCount(freeing isFree: (Date) -> Bool, calendar: Calendar) -> Int {
+        func change(_ day: Day) -> Int {
+            let dealt = !gaveUp(day.date, calendar: calendar) && kind(on: day.date, calendar: calendar) == .lift
+            return (day.kind == .lift ? 1 : 0) - (dealt ? 1 : 0)
+        }
+        let booked = booked ?? []
+        let net = booked.reduce(0) { $0 + change($1) }
+        let freed = booked.filter { isFree($0.date) }.reduce(0) { $0 + change($1) }
+        return liftCount - min(max(freed, min(net, 0)), max(net, 0))
     }
 }
 

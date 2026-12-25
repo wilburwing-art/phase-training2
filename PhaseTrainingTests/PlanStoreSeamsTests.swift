@@ -317,6 +317,103 @@ final class PlanStoreSeamsTests: XCTestCase {
         XCTAssertEqual(store.plan?.days.map(\.kind), days.map(\.kind))
     }
 
+    /// Workout generator 4.38: one edit that changes the lift count, then a
+    /// reset of its day, gives the week it started as. So does a reset of the
+    /// second of two such edits, and one after an event came and went.
+    func test_resettingAnEditedDay_givesTheWeekBack() throws {
+        var resets = 0
+        var failures: [String] = []
+        for slug in ["trail-running", "alpine-skiing", "climbing"] {
+            for lifts in 2...4 {
+                for deload in [false, true] {
+                    let memory = try sportMemory(slug, .offSeason, lifts: lifts)
+                    func week() -> (PlanStore, [DayPlan]) {
+                        let store = makeStore()
+                        if deload { store.overrides.arcDeload = .applied }
+                        return (store, store.generate(from: memory, today: monday()).days)
+                    }
+                    func edit(_ i: Int, in store: PlanStore) throws {
+                        let day = try XCTUnwrap(store.plan).days[i]
+                        if day.kind == .lift {
+                            try accept([.removeSession(dayId: day.id)], in: store)
+                            _ = store.generate(from: memory, today: monday())
+                        } else {
+                            store.setLiftFocus(.push, on: day.date, memory: memory, today: monday())
+                        }
+                    }
+                    func check(_ label: String, _ store: PlanStore, _ before: [DayPlan]) throws {
+                        resets += 1
+                        let after = changed(before, try XCTUnwrap(store.plan).days, except: [])
+                        if !after.isEmpty { failures.append("\(slug) \(lifts) lifts deload \(deload) \(label): \(after)") }
+                    }
+                    let planned = week().1
+                    let edited = planned.indices.filter { planned[$0].kind == .lift || planned[$0].kind == .rest }
+                    for i in edited {
+                        let (store, days) = week()
+                        try edit(i, in: store)
+                        store.updateOverrides(memory: memory, today: monday()) { $0.clearDate(days[i].date) }
+                        try check("reset \(i)", store, days)
+                        _ = store.generate(from: memory, today: monday())
+                        try check("reset \(i), rebuilt", store, days)
+
+                        let (evented, first) = week()
+                        try edit(i, in: evented)
+                        evented.updateOverrides(memory: memory, today: monday()) { o in
+                            o.events.append(WeekEvent(date: first[i].date, title: "Race", kind: .race, sport: nil))
+                        }
+                        evented.updateOverrides(memory: memory, today: monday()) { $0.clearDate(first[i].date) }
+                        try check("event and reset \(i)", evented, first)
+
+                        for j in edited where j != i {
+                            let (store, days) = week()
+                            try edit(j, in: store)
+                            let one = try XCTUnwrap(store.plan).days
+                            guard one[i].kind == days[i].kind else { continue }
+                            try edit(i, in: store)
+                            store.updateOverrides(memory: memory, today: monday()) { $0.clearDate(days[i].date) }
+                            try check("edit \(j), then \(i) and its reset", store, one)
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(resets, 100)
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) of \(resets) resets:\n" + failures.prefix(20).joined(separator: "\n"))
+    }
+
+    /// Workout generator 4.38: resetting one side of a drag, or a day whose
+    /// booking came after the week was held, leaves the week its lift count.
+    func test_resettingADragSideOrALaterEvent_keepsTheLiftCount() throws {
+        for lifts in 2...4 {
+            let memory = try sportMemory("trail-running", .offSeason, lifts: lifts)
+            let days = makeStore().generate(from: memory, today: monday()).days
+            for s in days.indices where days[s].kind == .lift {
+                for t in days.indices where days[t].kind == .rest {
+                    func dragged() throws -> (PlanStore, Int) {
+                        let store = makeStore()
+                        _ = store.generate(from: memory, today: monday())
+                        store.swap(sourceDate: days[s].date, targetDate: days[t].date, memory: memory, today: monday())
+                        return (store, try XCTUnwrap(store.plan).days.filter { $0.kind == .lift }.count)
+                    }
+                    func count(_ store: PlanStore) -> Int { store.plan?.days.filter { $0.kind == .lift }.count ?? 0 }
+                    for side in [s, t] {
+                        let (store, planned) = try dragged()
+                        store.updateOverrides(memory: memory, today: monday()) { $0.clearDate(days[side].date) }
+                        XCTAssertEqual(count(store), planned, "\(lifts) lifts, \(s) to \(t), reset \(side)")
+                    }
+                    for other in days.indices where days[other].kind == .lift && other != s {
+                        let (store, planned) = try dragged()
+                        store.updateOverrides(memory: memory, today: monday()) { o in
+                            o.events.append(WeekEvent(date: days[other].date, title: "Race", kind: .race, sport: nil))
+                        }
+                        store.updateOverrides(memory: memory, today: monday()) { $0.clearDate(days[other].date) }
+                        XCTAssertEqual(count(store), planned, "\(lifts) lifts, \(s) to \(t), event on \(other)")
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - 2.16 Coach edits survive a rebuild
 
     private func accept(_ edits: [PlanEdit], in store: PlanStore) throws {
