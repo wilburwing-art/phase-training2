@@ -227,10 +227,12 @@ final class SessionStore: ObservableObject {
     //   - The row's name, unit and history change only when the diff changes the
     //     slot's exercise, so a Log screen swap survives a sets, reps or rest
     //     edit (workout generator 4.29).
-    //   - The hold label is set only from reps the card wrote for the exercise
-    //     in the row. A swap card carries the old reps text over, so a swap
-    //     alone clears it, and a card on a hold the lifter swapped away in Log
-    //     never brings it back (workout generator 4.31).
+    //   - The hold label comes from the plan slot, and only when the row holds
+    //     the slot's exercise, so a card on a hold the lifter swapped away in
+    //     Log never brings it back (workout generator 4.31). A swap card can
+    //     carry the old reps text over: timed text stays, because the plan
+    //     keeps it only where it fits the new exercise (4.36, 4.40), and any
+    //     other carried text ("40-60 ft") is left off the row.
     //   - An added slot gets a fresh LoggedExercise after the row of the slot
     //     before it, with its own last note and hold label. A slot the card
     //     edited but the session holds no row for lands here too, for example
@@ -266,6 +268,12 @@ final class SessionStore: ObservableObject {
                 && a.repBand == b.repBand
         }
 
+        func label(for gex: GeneratedExercise, prior: GeneratedExercise?) -> String? {
+            let carriedOver = prior.map { $0.name != gex.name && $0.reps == gex.reps } ?? false
+            if carriedOver && HoldProtocol.parse(gex.reps) == nil { return nil }
+            return ExerciseTemplate.nonNumeric(gex.reps)
+        }
+
         let afterIds = Set(diff.after.exercises.map(\.id))
         for gone in diff.before.exercises where !afterIds.contains(gone.id) {
             if let i = rowIndex(slot: gone.id, name: gone.name), !rows[i].sets.contains(where: \.done) {
@@ -293,10 +301,9 @@ final class SessionStore: ObservableObject {
                     updated.lastNote = lastNote(forExerciseNamed: gex.name)
                     updated.name = gex.name
                 }
-                let newReps = prior?.reps != gex.reps
-                if newReps || prior?.name != gex.name {
+                if prior?.reps != gex.reps || prior?.name != gex.name {
                     let isCardsExercise = updated.name.caseInsensitiveCompare(gex.name) == .orderedSame
-                    updated.repsLabel = newReps && isCardsExercise ? ExerciseTemplate.nonNumeric(gex.reps) : nil
+                    updated.repsLabel = isCardsExercise ? label(for: gex, prior: prior) : nil
                 }
                 updated.targetSets = max(1, gex.sets)
                 if !keepsBandReps {
@@ -310,8 +317,6 @@ final class SessionStore: ObservableObject {
                 rows[i] = updated
             } else {
                 let target = max(1, gex.sets)
-                // A swap carries the old exercise's reps text over.
-                let ownReps = prior == nil || prior?.name == gex.name || prior?.reps != gex.reps
                 let fresh = LoggedExercise(
                     id: "gex-\(gex.id)",
                     name: gex.name,
@@ -325,7 +330,7 @@ final class SessionStore: ObservableObject {
                     sets: (0..<target).map { LoggedSet(num: $0 + 1, weight: "", reps: "", rpe: "", done: false) },
                     prevSets: previousSets(forExerciseNamed: gex.name),
                     lastNote: lastNote(forExerciseNamed: gex.name),
-                    repsLabel: ownReps ? ExerciseTemplate.nonNumeric(gex.reps) : nil,
+                    repsLabel: label(for: gex, prior: prior),
                     repBand: gex.repBand
                 )
                 if n == 0 {

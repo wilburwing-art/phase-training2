@@ -586,6 +586,39 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         }
     }
 
+    private let swapToPlank = WorkoutChange(op: "swap", fromName: "Fat-Grip Dead Hang", toName: "Front Plank")
+
+    /// Both exercises are holds, so the plan keeps "8s hold" and so does the row (4.40).
+    func testCardSwapBetweenTwoHoldsKeepsTheLabel() throws {
+        let store = storeWithPushUpNote()
+        let row = hangSlot(row: hangRow(), store: store, card: swapToPlank)
+        XCTAssertEqual(row.name, "Front Plank")
+        XCTAssertEqual(row.repsLabel, "8s hold")
+        XCTAssertEqual(row.targetReps, 8)
+        XCTAssertNil(row.lastNote, "the hang's note does not follow")
+        XCTAssertEqual(row.sets.filter(\.done).count, 2)
+        // The lifter already made the same swap in Log; the card now asks for the hold.
+        let swapped = store.swappedRow(hangRow(), to: try catalogExercise("Front Plank"))
+        XCTAssertNil(swapped.repsLabel)
+        XCTAssertEqual(hangSlot(row: swapped, store: store, card: swapToPlank).repsLabel, "8s hold")
+    }
+
+    /// A distance is not a hold: the live row drops it on a swap.
+    func testCardSwapOnACarryShowsNoDistance() {
+        let store = storeWithPushUpNote()
+        var carry = loggedExercise("ex-0", "Farmer's Carry", target: 3, doneCount: 1)
+        carry.repsLabel = "40-60 ft"
+        store.saveActive(ActiveSession(templateId: "gen-test", name: "Carry Day", category: "Generated",
+                                       startTime: Date(), exercises: [carry], feel: nil, note: nil))
+        let diff = WorkoutDiffBuilder.diff(
+            for: CoachWorkoutProposal(dateString: "2026-12-24", changes: [
+                WorkoutChange(op: "swap", fromName: "Farmer's Carry", toName: "Push-Up")], reasoning: nil),
+            workout: workout([gex("ex-0", 11, "Farmer's Carry", sets: 3, reps: "40-60 ft", rest: 90)]))
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
+        XCTAssertEqual(store.active?.exercises.first?.name, "Push-Up")
+        XCTAssertNil(store.active?.exercises.first?.repsLabel)
+    }
+
     /// A session started later from the plan the card edited (4.36).
     func testSessionStartedAfterACardSwapCarriesNoOldHold() throws {
         let store = storeWithPushUpNote()
@@ -643,13 +676,19 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         XCTAssertNil(try addedRow(card: adjust(reps: "5")).repsLabel)
     }
 
-    /// A swap carries the old reps text, so the added row must not show it.
+    /// Push-Up is not a hold, so the added row must not show the hang's text.
     func testAddedRowAfterASwapShowsTheNoteAndNoOldHold() throws {
         let row = try addedRow(card: swapToPushUp)
         XCTAssertEqual(row.name, "Push-Up")
         XCTAssertNil(row.repsLabel)
         XCTAssertEqual(row.lastNote, "elbows in")
         XCTAssertEqual(try addedRow(card: swapToPushUp, adjust("Push-Up", reps: "20s hold")).repsLabel, "20s hold")
+    }
+
+    func testAddedRowAfterASwapBetweenTwoHoldsKeepsTheLabel() throws {
+        let row = try addedRow(card: swapToPlank)
+        XCTAssertEqual(row.name, "Front Plank")
+        XCTAssertEqual(row.repsLabel, "8s hold")
     }
 
     func testAddedSlotKeepsItsHoldLabel() {
