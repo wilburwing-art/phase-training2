@@ -669,32 +669,10 @@ struct LogScreen: View {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
-    /// Append a freshly picked exercise to the active session. Mirrors the
-    /// "new exercise" branch in SessionStore.applyWorkoutDiffToActiveSession:
-    /// 3 sets × 8 reps × 90s rest, no supersetGroup. Unit and last-time sets
-    /// are derived the same way `swapExercise` does, so a freestyle session
-    /// shows what the lifter did last time on each pick.
+    /// Append a freshly picked exercise to the active session. The row is
+    /// `SessionStore.pickedRow`.
     private func appendExerciseFromPicker(_ picked: Exercise) {
-        let target = 3
-        let reps = 8
-        let sets = (0..<target).map { i in
-            LoggedSet(num: i + 1, weight: "", reps: "", rpe: "", done: false)
-        }
-        let newEx = LoggedExercise(
-            id: "ad-hoc-\(UUID().uuidString.prefix(8))",
-            name: picked.name,
-            type: (picked.modality?.isEmpty == false) ? picked.modalityLabel : nil,
-            unit: LoggedExercise.unit(for: LoggedExercise.equipmentCategory(forPicked: picked)),
-            targetSets: target,
-            targetReps: reps,
-            rest: 90,
-            sets: sets,
-            prevSets: store.previousSets(forExerciseNamed: picked.name),
-            rpe: nil,
-            tempo: nil,
-            supersetGroup: nil
-        )
-        session.exercises.append(newEx)
+        session.exercises.append(store.pickedRow(picked))
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 

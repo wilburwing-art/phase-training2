@@ -232,7 +232,9 @@ final class SessionStore: ObservableObject {
     //     alone clears it, and a card on a hold the lifter swapped away in Log
     //     never brings it back (workout generator 4.31).
     //   - An added slot gets a fresh LoggedExercise after the row of the slot
-    //     before it.
+    //     before it, with its own last note and hold label. A slot the card
+    //     edited but the session holds no row for lands here too, for example
+    //     in a freestyle session (workout generator 4.35).
     //   - A removed slot's row is dropped UNLESS the user logged sets there.
 
     /// True when a session is live and belongs to `day`. A workout logged
@@ -308,6 +310,8 @@ final class SessionStore: ObservableObject {
                 rows[i] = updated
             } else {
                 let target = max(1, gex.sets)
+                // A swap carries the old exercise's reps text over.
+                let ownReps = prior == nil || prior?.name == gex.name || prior?.reps != gex.reps
                 let fresh = LoggedExercise(
                     id: "gex-\(gex.id)",
                     name: gex.name,
@@ -320,6 +324,8 @@ final class SessionStore: ObservableObject {
                     rest: gex.restSeconds,
                     sets: (0..<target).map { LoggedSet(num: $0 + 1, weight: "", reps: "", rpe: "", done: false) },
                     prevSets: previousSets(forExerciseNamed: gex.name),
+                    lastNote: lastNote(forExerciseNamed: gex.name),
+                    repsLabel: ownReps ? ExerciseTemplate.nonNumeric(gex.reps) : nil,
                     repBand: gex.repBand
                 )
                 if n == 0 {
@@ -384,6 +390,23 @@ final class SessionStore: ObservableObject {
             updated.repsLabel = nil
         }
         return updated
+    }
+
+    /// The row Log adds when the lifter picks an exercise mid-session: 3 sets of
+    /// 8 with 90 s rest, plus the last sets and last note for that exercise.
+    func pickedRow(_ picked: Exercise) -> LoggedExercise {
+        LoggedExercise(
+            id: "ad-hoc-\(UUID().uuidString.prefix(8))",
+            name: picked.name,
+            type: (picked.modality?.isEmpty == false) ? picked.modalityLabel : nil,
+            unit: LoggedExercise.unit(for: LoggedExercise.equipmentCategory(forPicked: picked)),
+            targetSets: 3,
+            targetReps: 8,
+            rest: 90,
+            sets: (1...3).map { LoggedSet(num: $0, weight: "", reps: "", rpe: "", done: false) },
+            prevSets: previousSets(forExerciseNamed: picked.name),
+            lastNote: lastNote(forExerciseNamed: picked.name)
+        )
     }
 
     /// `HistoryProfile` over saved sessions plus imported sets, built on first

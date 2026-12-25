@@ -585,4 +585,60 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
             XCTAssertEqual(row.lastNote, "elbows in", "\(card)")
         }
     }
+
+    // MARK: - Added rows (workout generator 4.35)
+
+    func testPickedRowShowsTheExercisesLastNote() throws {
+        let row = storeWithPushUpNote().pickedRow(try catalogExercise("Push-Up"))
+        XCTAssertEqual(row.name, "Push-Up")
+        XCTAssertEqual(row.lastNote, "elbows in")
+        XCTAssertNil(row.note)
+        XCTAssertEqual(row.prevSets.count, 1)
+        XCTAssertEqual(row.sets.count, 3)
+        XCTAssertEqual(row.targetReps, 8)
+    }
+
+    func testPickedRowWithNoNoteShowsNone() throws {
+        let store = SessionStore(defaults: defaults(), userDB: UserDatabase(path: ":memory:"))
+        XCTAssertNil(store.pickedRow(try catalogExercise("Push-Up")).lastNote)
+    }
+
+    /// The live session was started from something else, so it holds no row for
+    /// the slot the card edits and the card adds one.
+    private func addedRow(card changes: WorkoutChange...) throws -> LoggedExercise {
+        let store = storeWithPushUpNote()
+        store.saveActive(ActiveSession(templateId: "freestyle", name: "Freestyle", category: "lift",
+                                       startTime: Date(), exercises: [loggedExercise("mine", "Cable Fly", target: 3, doneCount: 1)],
+                                       feel: nil, note: nil))
+        let planned = workout([gex("ex-0", 11, "Fat-Grip Dead Hang", sets: 5, reps: "8s hold", rest: 180)])
+        let diff = WorkoutDiffBuilder.diff(
+            for: CoachWorkoutProposal(dateString: "2026-12-24", changes: changes, reasoning: nil), workout: planned)
+        XCTAssertTrue(store.applyWorkoutDiffToActiveSession(diff, forDay: Date()))
+        return try XCTUnwrap(store.active?.exercises.first { $0.id == "gex-ex-0" })
+    }
+
+    func testAddedHoldKeepsItsLabel() throws {
+        let row = try addedRow(card: adjust(sets: 3))
+        XCTAssertEqual(row.name, "Fat-Grip Dead Hang")
+        XCTAssertEqual(row.repsLabel, "8s hold")
+        XCTAssertNil(row.lastNote)
+        XCTAssertEqual(try addedRow(card: adjust(reps: "12s hold")).repsLabel, "12s hold")
+        XCTAssertNil(try addedRow(card: adjust(reps: "5")).repsLabel)
+    }
+
+    /// A swap carries the old reps text, so the added row must not show it.
+    func testAddedRowAfterASwapShowsTheNoteAndNoOldHold() throws {
+        let row = try addedRow(card: swapToPushUp)
+        XCTAssertEqual(row.name, "Push-Up")
+        XCTAssertNil(row.repsLabel)
+        XCTAssertEqual(row.lastNote, "elbows in")
+        XCTAssertEqual(try addedRow(card: swapToPushUp, adjust("Push-Up", reps: "20s hold")).repsLabel, "20s hold")
+    }
+
+    func testAddedSlotKeepsItsHoldLabel() {
+        let rows = bandRows {
+            $0.exercises.append(gex("ex-1", 12, "Fat-Grip Dead Hang", sets: 3, reps: "8s hold", rest: 90))
+        }
+        XCTAssertEqual(rows.last?.repsLabel, "8s hold")
+    }
 }
