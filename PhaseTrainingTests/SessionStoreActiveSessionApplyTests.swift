@@ -479,4 +479,110 @@ final class SessionStoreActiveSessionApplyTests: XCTestCase {
         XCTAssertEqual(rows[1].repBand, 8...12)
         XCTAssertEqual(rows[1].targetReps, 8)
     }
+
+    // MARK: - Hold label and last note follow the exercise (workout generator 4.31)
+
+    /// A store whose history holds one "elbows in" note for Push-Up.
+    private func storeWithPushUpNote() -> SessionStore {
+        let store = SessionStore(defaults: defaults(), userDB: UserDatabase(path: ":memory:"))
+        var past = loggedExercise("old", "Push-Up", target: 1, doneCount: 1)
+        past.note = "elbows in"
+        let start = Date().addingTimeInterval(-3 * 86_400)
+        store.saveAll([SavedSession(templateId: "old", name: "Push", category: "lift", startTime: start,
+                                    exercises: [past], feel: nil, note: nil,
+                                    endTime: start.addingTimeInterval(3000), duration: 3000)])
+        return store
+    }
+
+    private func hangRow() -> LoggedExercise {
+        var row = loggedExercise("ex-0", "Fat-Grip Dead Hang", target: 5, doneCount: 2)
+        row.repsLabel = "8s hold"
+        row.lastNote = "seat 4"
+        row.note = "left hand sore"
+        return row
+    }
+
+    private func catalogExercise(_ name: String) throws -> Exercise {
+        try XCTUnwrap(CoachDatabase.shared.listExercises(search: name)
+            .first { $0.name.caseInsensitiveCompare(name) == .orderedSame }, name)
+    }
+
+    /// The live row after a coach card, built the way the app builds it,
+    /// changes a Fat-Grip Dead Hang slot written as "8s hold".
+    private func hangSlot(row: LoggedExercise, store: SessionStore, card changes: WorkoutChange...) -> LoggedExercise {
+        store.saveActive(ActiveSession(templateId: "gen-test", name: "Hang Day", category: "Generated",
+                                       startTime: Date(), exercises: [row], feel: nil, note: nil))
+        let planned = workout([gex("ex-0", 11, "Fat-Grip Dead Hang", sets: 5, reps: "8s hold", rest: 180)])
+        let diff = WorkoutDiffBuilder.diff(
+            for: CoachWorkoutProposal(dateString: "2026-12-24", changes: changes, reasoning: nil), workout: planned)
+        XCTAssertFalse(diff.isNoop)
+        store.applyWorkoutDiffToActiveSession(diff, forDay: Date())
+        return store.active!.exercises[0]
+    }
+
+    private let swapToPushUp = WorkoutChange(op: "swap", fromName: "Fat-Grip Dead Hang", toName: "Push-Up")
+
+    private func adjust(_ name: String = "Fat-Grip Dead Hang", sets: Int? = nil, reps: String? = nil) -> WorkoutChange {
+        WorkoutChange(op: "adjust", exerciseName: name, sets: sets, reps: reps)
+    }
+
+    func testLogSwapDropsTheHoldLabelAndShowsTheNewExercisesNote() throws {
+        let row = storeWithPushUpNote().swappedRow(hangRow(), to: try catalogExercise("Push-Up"))
+        XCTAssertEqual(row.name, "Push-Up")
+        XCTAssertNil(row.repsLabel)
+        XCTAssertEqual(row.lastNote, "elbows in")
+        XCTAssertEqual(row.note, "left hand sore", "this session's own note stays")
+        XCTAssertEqual(row.sets.filter(\.done).count, 2)
+    }
+
+    func testLogSwapToAnExerciseWithNoNoteShowsNone() throws {
+        let store = SessionStore(defaults: defaults(), userDB: UserDatabase(path: ":memory:"))
+        XCTAssertNil(store.swappedRow(hangRow(), to: try catalogExercise("Push-Up")).lastNote)
+    }
+
+    func testLogSwapToTheSameExerciseKeepsTheHold() throws {
+        let store = SessionStore(defaults: defaults(), userDB: UserDatabase(path: ":memory:"))
+        let row = store.swappedRow(hangRow(), to: try catalogExercise("Fat-Grip Dead Hang"))
+        XCTAssertEqual(row.repsLabel, "8s hold")
+    }
+
+    func testCardSwapDropsTheHoldLabelAndShowsTheNewExercisesNote() {
+        let row = hangSlot(row: hangRow(), store: storeWithPushUpNote(), card: swapToPushUp)
+        XCTAssertEqual(row.name, "Push-Up")
+        XCTAssertNil(row.repsLabel)
+        XCTAssertEqual(row.lastNote, "elbows in")
+        XCTAssertEqual(row.sets.filter(\.done).count, 2)
+    }
+
+    func testCardSwapThatAlsoWritesAHoldShowsTheNewHold() {
+        let row = hangSlot(row: hangRow(), store: storeWithPushUpNote(),
+                           card: swapToPushUp, adjust("Push-Up", reps: "20s hold"))
+        XCTAssertEqual(row.repsLabel, "20s hold")
+    }
+
+    func testCardThatChangesRepsUpdatesTheLabel() {
+        let store = storeWithPushUpNote()
+        XCTAssertNil(hangSlot(row: hangRow(), store: store, card: adjust(reps: "5")).repsLabel)
+        let longer = hangSlot(row: hangRow(), store: store, card: adjust(reps: "12s hold"))
+        XCTAssertEqual(longer.repsLabel, "12s hold")
+        XCTAssertEqual(longer.targetReps, 12)
+        XCTAssertEqual(longer.lastNote, "seat 4", "the exercise did not change")
+    }
+
+    func testCardThatChangesOnlySetsKeepsTheHold() {
+        let row = hangSlot(row: hangRow(), store: storeWithPushUpNote(), card: adjust(sets: 3))
+        XCTAssertEqual(row.repsLabel, "8s hold")
+    }
+
+    /// The plan still says "8s hold"; the lifter swapped the hang to Push-Up.
+    func testNoCardBringsTheHoldBackAfterALogSwap() throws {
+        let store = storeWithPushUpNote()
+        let swapped = store.swappedRow(hangRow(), to: try catalogExercise("Push-Up"))
+        for card in [adjust(sets: 3), adjust(reps: "12s hold"), swapToPushUp] {
+            let row = hangSlot(row: swapped, store: store, card: card)
+            XCTAssertEqual(row.name, "Push-Up", "\(card)")
+            XCTAssertNil(row.repsLabel, "\(card)")
+            XCTAssertEqual(row.lastNote, "elbows in", "\(card)")
+        }
+    }
 }

@@ -227,6 +227,10 @@ final class SessionStore: ObservableObject {
     //   - The row's name, unit and history change only when the diff changes the
     //     slot's exercise, so a Log screen swap survives a sets, reps or rest
     //     edit (workout generator 4.29).
+    //   - The hold label is set only from reps the card wrote for the exercise
+    //     in the row. A swap card carries the old reps text over, so a swap
+    //     alone clears it, and a card on a hold the lifter swapped away in Log
+    //     never brings it back (workout generator 4.31).
     //   - An added slot gets a fresh LoggedExercise after the row of the slot
     //     before it.
     //   - A removed slot's row is dropped UNLESS the user logged sets there.
@@ -284,8 +288,13 @@ final class SessionStore: ObservableObject {
                     } ?? "lbs"
                     updated.type = picked?.modality
                     updated.prevSets = previousSets(forExerciseNamed: gex.name)
-                    updated.lastNote = nil
+                    updated.lastNote = lastNote(forExerciseNamed: gex.name)
                     updated.name = gex.name
+                }
+                let newReps = prior?.reps != gex.reps
+                if newReps || prior?.name != gex.name {
+                    let isCardsExercise = updated.name.caseInsensitiveCompare(gex.name) == .orderedSame
+                    updated.repsLabel = newReps && isCardsExercise ? ExerciseTemplate.nonNumeric(gex.reps) : nil
                 }
                 updated.targetSets = max(1, gex.sets)
                 if !keepsBandReps {
@@ -345,6 +354,36 @@ final class SessionStore: ObservableObject {
     /// a load derived from a different lift.
     func previousSets(forExerciseNamed name: String) -> [LoggedSet] {
         return userDB.mostRecentExerciseByName(name)?.sets ?? []
+    }
+
+    /// The newest saved or imported note for an exercise, shown as "Last time".
+    func lastNote(forExerciseNamed name: String) -> String? {
+        userDB.lastExerciseNote(name: name, exerciseId: ExerciseLookupCache.shared.exercise(forName: name)?.id)
+    }
+
+    /// `row` after the lifter swaps it to `picked` in Log. Logged sets, targets
+    /// and the lifter's own note stay (the work was done, under a different
+    /// label).
+    ///
+    /// `prevSets` and `unit` MUST be re-derived, not carried over: they belong
+    /// to the exercise being replaced. Leaving prevSets made the progression
+    /// pill prescribe a load computed from a different lift ("SUGGESTED · 190 lb
+    /// · +5" for a movement the user has never performed) and the per-row "Last"
+    /// column show the old exercise's numbers. The hold label and last note
+    /// belong to it too (workout generator 4.31).
+    func swappedRow(_ row: LoggedExercise, to picked: Exercise) -> LoggedExercise {
+        var updated = row
+        updated.name = picked.name
+        if let modality = picked.modality, !modality.isEmpty {
+            updated.type = picked.modalityLabel
+        }
+        updated.unit = LoggedExercise.unit(for: LoggedExercise.equipmentCategory(forPicked: picked))
+        updated.prevSets = previousSets(forExerciseNamed: picked.name)
+        updated.lastNote = lastNote(forExerciseNamed: picked.name)
+        if row.name.caseInsensitiveCompare(picked.name) != .orderedSame {
+            updated.repsLabel = nil
+        }
+        return updated
     }
 
     /// `HistoryProfile` over saved sessions plus imported sets, built on first
@@ -606,8 +645,7 @@ final class SessionStore: ObservableObject {
                 rpe: ex.rpe,
                 tempo: ex.tempo,
                 supersetGroup: ex.supersetGroup,
-                lastNote: userDB.lastExerciseNote(
-                    name: ex.name, exerciseId: ExerciseLookupCache.shared.exercise(forName: ex.name)?.id),
+                lastNote: lastNote(forExerciseNamed: ex.name),
                 repsLabel: ex.repsLabel,
                 repBand: ex.repBand
             )
