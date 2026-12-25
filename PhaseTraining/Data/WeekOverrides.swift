@@ -253,6 +253,11 @@ struct DisplacedPlan: Codable, Hashable {
     /// the lift has since left. Restoring the day puts them back (workout
     /// generator 4.32).
     var replacedPins: [MovedLiftPin]?
+    /// True while the held week counts `movedLiftPins` on top of its planned
+    /// lifts: an edit held a deal made before them. Restoring the day keeps
+    /// them then. A week dealt anew has them in its target, so
+    /// `PlanStore.generate` clears this (workout generator 4.33).
+    var heldWithPins: Bool?
 }
 
 /// The pin another date held when a day was displaced: the one displacing
@@ -391,6 +396,15 @@ extension WeekOverrides {
             var held = deal
             held.liftCount = liftCount(with: deal, on: plan.days.map(\.date), calendar: calendar)
             return held
+        }
+        guard let deal = plan.deal else { return }
+        displacedPlanByDate = displacedPlanByDate?.mapValues { stash in
+            var stash = stash
+            let predates = (stash.movedLiftPins ?? []).contains {
+                $0.kind.asKind == .lift && deal.kind(on: $0.date, calendar: calendar) != nil
+            }
+            if predates { stash.heldWithPins = true }
+            return stash
         }
     }
 

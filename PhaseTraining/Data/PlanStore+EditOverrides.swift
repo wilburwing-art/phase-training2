@@ -92,12 +92,17 @@ extension PlanStore {
     /// (workout generator 4.32). A pin that changed since is the
     /// user's edit and stays (workout generator 4.30). An edit that still books
     /// its day stops the move from replaying, so the other pins stay too and
-    /// `restored` rests, or a rebuild would set the lift there again.
-    func dropMovedLiftPins(_ pins: [MovedLiftPin], replaced: [MovedLiftPin], restoring restored: Date,
+    /// `restored` rests, or a rebuild would set the lift there again. The same
+    /// goes for an edit to another day that held the week with the pins in it:
+    /// without them the held lift count is one too high (workout generator 4.33).
+    func dropMovedLiftPins(of displaced: DisplacedPlan, restoring restored: Date,
                            in plan: WeekPlan, to o: inout WeekOverrides) {
         let cal = Calendar.current
+        let pins = displaced.movedLiftPins ?? [], replaced = displaced.replacedPins ?? []
         let unchanged = pins.filter { o.movedLiftPin(on: $0.date, calendar: cal) == $0 }
-        if pins.contains(where: { !unchanged.contains($0) && o.booksKind(on: $0.date, calendar: cal) }) {
+        let held = displaced.heldWithPins == true
+            && pins.contains { $0.kind.asKind == .lift && o.booksKind(on: $0.date, calendar: cal) }
+        if held || pins.contains(where: { !unchanged.contains($0) && o.booksKind(on: $0.date, calendar: cal) }) {
             let rests = plan.days.first { cal.isDate($0.date, inSameDayAs: restored) }?.kind == .rest
             if rests, !o.booksKind(on: restored, calendar: cal) { pinRest(restored, to: &o) }
             o.hold(plan, calendar: cal)

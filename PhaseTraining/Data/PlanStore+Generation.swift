@@ -167,6 +167,21 @@ extension PlanStore {
             adherence: adherence,
             heldMoves: plan?.attendanceMoves ?? []
         )
+        // Workout generator 4.33: a week the planner dealt anew counts the
+        // wheel's pins in its lift target.
+        if overrides.displacedPlanByDate?.values.contains(where: { $0.heldWithPins == true }) == true {
+            var clocked = memory
+            clocked.planClock = today
+            if Planner.heldDeal(overrides: overrides, memory: clocked, deloadWeek: arc.deloadWeek,
+                                today: today, calendar: .current) == nil {
+                overrides.displacedPlanByDate = overrides.displacedPlanByDate?.mapValues { stash in
+                    var stash = stash
+                    stash.heldWithPins = nil
+                    return stash
+                }
+                saveOverrides()
+            }
+        }
         // User model 3.2: a test week serves the test routines on its
         // main-lift days; the rest of the week stays the deload.
         let tested = arc.testWeek

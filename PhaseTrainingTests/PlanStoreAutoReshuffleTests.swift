@@ -998,6 +998,82 @@ final class PlanStoreAutoReshuffleTests: XCTestCase {
         XCTAssertEqual(returned.dropFirst(), edited.dropFirst(), "only the missed Monday changes")
     }
 
+    /// Workout generator 4.33: a focus set on another day while the wheel is
+    /// away holds the week with the missed day's lift and the pin both counted.
+    /// The return and a rebuild give the week the user was looking at.
+    func test_focusOnAnotherDay_leavesNoExtraLiftAfterTheWheelsReturn() throws {
+        let w = try movedWeek()
+        let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "auto-other-\(UUID())")!,
+                                          userDB: UserDatabase(path: ":memory:"))
+        routines.routines = [CustomRoutine(
+            id: "a", name: "Saved a",
+            exercises: [CustomRoutineExercise(id: "x", exerciseId: 101, name: "X", position: 0, sets: 3,
+                                              reps: "8", rest: "90s", notes: nil, supersetGroup: nil)],
+            createdAt: monday())]
+        w.store.customStore = routines
+        let before = kinds(w.store)
+        let other = try XCTUnwrap(w.store.plan?.days.first {
+            $0.kind == .lift && !cal.isDate($0.date, inSameDayAs: w.to)
+        }).date
+
+        XCTAssertTrue(w.store.switchWorkout(on: w.entry.date, to: "a"))
+        w.store.setLiftFocus(.push, on: other, memory: w.memory, today: w.now)
+        XCTAssertTrue(w.store.switchWorkout(on: w.entry.date, to: nil))
+        w.store.generate(from: w.memory, today: w.now)
+
+        XCTAssertEqual(kinds(w.store), before)
+        XCTAssertEqual(w.store.overrides.override(on: other)?.liftFocus, .push)
+        XCTAssertEqual(dayOn(w.to, in: w.store)?.generatedReason, missedNote(w.entry.date))
+    }
+
+    /// Workout generator 4.33: while the wheel is away the planner can deal the
+    /// week again, with the pin counted in its lift target. The return leaves
+    /// the week its planned lifts, with or without another edit after that.
+    func test_weekDealtAnewWhileTheWheelIsAway_keepsItsLiftsAfterTheReturn() throws {
+        enum Step { case focus, tone, profile, reset }
+        let orders: [[Step]] = [
+            [.focus, .profile], [.focus, .focus, .reset],
+            [.tone, .focus], [.focus, .profile, .focus], [.focus, .focus, .reset, .focus],
+            [.focus, .focus], [.focus, .tone, .focus],
+        ]
+        for before in [false, true] {
+            for steps in orders {
+                var w = try movedWeek()
+                let routines = CustomRoutineStore(defaults: UserDefaults(suiteName: "auto-dealt-\(UUID())")!,
+                                                  userDB: UserDatabase(path: ":memory:"))
+                routines.routines = [CustomRoutine(
+                    id: "a", name: "Saved a",
+                    exercises: [CustomRoutineExercise(id: "x", exerciseId: 101, name: "X", position: 0, sets: 3,
+                                                      reps: "8", rest: "90s", notes: nil, supersetGroup: nil)],
+                    createdAt: monday())]
+                w.store.customStore = routines
+                let planned = kinds(w.store).filter { $0 == .lift }.count
+                let other = try XCTUnwrap(w.store.plan?.days.first {
+                    $0.kind == .lift && !cal.isDate($0.date, inSameDayAs: w.to)
+                }).date
+                func focus() { w.store.setLiftFocus(.push, on: other, memory: w.memory, today: w.now) }
+
+                if before { focus() }
+                XCTAssertTrue(w.store.switchWorkout(on: w.entry.date, to: "a"))
+                for step in steps {
+                    switch step {
+                    case .focus: focus()
+                    case .tone: w.store.updateOverrides(memory: w.memory, today: w.now) { $0.weekTone = .busy }
+                    case .profile:
+                        w.memory.sessionMinutes = 45
+                        w.store.generate(from: w.memory, today: w.now)
+                    case .reset: w.store.updateOverrides(memory: w.memory, today: w.now) { $0.clearDate(other) }
+                    }
+                }
+                XCTAssertTrue(w.store.switchWorkout(on: w.entry.date, to: nil))
+                w.store.generate(from: w.memory, today: w.now)
+
+                XCTAssertEqual(kinds(w.store).filter { $0 == .lift }.count, planned,
+                               "case before=\(before) \(steps): \(kinds(w.store))")
+            }
+        }
+    }
+
     /// Workout generator 4.32: a lift with a focus that was missed and moved
     /// twice. A saved workout tried on either day it left and taken back leaves
     /// the week as it was, focus included.

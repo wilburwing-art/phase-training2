@@ -753,7 +753,7 @@ final class PlannerAttendancePlacementTests: XCTestCase {
         let calendar = Calendar.current
         let today = calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: 8))!
         let weekMonday = calendar.startOfDay(for: today)
-        var weeks = 0
+        var weeks = 0, otherEdits = 0
         for slug in ["alpine-skiing", "trail-running"] {
             for liftCount in [2, 3] {
                 let sport = Sport.resolve(slug: slug)
@@ -863,10 +863,53 @@ final class PlannerAttendancePlacementTests: XCTestCase {
                     try checkReturn("coach event", .event) { store, day in
                         store.applyAccepted(try XCTUnwrap(store.propose([.protectDay(dayId: day.id, eventTitle: "Race")])))
                     }
+
+                    // Workout generator 4.33: edits to other days, made while
+                    // the wheel is away, hold the week with the pin and the
+                    // weak day's lift both counted. The return gives the week
+                    // the user was looking at, and a rebuild keeps it.
+                    func checkOther(_ edit: String, days edited: [Int], focus: LiftFocus? = nil,
+                                    _ act: (PlanStore, DayPlan) throws -> Void) rethrows {
+                        let (store, plan) = placed()
+                        XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: "a"))
+                        for i in edited { try act(store, store.plan!.days[i]) }
+                        XCTAssertTrue(store.switchWorkout(on: plan.days[from].date, to: nil))
+                        let returned = store.plan!.days.map(\.kind)
+                        store.generate(from: memory, today: today)
+                        let after = store.plan!.days
+                        let l = "\(name), \(edit) on \(edited), then back: \(after.map(\.kind))"
+                        XCTAssertEqual(after.map(\.kind), returned, l)
+                        for i in after.indices where !edited.contains(i) {
+                            XCTAssertEqual(after[i].kind, plan.days[i].kind, "\(l), day \(i)")
+                        }
+                        // A week with one lift fewer numbers its lifts again.
+                        if after.filter({ $0.kind == .lift }).count >= plan.days.filter({ $0.kind == .lift }).count {
+                            XCTAssertEqual(after[to].liftIndex, plan.days[to].liftIndex, l)
+                        }
+                        for i in edited {
+                            XCTAssertEqual(store.overrides.override(on: after[i].date)?.liftFocus, focus, l)
+                        }
+                        otherEdits += 1
+                    }
+                    let lifts = first.days.indices.filter { $0 != to && first.days[$0].kind == .lift }
+                    let rests = first.days.indices.filter { $0 != from && first.days[$0].kind == .rest }
+                    let focusEdits = lifts.map { [$0] } + [lifts + lifts]
+                        + (rests.count > 1 ? rests.map { [$0] } : [])
+                    for days in focusEdits {
+                        checkOther("focus", days: days, focus: .push) { store, day in
+                            store.setLiftFocus(.push, on: day.date, memory: memory, today: today)
+                        }
+                    }
+                    if let lift = lifts.first {
+                        try checkOther("coach rest", days: [lift]) { store, day in
+                            store.applyAccepted(try XCTUnwrap(store.propose([.removeSession(dayId: day.id)])))
+                        }
+                    }
                 }
             }
         }
         XCTAssertGreaterThan(weeks, 0, "no placed week")
+        XCTAssertGreaterThan(otherEdits, 0, "no edit to another day")
         print("2.27: \(weeks) placed weeks")
     }
 }
